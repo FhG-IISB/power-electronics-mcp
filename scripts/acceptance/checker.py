@@ -17,7 +17,10 @@ import subprocess
 from pathlib import Path
 
 TOOLS_NS = 'tools["pe-design-mcp"]'
-CALL_RE = re.compile(r"(?:\w+)\s*\.\s*(\w+)\s*\(\s*(\{.*?\})\s*\)", re.DOTALL)
+CALL_RE = re.compile(
+    r"(?:tools\[\"pe-design-mcp\"\]|[\w$]+)\s*\.\s*(\w+)\s*\(\s*(\{.*?\})\s*\)",
+    re.DOTALL,
+)
 NUMBER_RE = re.compile(r"-?\d[\d,]*(?:\.\d+)?(?:[eE][+-]?\d+)?")
 
 TOOL_NAMES = {

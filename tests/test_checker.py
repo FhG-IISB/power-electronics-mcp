@@ -94,3 +94,16 @@ def test_check_passes_on_known_answers():
     calls, text = checker.parse_ndjson(FIXTURE)
     report, code = checker.run_check(exp, calls, text)
     assert code == 0, "\n".join(report)
+
+
+def test_parse_direct_namespace_form():
+    # the live run used tools["pe-design-mcp"].name(...) directly, not the aliased t.name(...)
+    stream = (
+        '{"type":"tool_use","part":{"tool":"execute","state":{"input":{"code":'
+        '"const r = await tools[\\"pe-design-mcp\\"].core_loss({ material:\\"n97\\", f_hz:100e3, '
+        'b_pk_t:0.1, t_c:100, waveform:\\"sin\\" });\\nreturn JSON.stringify(r);"}}}}'
+    )
+    calls, _ = checker.parse_stream(stream)
+    assert len(calls) == 1
+    assert calls[0]["name"] == "core_loss"
+    assert calls[0]["args"]["f_hz"] == pytest.approx(100000.0)
