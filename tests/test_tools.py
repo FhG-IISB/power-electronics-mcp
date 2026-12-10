@@ -4,6 +4,7 @@ References: 2026-12_pilot-le-mcp (core loss N97/3C97), 2026-11_pilot-le-check + 
 (cycle_vec), cell-thermal V0.8 (heatsink), pq40-leakage-xfmr D-012 (ngspice DAB).
 """
 
+import math
 import os
 import shutil
 from pathlib import Path
@@ -364,4 +365,53 @@ def test_elmer_thermal_rejects_bad_bodies():
             {},
             [{"name": "src", "targets": ["zmax:cu"], "flux_w_m2": 2500.0}],
             [[0.0, 0.0, 0.0]],
+        )
+
+
+@pytest.mark.parametrize(
+    "kind,params,key,ref",
+    [
+        (
+            "rc_step",
+            {"t_s": [0.0, 0.1, 1.0], "v_drive_v": 12.0, "r_ohm": 1e3, "c_f": 1e-9},
+            "v_gate_v",
+            [
+                0.0,
+                12.0 * (1 - math.exp(-0.1 / 1e-6)),
+                12.0 * (1 - math.exp(-1.0 / 1e-6)),
+            ],
+        ),
+        (
+            "divider",
+            {"c_gd_f": 100e-12, "c_gs_f": 1e-9, "dv_v": 400.0},
+            "v_gs_shift_v",
+            [400.0 * 100e-12 / (100e-12 + 1e-9)],
+        ),
+        (
+            "miller_ramp",
+            {
+                "t_s": [0.0, 1e-8],
+                "r_ohm": 10.0,
+                "c_gd_f": 100e-12,
+                "c_gs_f": 1e-9,
+                "dv_dt_vps": 1e9,
+                "t_plateau_s": 1e-7,
+            },
+            "v_gs_v",
+            None,
+        ),
+    ],
+)
+def test_gatedrive_analytic(kind, params, key, ref):
+    r = T.gatedrive_design(kind, **params)
+    assert r["ok"] is True
+    if ref is not None:
+        got = r[key] if isinstance(r[key], list) else [r[key]]
+        assert all(g == pytest.approx(x, rel=1e-6) for g, x in zip(got, ref))
+
+
+def test_gatedrive_rejects_unknown_kind():
+    with pytest.raises(RunnerError):
+        T.gatedrive_design(
+            "no-such-kind", t_s=[0.0], v_drive_v=1.0, r_ohm=1.0, c_f=1e-9
         )

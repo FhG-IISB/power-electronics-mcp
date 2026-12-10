@@ -656,6 +656,49 @@ class Tools:
             }
 
     @_logged
+    def gatedrive_design(self, kind: str, **params):
+        """Analytic gate-drive waveforms (lepy.gatedrive.analytic, card semi.git-gate-drive)."""
+        from lepy.gatedrive import analytic as ga
+
+        if kind == "rc_step":
+            t = np.asarray(params["t_s"], float)
+            r, c = float(params["r_ohm"]), float(params["c_f"])
+            v = float(params["v_drive_v"])
+            if r <= 0 or c <= 0:
+                raise RunnerError("r_ohm and c_f must be > 0")
+            return {
+                "ok": True,
+                "v_gate_v": [float(x) for x in ga.rc_step(t, v, r, c)],
+                "tau_s": float(r * c),
+            }
+        if kind == "divider":
+            c_gd, c_gs, dv = (
+                float(params["c_gd_f"]),
+                float(params["c_gs_f"]),
+                float(params["dv_v"]),
+            )
+            if c_gd <= 0 or c_gs <= 0:
+                raise RunnerError("c_gd_f and c_gs_f must be > 0")
+            return {"ok": True, "v_gs_shift_v": [float(ga.divider(c_gd, c_gs, dv))]}
+        if kind == "miller_ramp":
+            t = np.asarray(params["t_s"], float)
+            r, c_gd, c_gs = (
+                float(params["r_ohm"]),
+                float(params["c_gd_f"]),
+                float(params["c_gs_f"]),
+            )
+            s, tp = float(params["dv_dt_vps"]), float(params["t_plateau_s"])
+            if r <= 0 or c_gd <= 0 or c_gs <= 0 or tp <= 0:
+                raise RunnerError("r_ohm, c_gd_f, c_gs_f, t_plateau_s must be > 0")
+            return {
+                "ok": True,
+                "v_gs_v": [float(x) for x in ga.miller_ramp(t, r, c_gd, c_gs, s, tp)],
+            }
+        raise RunnerError(
+            f"unknown kind {kind!r} (expected 'rc_step', 'divider' or 'miller_ramp')"
+        )
+
+    @_logged
     def ngspice_dab_sps(
         self,
         vin_v: float,
@@ -1051,6 +1094,22 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
             return t.elmer_thermal(
                 bodies, k_wmk, sources_w, bcs, probes_mm, h_edge_mm, h_max_mm, dz_max_mm
             )
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def gatedrive_design(kind: str, **params) -> dict[str, Any]:
+        """Analytic gate-drive waveforms (lepy.gatedrive.analytic, card semi.git-gate-drive).
+
+        kind 'rc_step': t_s [s], v_drive_v, r_ohm, c_f -> v_gate(t) and tau = R*C.
+        kind 'divider': c_gd_f, c_gs_f, dv_v -> the capacitive-divider gate shift for a dv/dt on the drain.
+        kind 'miller_ramp': t_s [s], r_ohm, c_gd_f, c_gs_f, dv_dt_vps, t_plateau_s -> v_GS during the Miller
+        plateau (gate loop R only, L = 0).
+        Caveats (card semi.git-gate-drive): analytic only - no parasitics, no GIT gate diode; use the RC
+        interface for CoolGaN GITs (a voltage source overloads the gate); negative V_GS raises V_SD in dead
+        time. Params depend on the kind - unknown kinds and non-positive R/C/L raise."""
+        try:
+            return t.gatedrive_design(kind, **params)
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
 
