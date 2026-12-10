@@ -492,16 +492,29 @@ class Tools:
         timeout_s: int = 120,
     ):
         """Layout parasitic R/L via lepy.layout.peec (magnetostatic PEEC, card fft-peec)."""
+        import time as _time
+
         from lepy.layout.peec import PEEC, voxelize
         from lepy.layout.peec.voxel import Box, PortSpec
 
         if f_hz <= 0.0 or h_mm <= 0.0:
             raise RunnerError("f_hz and h_mm must be > 0")
+        if timeout_s <= 0:
+            raise RunnerError("timeout_s must be > 0")
+        if port_gap is None:
+            raise RunnerError(
+                "port_gap is required (a thin insulating slot across the conductor)"
+            )
+        if port_axis not in ("x", "y", "z"):
+            raise RunnerError(f"port_axis must be 'x', 'y' or 'z', got {port_axis!r}")
         if not boxes:
             raise RunnerError("boxes must be a non-empty list")
         bl = []
         for b in boxes:
             try:
+                sigma = float(b.get("sigma", 5.8e7))
+                if sigma < 0:
+                    raise RunnerError(f"box {b!r}: sigma must be >= 0")
                 bl.append(
                     Box(
                         x0=float(b["x0"]),
@@ -510,7 +523,7 @@ class Tools:
                         y1=float(b["y1"]),
                         z0=float(b["z0"]),
                         z1=float(b["z1"]),
-                        sigma=float(b.get("sigma", 5.8e7)),
+                        sigma=sigma,
                         name=b.get("name", ""),
                     )
                 )
@@ -518,27 +531,25 @@ class Tools:
                 raise RunnerError(f"bad box {b!r}: {e}") from e
         if not all(b.x1 > b.x0 and b.y1 > b.y0 and b.z1 > b.z0 for b in bl):
             raise RunnerError("every box needs x1>x0, y1>y0, z1>z0")
-        ports = []
-        if port_gap is not None:
-            try:
-                g = port_gap
-                ports = [
-                    PortSpec(
-                        gap=Box(
-                            x0=float(g["x0"]),
-                            x1=float(g["x1"]),
-                            y0=float(g["y0"]),
-                            y1=float(g["y1"]),
-                            z0=float(g["z0"]),
-                            z1=float(g["z1"]),
-                            sigma=0.0,
-                            name=g.get("name", "gap"),
-                        ),
-                        axis=port_axis,
-                    )
-                ]
-            except (KeyError, TypeError, ValueError) as e:
-                raise RunnerError(f"bad port_gap {port_gap!r}: {e}") from e
+        try:
+            g = port_gap
+            ports = [
+                PortSpec(
+                    gap=Box(
+                        x0=float(g["x0"]),
+                        x1=float(g["x1"]),
+                        y0=float(g["y0"]),
+                        y1=float(g["y1"]),
+                        z0=float(g["z0"]),
+                        z1=float(g["z1"]),
+                        sigma=0.0,
+                        name=g.get("name", "gap"),
+                    ),
+                    axis=port_axis,
+                )
+            ]
+        except (KeyError, TypeError, ValueError) as e:
+            raise RunnerError(f"bad port_gap {port_gap!r}: {e}") from e
         try:
             v = voxelize(
                 bl,
@@ -555,16 +566,28 @@ class Tools:
             raise RunnerError(
                 f"PEEC setup failed (are the port electrodes connected?): {e}"
             ) from e
+        mem = float(p.peak_estimate() / 2**30)
+        if mem * 40.0 > timeout_s:
+            # card fft-peec: ~10-80 s at 2.5 GB (roughly 40 s per GB); a synchronous solve can't be
+            # interrupted, so a large estimate is rejected up front rather than hanging the session
+            raise RunnerError(
+                f"PEEC solve would need ~{mem:.1f} GB (est. >{timeout_s} s at ~40 s/GB) - refine h/dz or raise timeout_s"
+            )
+        t0 = _time.time()
         r = p.solve(f_hz)
+        info = r.get("info")
+        if info is not None and info != 0:
+            raise RunnerError(f"PEEC GMRES did not converge (info={info})")
         return {
             "ok": True,
             "R_ohm": float(r["R"]),
             "L_H": float(r["L"]),
             "Z_ohm_complex": str(complex(r["Z"])),
             "kcl_max": float(r["kcl_max"]),
-            "method": r.get("method", "gmres"),
-            "iters": int(r.get("iters", -1)),
-            "mem_est_gb": float(p.peak_estimate() / 2**30),
+            "method": r["method"],
+            "iters": int(r["iters"]),
+            "solve_s": round(_time.time() - t0, 2),
+            "mem_est_gb": mem,
             "voxels": str(v.shape),
         }
 
@@ -581,10 +604,22 @@ class Tools:
         dz_max_mm: float = 0.5,
     ):
         """FEM steady-state thermal via lepy.elmer (card tool.elmer, thermal.cell-models)."""
+        import re
         import shutil
         import tempfile
 
         from lepy.thermal.elmerheat import BC, HeatCase
+
+        _ident = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+        def _num(v, what):
+            try:
+                f = float(v)
+            except (TypeError, ValueError) as e:
+                raise RunnerError(f"{what} must be a number, got {v!r}") from e
+            if not np.isfinite(f):
+                raise RunnerError(f"{what} must be finite, got {v!r}")
+            return f
 
         if not bodies:
             raise RunnerError("bodies must be a non-empty list")
@@ -595,37 +630,76 @@ class Tools:
         bl = []
         for b in bodies:
             try:
+                name = b.get("name", "body")
+                if not _ident.match(str(name)):
+                    raise RunnerError(
+                        f"bad body name {name!r} (must match [A-Za-z_][A-Za-z0-9_]*)"
+                    )
                 bl.append(
                     Box(
-                        x0=float(b["x0"]),
-                        x1=float(b["x1"]),
-                        y0=float(b["y0"]),
-                        y1=float(b["y1"]),
-                        z0=float(b["z0"]),
-                        z1=float(b["z1"]),
-                        name=b.get("name", "body"),
+                        x0=_num(b["x0"], "x0"),
+                        x1=_num(b["x1"], "x1"),
+                        y0=_num(b["y0"], "y0"),
+                        y1=_num(b["y1"], "y1"),
+                        z0=_num(b["z0"], "z0"),
+                        z1=_num(b["z1"], "z1"),
+                        name=str(name),
                     )
                 )
-            except (KeyError, TypeError, ValueError) as e:
-                raise RunnerError(f"bad body {b!r}: {e}") from e
+            except KeyError as e:
+                raise RunnerError(f"bad body {b!r}: missing {e}") from e
         if not all(b.x1 > b.x0 and b.y1 > b.y0 and b.z1 > b.z0 for b in bl):
             raise RunnerError("every body needs x1>x0, y1>y0, z1>z0")
+        kk = {}
+        for name, v in dict(k_wmk).items():
+            if not _ident.match(str(name)):
+                raise RunnerError(
+                    f"bad body name {name!r} (must match [A-Za-z_][A-Za-z0-9_]*)"
+                )
+            kk[str(name)] = _num(v, f"k[{name}]")
+        src = {}
+        for name, v in dict(sources_w).items():
+            if not _ident.match(str(name)):
+                raise RunnerError(
+                    f"bad body name {name!r} (must match [A-Za-z_][A-Za-z0-9_]*)"
+                )
+            src[str(name)] = _num(v, f"sources[{name}]")
         bc_objs = []
         for c in bcs:
             try:
-                bc_objs.append(
-                    BC(
-                        name=c["name"],
-                        targets=list(c["targets"]),
-                        flux=c.get("flux_w_m2"),
-                        h=c.get("h_wm2k"),
-                        T_ext=c.get("t_ext_c", 40.0),
+                name = str(c["name"])
+                if not _ident.match(name):
+                    raise RunnerError(
+                        f"bad BC name {name!r} (must match [A-Za-z_][A-Za-z0-9_]*)"
                     )
+                targets = [str(t) for t in c["targets"]]
+                if not targets or not all(
+                    not re.search(r"[\s\n\r\0]", t) for t in targets
+                ):
+                    raise RunnerError(
+                        f"bad BC targets {c['targets']!r} (no whitespace allowed)"
+                    )
+                flux = (
+                    None
+                    if c.get("flux_w_m2") is None
+                    else _num(c["flux_w_m2"], "flux_w_m2")
                 )
-            except (KeyError, TypeError, ValueError) as e:
-                raise RunnerError(f"bad BC {c!r}: {e}") from e
+                h = None if c.get("h_wm2k") is None else _num(c["h_wm2k"], "h_wm2k")
+                t_ext = _num(c.get("t_ext_c", 40.0), "t_ext_c")
+                if flux is None and h is None:
+                    raise RunnerError(f"BC {name} needs flux_w_m2 or h_wm2k")
+                bc_objs.append(
+                    BC(name=name, targets=targets, flux=flux, h=h, T_ext=t_ext)
+                )
+            except KeyError as e:
+                raise RunnerError(f"bad BC {c!r}: missing {e}") from e
         if not bc_objs:
             raise RunnerError("bcs must be a non-empty list")
+        probes = []
+        for p in probes_mm:
+            if len(p) != 3:
+                raise RunnerError(f"each probe must be (x, y, z) mm, got {p!r}")
+            probes.append(tuple(_num(x, "probe coord") for x in p))
         if shutil.which("ElmerSolver") is None:
             return {
                 "ok": False,
@@ -648,17 +722,11 @@ class Tools:
                 bl,
                 (xa, xb, ya, yb, za, zb),
                 wd / "m",
-                h_edge=h_edge_mm * 1e-3,
-                h_max=h_max_mm * 1e-3,
-                dz_max=dz_max_mm * 1e-3,
+                h_edge=h_edge_mm,
+                h_max=h_max_mm,
+                dz_max=dz_max_mm,
             )
-            hc = HeatCase(
-                info,
-                dict(k_wmk),
-                bc_objs,
-                sources=dict(sources_w),
-                probes=[tuple(p) for p in probes_mm],
-            )
+            hc = HeatCase(info, kk, bc_objs, sources=src, probes=probes)
             res = hc.run(wd)
             return {
                 "ok": True,
@@ -666,44 +734,74 @@ class Tools:
                 "mean_degC": {k: float(v) for k, v in res["mean"].items()},
             }
 
+    def _check_t(self, t_s, name="t_s"):
+        t = np.asarray(t_s, float)
+        if t.ndim != 1 or len(t) < 1:
+            raise RunnerError(f"{name} must be a 1-D list")
+        if not np.all(np.isfinite(t)):
+            raise RunnerError(f"{name} must be finite")
+        return t
+
     @_logged
-    def gatedrive_design(self, kind: str, **params):
+    def gatedrive_design(
+        self,
+        kind: str,
+        t_s: list[float] | None = None,
+        v_drive_v: float | None = None,
+        r_ohm: float | None = None,
+        c_f: float | None = None,
+        c_gd_f: float | None = None,
+        c_gs_f: float | None = None,
+        dv_v: float | None = None,
+        dv_dt_vps: float | None = None,
+        t_plateau_s: float | None = None,
+    ):
         """Analytic gate-drive waveforms (lepy.gatedrive.analytic, card semi.git-gate-drive)."""
         from lepy.gatedrive import analytic as ga
 
         if kind == "rc_step":
-            t = np.asarray(params["t_s"], float)
-            r, c = float(params["r_ohm"]), float(params["c_f"])
-            v = float(params["v_drive_v"])
-            if r <= 0 or c <= 0:
+            if t_s is None or r_ohm is None or c_f is None or v_drive_v is None:
+                raise RunnerError("rc_step needs t_s, r_ohm, c_f, v_drive_v")
+            t = self._check_t(t_s, "t_s")
+            if r_ohm <= 0 or c_f <= 0:
                 raise RunnerError("r_ohm and c_f must be > 0")
             return {
                 "ok": True,
-                "v_gate_v": [float(x) for x in ga.rc_step(t, v, r, c)],
-                "tau_s": float(r * c),
+                "v_gate_v": [float(x) for x in ga.rc_step(t, v_drive_v, r_ohm, c_f)],
+                "tau_s": float(r_ohm * c_f),
             }
         if kind == "divider":
-            c_gd, c_gs, dv = (
-                float(params["c_gd_f"]),
-                float(params["c_gs_f"]),
-                float(params["dv_v"]),
-            )
-            if c_gd <= 0 or c_gs <= 0:
+            if c_gd_f is None or c_gs_f is None or dv_v is None:
+                raise RunnerError("divider needs c_gd_f, c_gs_f, dv_v")
+            if c_gd_f <= 0 or c_gs_f <= 0:
                 raise RunnerError("c_gd_f and c_gs_f must be > 0")
-            return {"ok": True, "v_gs_shift_v": [float(ga.divider(c_gd, c_gs, dv))]}
+            return {
+                "ok": True,
+                "v_gs_shift_v": [float(ga.divider(c_gd_f, c_gs_f, dv_v))],
+            }
         if kind == "miller_ramp":
-            t = np.asarray(params["t_s"], float)
-            r, c_gd, c_gs = (
-                float(params["r_ohm"]),
-                float(params["c_gd_f"]),
-                float(params["c_gs_f"]),
-            )
-            s, tp = float(params["dv_dt_vps"]), float(params["t_plateau_s"])
-            if r <= 0 or c_gd <= 0 or c_gs <= 0 or tp <= 0:
+            if (
+                t_s is None
+                or r_ohm is None
+                or c_gd_f is None
+                or c_gs_f is None
+                or dv_dt_vps is None
+                or t_plateau_s is None
+            ):
+                raise RunnerError(
+                    "miller_ramp needs t_s, r_ohm, c_gd_f, c_gs_f, dv_dt_vps, t_plateau_s"
+                )
+            t = self._check_t(t_s, "t_s")
+            if r_ohm <= 0 or c_gd_f <= 0 or c_gs_f <= 0 or t_plateau_s <= 0:
                 raise RunnerError("r_ohm, c_gd_f, c_gs_f, t_plateau_s must be > 0")
             return {
                 "ok": True,
-                "v_gs_v": [float(x) for x in ga.miller_ramp(t, r, c_gd, c_gs, s, tp)],
+                "v_gs_v": [
+                    float(x)
+                    for x in ga.miller_ramp(
+                        t, r_ohm, c_gd_f, c_gs_f, dv_dt_vps, t_plateau_s
+                    )
+                ],
             }
         raise RunnerError(
             f"unknown kind {kind!r} (expected 'rc_step', 'divider' or 'miller_ramp')"
@@ -719,12 +817,17 @@ class Tools:
         t_c: float = 100.0,
     ):
         """Core geometry (PQ) from the bundled YAMLs + optional loss scaling P_v x V_e."""
+        import re
+
         from lepy.magnetics.cores import PQCore
 
-        yaml_path = (
-            self.kb / "components" / "magnetics" / "cores" / "pq" / f"{core}.yaml"
-        )
-        if not yaml_path.is_file():
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", core):
+            raise RunnerError(
+                f"core name {core!r} must be a plain name ([A-Za-z0-9_-]+) - use e.g. 'pq40_40_tdk'"
+            )
+        base = self.kb / "components" / "magnetics" / "cores" / "pq"
+        yaml_path = (base / f"{core}.yaml").resolve()
+        if not yaml_path.is_relative_to(base.resolve()) or not yaml_path.is_file():
             raise RunnerError(
                 f"core {core!r} not found in the bundled PQ core data (pq40_40_tdk, pq50_50_tdk)"
             )
@@ -1238,13 +1341,14 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         """Layout parasitic R/L via lepy FFT-PEEC (magnetostatic, card fft-peec).
 
         Give conductor boxes as [{name, x0, x1, y0, y1, z0, z1, sigma}] (metres, sigma S/m, 0 = void) and a
-        frequency. The port is either an optional thin insulating slot (port_gap box + port_axis; the slot must
-        leave the conductor connected around it - a full cut is rejected) or omitted (the solver picks the
-        first/last conductor faces). Returns port R and L, the KCL residual (convergence check, must be tiny)
-        and mem_est_gb so you can see the cost before refining h/dz.
+        frequency. port_gap is REQUIRED: a thin insulating slot (box + port_axis x/y/z) that leaves the
+        conductor connected around it - a full cut is rejected. Returns port R and L, the KCL residual
+        (must be tiny) and mem_est_gb so you can see the cost before refining h/dz.
         Caveats (card fft-peec): magnetoquasistatic - no capacitance; thick bodies are under-resolved when
-        h/skin-depth > 1 (skin loss underestimated); cost scales steeply with finer h (10-80 s, up to ~2.5 GB at
-        dz 0.25). For small models the dense solve is the reference."""
+        h/skin-depth > 1 (skin loss underestimated); cost scales steeply with finer h (10-80 s, up to ~2.5 GB
+        at dz 0.25, ~40 s/GB) - solves above the timeout_s cost budget are rejected up front, and a
+        non-converged GMRES (info != 0) is an error, never a success. For small models the dense solve is
+        the reference."""
         try:
             return t.peec_parasitics(
                 boxes, f_hz, h_mm, dz_max_mm, port_gap, port_axis, timeout_s
@@ -1265,9 +1369,11 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
     ) -> dict[str, Any]:
         """Steady-state thermal FEM via lepy.elmer (Elmer HeatSolver on a stackmesh mesh).
 
-        Bodies are [{name, x0, x1, y0, y1, z0, z1}] in METRES; k_wmk = body name -> conductivity (W/mK);
-        sources_w = body name -> volumetric heat source (W/m3); bcs = [{name, targets, flux_w_m2 | h_wm2k,
-        t_ext_c}] (targets are stackmesh boundary names like 'zmax:cu'); probes_mm = list of (x, y, z) mm.
+        Bodies are [{name, x0, x1, y0, y1, z0, z1}] in MILLIMETRES (matching Elmer's Coordinate
+        Scaling = 0.001); k_wmk = body name -> conductivity (W/mK); sources_w = body name -> volumetric
+        heat source (W/m3); bcs = [{name, targets, flux_w_m2 | h_wm2k, t_ext_c}] (targets are stackmesh
+        boundary names like 'zmax:cu'); probes_mm = list of (x, y, z) mm. Every numeric value and name is
+        validated before any solver call - a bad value raises, nothing reaches the SIF unvalidated.
         Elmer heat is the reference model (thermal.cell-models: <= 5 % vs the 2.5D network); returns probe
         temperatures and boundary mean temperatures. Requires the Elmer toolchain (ElmerSolver) AND gmsh on
         PATH - without them the tool returns a clear error, never a fake temperature."""
@@ -1279,7 +1385,18 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
             return {"ok": False, "error": str(e)}
 
     @tool
-    def gatedrive_design(kind: str, **params) -> dict[str, Any]:
+    def gatedrive_design(
+        kind: str,
+        t_s: list[float] | None = None,
+        v_drive_v: float | None = None,
+        r_ohm: float | None = None,
+        c_f: float | None = None,
+        c_gd_f: float | None = None,
+        c_gs_f: float | None = None,
+        dv_v: float | None = None,
+        dv_dt_vps: float | None = None,
+        t_plateau_s: float | None = None,
+    ) -> dict[str, Any]:
         """Analytic gate-drive waveforms (lepy.gatedrive.analytic, card semi.git-gate-drive).
 
         kind 'rc_step': t_s [s], v_drive_v, r_ohm, c_f -> v_gate(t) and tau = R*C.
@@ -1288,9 +1405,20 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         plateau (gate loop R only, L = 0).
         Caveats (card semi.git-gate-drive): analytic only - no parasitics, no GIT gate diode; use the RC
         interface for CoolGaN GITs (a voltage source overloads the gate); negative V_GS raises V_SD in dead
-        time. Params depend on the kind - unknown kinds and non-positive R/C/L raise."""
+        time. Params depend on the kind - pass only the ones the kind needs; missing or invalid params raise."""
         try:
-            return t.gatedrive_design(kind, **params)
+            return t.gatedrive_design(
+                kind,
+                t_s,
+                v_drive_v,
+                r_ohm,
+                c_f,
+                c_gd_f,
+                c_gs_f,
+                dv_v,
+                dv_dt_vps,
+                t_plateau_s,
+            )
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
 

@@ -32,23 +32,33 @@ def test_apply_mem_limit_none_disabled():
 
 
 def test_apply_mem_limit_preserves_finite_hard():
-    before = resource.getrlimit(resource.RLIMIT_AS)
-    # lower both limits first (allowed for any process), then apply within it
-    resource.setrlimit(resource.RLIMIT_AS, (int(4e9), int(16e9)))
-    try:
-        applied = apply_mem_limit(8.0)
-        after = resource.getrlimit(resource.RLIMIT_AS)
-        assert applied == pytest.approx(8.0)
-        assert after[0] == int(8e9)
-        assert after[1] == int(16e9)  # hard limit preserved, not raised to infinity
-        with pytest.raises(RunnerError):  # above the finite hard limit
-            apply_mem_limit(32.0)
-    finally:
-        # restoring the original hard limit (possibly infinity) needs privileges - best effort
-        try:
-            resource.setrlimit(resource.RLIMIT_AS, before)
-        except ValueError:
-            pass  # keep the lowered hard limit; it is a ceiling, not a floor
+    # run in a subprocess so the lowered hard limit (which cannot be raised back as non-root)
+    # never leaks into the pytest process - it broke scipy's FFT thread pool later in the suite
+    import subprocess
+    import sys
+
+    code = (
+        "import resource\n"
+        "from pe_design_mcp.hardening import apply_mem_limit\n"
+        "from pe_design_mcp.runner import RunnerError\n"
+        "resource.setrlimit(resource.RLIMIT_AS, (int(4e9), int(16e9)))\n"
+        "applied = apply_mem_limit(8.0)\n"
+        "after = resource.getrlimit(resource.RLIMIT_AS)\n"
+        "assert applied == 8.0, applied\n"
+        "assert after[0] == int(8e9), after\n"
+        "assert after[1] == int(16e9), after  # hard limit preserved, not raised to infinity\n"
+        "try:\n"
+        "    apply_mem_limit(32.0)\n"
+        "    raise SystemExit('no error')\n"
+        "except RunnerError:\n"
+        "    pass\n"
+        "print('OK')\n"
+    )
+    r = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=60
+    )
+    assert r.returncode == 0, r.stderr
+    assert "OK" in r.stdout
 
 
 def test_sandbox_disabled_leaves_path():

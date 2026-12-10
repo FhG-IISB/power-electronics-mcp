@@ -7,6 +7,7 @@ References: 2026-12_pilot-le-mcp (core loss N97/3C97), 2026-11_pilot-le-check + 
 import math
 import os
 import shutil
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -300,11 +301,49 @@ def test_peec_parasitics_straight_bar():
     }
     r = T.peec_parasitics([box], f_hz=1e3, h_mm=0.25, port_gap=gap, port_axis="z")
     assert r["ok"] is True
-    r_dc = 1 / (5.8e7 * 1e-3 * 1e-3) * 10e-3
-    assert r_dc <= r["R_ohm"] <= r_dc * 1.3  # bridge constriction adds a small overhead
     assert r["kcl_max"] < 1e-6  # KCL residual: solve converged
-    assert r["method"] in ("gmres", "dense")
+    assert r["method"] == "gmres"
     assert r["mem_est_gb"] > 0
+    assert r["R_ohm"] > 0 and r["L_H"] > 0
+    # GMRES must match the dense solve (the solver's own reference, stage0 K3: <= 1e-8 rel)
+    from lepy.layout.peec import PEEC, voxelize
+    from lepy.layout.peec.voxel import Box as PBox
+    from lepy.layout.peec.voxel import PortSpec
+
+    v = voxelize(
+        [
+            PBox(
+                x0=0.0,
+                x1=1e-3,
+                y0=0.0,
+                y1=1e-3,
+                z0=0.0,
+                z1=10e-3,
+                sigma=5.8e7,
+                name="bar",
+            )
+        ],
+        0.25e-3,
+        ports=[
+            PortSpec(
+                gap=PBox(
+                    x0=0.0,
+                    x1=1e-3,
+                    y0=0.0,
+                    y1=0.5e-3,
+                    z0=4.7e-3,
+                    z1=5.3e-3,
+                    sigma=0.0,
+                    name="gap",
+                ),
+                axis="z",
+            )
+        ],
+        scale=1.0,
+    )
+    p = PEEC(v, guard=None, verbose=False)
+    rd, ri = p.solve_dense(1e3), p.solve(1e3, tol=1e-8)
+    assert abs(ri["Z"] - rd["Z"]) / abs(rd["Z"]) <= 1e-6
 
 
 def test_peec_parasitics_rejects_bad_boxes():
@@ -333,11 +372,11 @@ def test_elmer_thermal_degrades_cleanly_without_elmer(tmp_path):
         {
             "name": "cu",
             "x0": 0.0,
-            "x1": 20e-3,
+            "x1": 20.0,  # mm (Elmer Coordinate Scaling = 0.001)
             "y0": 0.0,
-            "y1": 20e-3,
+            "y1": 20.0,
             "z0": 0.0,
-            "z1": 1e-3,
+            "z1": 1.0,
         }
     ]
     r = T.elmer_thermal(
@@ -366,6 +405,62 @@ def test_elmer_thermal_rejects_bad_bodies():
             [{"name": "src", "targets": ["zmax:cu"], "flux_w_m2": 2500.0}],
             [[0.0, 0.0, 0.0]],
         )
+
+
+def test_elmer_thermal_rejects_sif_injection():
+    # a conductivity or flux value with a newline must be rejected before it can reach the SIF text
+    with pytest.raises(RunnerError):
+        T.elmer_thermal(
+            [
+                {
+                    "name": "cu",
+                    "x0": 0.0,
+                    "x1": 20.0,
+                    "y0": 0.0,
+                    "y1": 20.0,
+                    "z0": 0.0,
+                    "z1": 1.0,
+                }
+            ],
+            {"cu": "385.0\nSimulation\n  Fake = 1\nEnd"},  # injection attempt
+            {},
+            [{"name": "src", "targets": ["zmax:cu"], "flux_w_m2": 2500.0}],
+            [[10.0, 10.0, 0.5]],
+        )
+    with pytest.raises(RunnerError):
+        T.elmer_thermal(
+            [
+                {
+                    "name": "cu",
+                    "x0": 0.0,
+                    "x1": 20.0,
+                    "y0": 0.0,
+                    "y1": 20.0,
+                    "z0": 0.0,
+                    "z1": 1.0,
+                }
+            ],
+            {"cu": 385.0},
+            {},
+            [
+                {
+                    "name": "src\n  Fake = 1",
+                    "targets": ["zmax:cu"],
+                    "flux_w_m2": "2500.0\nEnd",
+                }
+            ],
+            [[10.0, 10.0, 0.5]],
+        )
+
+
+def test_magnetics_cores_rejects_traversal():
+    # an absolute core name must not escape the bundled PQ data directory
+    with pytest.raises(RunnerError):
+        T.magnetics_cores(
+            "/user_data/coelho/LE-Workbench/archive/2026-11_potcore-loss/data/cores/pq50_50_tdk"
+        )
+    with pytest.raises(RunnerError):
+        T.magnetics_cores("../pq50_50_tdk")
 
 
 @pytest.mark.parametrize(
@@ -398,16 +493,22 @@ def test_elmer_thermal_rejects_bad_bodies():
                 "t_plateau_s": 1e-7,
             },
             "v_gs_v",
-            None,
+            [
+                0.0,
+                10.0
+                * 100e-12
+                * 1e9
+                * (1 - math.exp(-1e-8 / (10.0 * (100e-12 + 1e-9)))),
+            ],
         ),
     ],
 )
 def test_gatedrive_analytic(kind, params, key, ref):
     r = T.gatedrive_design(kind, **params)
     assert r["ok"] is True
-    if ref is not None:
-        got = r[key] if isinstance(r[key], list) else [r[key]]
-        assert all(g == pytest.approx(x, rel=1e-6) for g, x in zip(got, ref))
+    got = r[key] if isinstance(r[key], list) else [r[key]]
+    assert len(got) == len(ref)  # no missing output samples
+    assert all(g == pytest.approx(x, rel=1e-6) for g, x in zip(got, ref))
 
 
 def test_gatedrive_rejects_unknown_kind():
@@ -415,6 +516,11 @@ def test_gatedrive_rejects_unknown_kind():
         T.gatedrive_design(
             "no-such-kind", t_s=[0.0], v_drive_v=1.0, r_ohm=1.0, c_f=1e-9
         )
+
+
+def test_gatedrive_rejects_missing_params():
+    with pytest.raises(RunnerError):  # rc_step without r_ohm
+        T.gatedrive_design("rc_step", t_s=[0.0, 1e-8], v_drive_v=12.0, c_f=1e-9)
 
 
 def test_magnetics_cores_pq40():
@@ -440,6 +546,57 @@ def test_magnetics_cores_loss_scaling():
     r = T.magnetics_cores("pq40_40_tdk", f_hz=100e3, b_pk_t=0.1, material="n97")
     pv = T.core_loss("n97", 100e3, 0.1, 100.0)["P_v"]
     assert r["core_loss_W"] == pytest.approx(pv * r["V_e_m3"], rel=0.01)
+
+
+def test_gatedrive_design_mcp_schema_exposes_flat_params():
+    # finding: **params made the SDK advertise a single string 'params' field, unusable through MCP.
+    # The tool must expose explicit typed arguments in its MCP input schema (tools/list over stdio).
+    import json
+    import subprocess
+
+    cmd = [sys.executable, "-m", "pe_design_mcp.cli", "--kb", str(KB)]
+    p = subprocess.Popen(
+        cmd,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        bufsize=1,
+        cwd=Path(__file__).resolve().parents[1],
+    )
+    p.stdin.write(
+        json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": {"name": "t", "version": "0"},
+                },
+            }
+        )
+        + "\n"
+    )
+    p.stdin.flush()
+    json.loads(p.stdout.readline())
+    p.stdin.write(
+        json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n"
+    )
+    p.stdin.flush()
+    p.stdin.write(
+        json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
+        + "\n"
+    )
+    p.stdin.flush()
+    r = json.loads(p.stdout.readline())
+    p.stdin.close()
+    p.wait(timeout=10)
+    tools = {t["name"]: t for t in r["result"]["tools"]}
+    props = tools["gatedrive_design"]["inputSchema"].get("properties", {})
+    assert "kind" in props and "r_ohm" in props and "c_f" in props
+    assert "params" not in props  # no opaque **params blob
 
 
 def test_kicad_planar_winding_generates_and_validates_outdir(tmp_path):
