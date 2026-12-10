@@ -776,7 +776,6 @@ class Tools:
             )
         out = _require_out_dir(out_dir, self.kb)
         out.mkdir(parents=True, exist_ok=True)
-        mm = 1e-3
         b = Board.create_new()
         b.nets = [Net(0, ""), Net(1, "PRI_A"), Net(2, "PRI_B")]
         r = inner_r_mm
@@ -843,6 +842,42 @@ class Tools:
             except (subprocess.TimeoutExpired, OSError) as e:
                 drc = {"ok": None, "violations": 0, "detail": f"kicad-cli failed: {e}"}
         return {"ok": True, "kicad_pcb": str(pcb), "drc": drc, "n_turns": n_turns}
+
+    @_logged
+    def viz_report(
+        self,
+        out_dir: str,
+        rows: list[dict],
+        columns: list[str],
+        title: str,
+        sweep_id: str | None = None,
+    ):
+        """Design sweep report via lepy.viz.sweep.write_sweep; writes only into out_dir."""
+        import pandas as pd
+        from lepy.viz.sweep import Col, write_sweep
+
+        if not rows or not columns:
+            raise RunnerError("rows and columns must be non-empty")
+        if any(c not in rows[0] for c in columns):
+            raise RunnerError(
+                f"columns {columns} not all present in the first row {rows[0]}"
+            )
+        out = _require_out_dir(out_dir, self.kb)
+        out.mkdir(parents=True, exist_ok=True)
+        df = pd.DataFrame(rows)
+        if "key" not in df.columns:
+            df.insert(0, "key", [str(i) for i in range(len(df))])
+        cols = []
+        for c in columns:
+            kind = "cat" if isinstance(df[c].iloc[0], str) else "num"
+            cols.append(Col(key=c, label=c, kind=kind))
+        sid = sweep_id or f"report_{len(df)}"
+        entry = write_sweep(out, df, cols, sweep_id=sid, title=title)
+        return {
+            "ok": True,
+            "report_js": str(out / entry["file"]),
+            "n_rows": int(entry["n"]),
+        }
 
     @_logged
     def ngspice_dab_sps(
@@ -1308,6 +1343,26 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
                 outer_r_mm,
                 copper_um,
             )
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def viz_report(
+        out_dir: str,
+        rows: list[dict],
+        columns: list[str],
+        title: str,
+        sweep_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Design sweep report via lepy.viz.sweep.write_sweep (card tool.report).
+
+        Give a list of result rows [{col1: v, col2: v, ...}] and the columns to include (numeric or
+        string-valued); the tool writes ONE report file into the caller-supplied out_dir (absolute,
+        OUTSIDE the knowledge base - refused otherwise; nothing is written anywhere else). No simulation
+        happens here - feed it tool results (e.g. a frequency sweep of core_loss) to summarize.
+        Raises when columns are missing from the rows."""
+        try:
+            return t.viz_report(out_dir, rows, columns, title, sweep_id)
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
 

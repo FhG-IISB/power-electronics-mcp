@@ -464,3 +464,19 @@ def test_kicad_planar_winding_generates_and_validates_outdir(tmp_path):
 def test_kicad_planar_winding_rejects_kb_path():
     with pytest.raises(RunnerError):  # out_dir inside the KB is refused
         T.kicad_planar_winding(str(KB), 4, 0.5, 0.3, 3.0, 12.0)
+
+
+def test_viz_report_writes_only_to_outdir(tmp_path):
+    out = tmp_path / "rep"
+    rows = [{"f_khz": 100.0, "P_loss_w": 12.3}, {"f_khz": 200.0, "P_loss_w": 15.1}]
+    r = T.viz_report(str(out), rows, ["f_khz", "P_loss_w"], "sweepA")
+    assert r["ok"] is True
+    assert Path(r["report_js"]).is_file()
+    assert Path(r["report_js"]).suffix == ".js"
+    others = [p for p in (tmp_path / "rep").glob("*.js")]
+    assert len(others) == 1
+
+
+def test_viz_report_rejects_kb_path():
+    with pytest.raises(RunnerError):
+        T.viz_report(str(KB), [{"a": 1.0}], ["a"], "x")
