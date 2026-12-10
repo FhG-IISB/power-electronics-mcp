@@ -163,3 +163,22 @@ def test_rac_ladder_roundtrip():
 def test_rac_ladder_rejects_degenerate():
     with pytest.raises(RunnerError):  # L_target <= 0
         T.rac_ladder([1e3, 1e4], [1e-3, 1e-3], 0.0)
+
+
+def test_ngspice_dab_sps_default_still_ideal():
+    r = T.ngspice_dab_sps(400.0, 400.0, 2000.0, 100e3, 30.0)
+    assert r.get("ok") == 1.0
+    assert r["P_out"] == pytest.approx(2000, rel=0.03)  # backward compatible
+    assert r["winding_model"] == "ideal"
+
+
+def test_ngspice_dab_sps_with_rac_ladder():
+    f = np.logspace(3, 6, 13)
+    r_ref = 1e-3 * (
+        1 + 10.6 * (f / 150e3) ** 2
+    )  # card litz: R_ac/R_DC = 11.6 at 150 kHz
+    r = T.ngspice_dab_sps(
+        400.0, 400.0, 2000.0, 100e3, 30.0, rac_f_hz=list(f), rac_r_ohm=list(r_ref)
+    )
+    assert r.get("ok") == 1.0
+    assert r["winding_model"] == "rac-ladder"

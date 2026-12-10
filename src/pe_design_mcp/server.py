@@ -385,15 +385,22 @@ class Tools:
         n_turns: float = 1.0,
         dead_ns: float = 100.0,
         switch: str = "smooth",
+        rac_f_hz: list[float] | None = None,
+        rac_r_ohm: list[float] | None = None,
     ):
         """DAB SPS operating point in ngspice via the verified recipe template (fast smooth-switch model).
-        Transformer: series L_σ + magnetising L_m on the primary, ideal secondary (n = n_turns); no Rac ladder.
+        Transformer: series L_σ + magnetising L_m on the primary, ideal secondary (n = n_turns).
+        With rac_f_hz/rac_r_ohm (R_ac(f) points) the primary winding becomes a fitted Rac ladder.
         Requires ngspice on PATH."""
         import importlib.util
         import sys as _sys
 
-        from lepy.magnetics.rac_ladder import Ladder
+        from lepy.magnetics.rac_ladder import Ladder, fit_ladder
 
+        if (rac_f_hz is None) != (rac_r_ohm is None):
+            raise RunnerError(
+                "rac_f_hz and rac_r_ohm must be given together (or both omitted)"
+            )
         recipe = self.kb / "recipes" / "ngspice" / "dab_sps_power_control.py"
         if not recipe.is_file():
             raise RunnerError(f"ngspice DAB template not found: {recipe}")
@@ -404,9 +411,22 @@ class Tools:
         v = vout_v * n_turns
         l_sig = l_sig_uh * 1e-6
         l_m = max(10 * l_sig, 1e-3 * n_turns * n_turns)
-        lad = Ladder(
-            R0=1e-3, Rk=np.array([], float), tau=np.array([], float), L_main=l_sig
-        )
+        if rac_f_hz is not None:
+            f = np.asarray(rac_f_hz, float)
+            r = np.asarray(rac_r_ohm, float)
+            if len(f) != len(r) or len(f) < 2:
+                raise RunnerError(
+                    "rac_f_hz and rac_r_ohm must be equal-length lists with >= 2 points"
+                )
+            if np.any(f <= 0.0) or np.any(r <= 0.0):
+                raise RunnerError("rac_f_hz and rac_r_ohm must all be positive")
+            lad = fit_ladder(f, r, float(r[0]), l_sig, n_sec=20, f_lo=1e3, f_hi=200e6)
+            winding_model = "rac-ladder"
+        else:
+            lad = Ladder(
+                R0=1e-3, Rk=np.array([], float), tau=np.array([], float), L_main=l_sig
+            )
+            winding_model = "ideal"
         c = mod.Case(
             f=f_hz,
             L_sigma=l_sig,
@@ -430,10 +450,12 @@ class Tools:
 
         with tempfile.TemporaryDirectory() as td:
             res = mod.run(c, Path(td), "dab", timeout=600)
-        return {
+        out = {
             k: (_np(v) if not isinstance(v, (str, dict, list)) else v)
             for k, v in res.items()
         }
+        out["winding_model"] = winding_model
+        return out
 
 
 def build_server(kb: Path) -> Any:
@@ -678,17 +700,29 @@ def build_server(kb: Path) -> Any:
         n_turns: float = 1.0,
         dead_ns: float = 100.0,
         switch: str = "smooth",
+        rac_f_hz: list[float] | None = None,
+        rac_r_ohm: list[float] | None = None,
     ) -> dict[str, Any]:
         """DAB SPS point in ngspice via the verified recipe template (fast smooth-switch model, 1-3 s/point).
 
         Uses the recipe's D-012 FAST preset (reltol 1e-4, 100 periods, dc_loop, ic_mag): P_out tracks P_set to
         ~0.02 %, P per period ~0.06 % - do not loosen reltol (1e-3 leaves a random DC offset in L_sigma).
-        Transformer is ideal-secondary: series L_sigma + magnetising L_m (10x L_sigma) on the primary, NO Rac
-        ladder -> winding AC loss is not modelled; use a full transformer model when winding loss matters.
-        Requires ngspice 47 on PATH (auto-prepended /opt/ngspice47/bin)."""
+        Transformer: series L_sigma + magnetising L_m (10x L_sigma) on the primary, ideal secondary (n = n_turns).
+        By default there is NO Rac ladder -> winding AC loss is not modelled. Pass rac_f_hz/rac_r_ohm (R_ac(f)
+        points, e.g. from the rac_ladder tool's input) to replace the primary winding with a fitted Rac ladder
+        (winding_model: 'rac-ladder'); results carry the winding loss then. Requires ngspice 47 on PATH."""
         try:
             return t.ngspice_dab_sps(
-                vin_v, vout_v, p_nom_w, f_hz, l_sig_uh, n_turns, dead_ns, switch
+                vin_v,
+                vout_v,
+                p_nom_w,
+                f_hz,
+                l_sig_uh,
+                n_turns,
+                dead_ns,
+                switch,
+                rac_f_hz,
+                rac_r_ohm,
             )
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
