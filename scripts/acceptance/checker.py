@@ -1,27 +1,29 @@
 """Acceptance checker: run the v2 scenario headless, parse the opencode NDJSON stream,
-and verify the LLM called every expected pe-design-mcp tool with in-bounds args and
-reported the correct numbers.
+and verify the LLM called every expected pe-design-mcp tool with in-bounds args, that
+the tools' actual results match the known answers, and that the model reported those
+values in its final answer.
+
+Source of truth for calls: the executed `metadata.metadata.toolCalls` records in each
+`execute` tool_use event (real executed MCP calls with actual args - no source-code
+scanning, no dead branches). Results are computed by replaying the recorded args through
+the local `Tools` instance (deterministic ground truth).
 
 Usage: python scripts/acceptance/checker.py [--check-fixture]
-Exit 0 = all expected calls present, args in tolerance, reported numbers match the known answers.
+Exit 0 = every expected call present, args in tolerance, replayed results match the
+known answers, and the model's final text reports each expected number.
 """
 
 from __future__ import annotations
 
 import argparse
-import ast
 import json
 import os
 import re
 import subprocess
 from pathlib import Path
 
-TOOLS_NS = 'tools["pe-design-mcp"]'
-CALL_RE = re.compile(
-    r"(?:tools\[\"pe-design-mcp\"\]|[\w$]+)\s*\.\s*(\w+)\s*\(\s*(\{.*?\})\s*\)",
-    re.DOTALL,
-)
 NUMBER_RE = re.compile(r"-?\d[\d,]*(?:\.\d+)?(?:[eE][+-]?\d+)?")
+PCT_RE = re.compile(r"-?\d[\d,]*(?:\.\d+)?\s*%")
 
 TOOL_NAMES = {
     "core_loss",
@@ -37,32 +39,80 @@ TOOL_NAMES = {
 }
 
 
-def js_obj_to_dict(s: str) -> dict:
-    """Parse a JS object literal (unquoted keys) into a Python dict.
-    Bare-identifier values (variables) become their name as a string so the rest of the
-    object still parses; scalar members (numbers, strings, booleans) come through as values."""
-    s = re.sub(r"([{,]\s*)([A-Za-z_$][\w$]*)\s*:", r'\1"\2":', s)
-    s = re.sub(r":\s*([A-Za-z_$][\w$]*)\s*([,}])", r':"\1"\2', s)
-    try:
-        v = ast.literal_eval(s)
-    except (ValueError, SyntaxError) as e:
-        raise ValueError(f"cannot parse JS object literal: {s!r}: {e}") from e
-    return v
-
-
 def extract_numbers(text: str) -> list[float]:
     return [float(n.replace(",", "")) for n in NUMBER_RE.findall(text)]
 
 
-def _in_bounds(val, spec):
+_UNIT_PREFIX = {
+    "p": 1e-12,
+    "n": 1e-9,
+    "u": 1e-6,
+    "µ": 1e-6,
+    "m": 1e-3,
+    "k": 1e3,
+    "M": 1e6,
+}
+_NUM_UNIT_RE = re.compile(r"(-?\d[\d,]*(?:\.\d+)?)\s*([pnumµkM]?)\s*[A-Za-zΩµ°/³]+")
+
+
+def _num_in(text: str, lo: float, hi: float) -> bool:
+    for n in extract_numbers(text):
+        if lo <= n <= hi:
+            return True
+    for m in PCT_RE.finditer(text):  # percent-form numbers ("0.080 %") mean /100
+        n = float(m.group(0).replace(",", "").replace("%", "").strip()) / 100.0
+        if lo <= n <= hi:
+            return True
+    for m in _NUM_UNIT_RE.finditer(
+        text
+    ):  # human units with SI prefix ("7.75 µΩ" -> 7.75e-6)
+        n = float(m.group(1).replace(",", ""))
+        scale = _UNIT_PREFIX.get(m.group(2), 1.0)
+        if lo <= n * scale <= hi:
+            return True
+    return False
+
+
+def _in_bounds(val, spec) -> bool:
+    """True when val satisfies the expectation spec (dict lo/hi, dict match, or literal).
+    List values (e.g. Cauer Cc_JperK) pass when any element is in bounds."""
     if isinstance(spec, dict) and "lo" in spec and "hi" in spec:
-        return float(val) >= spec["lo"] and float(val) <= spec["hi"]
+        vals = val if isinstance(val, list) else [val]
+        for v in vals:
+            try:
+                f = float(v)
+            except (TypeError, ValueError):
+                continue
+            if spec["lo"] <= f <= spec["hi"]:
+                return True
+        return False
+    if isinstance(spec, dict) and "match" in spec:
+        return str(val).lower() == str(spec["match"]).lower()
+    if isinstance(spec, bool):
+        return bool(val) == spec
+    return str(val) == str(spec)
+
+
+def _call_matches(exp: dict, call: dict) -> bool:
+    """One call must satisfy the COMPLETE argument spec (literal equality included)."""
+    for key, spec in exp.get("args", {}).items():
+        if key not in call.get("args", {}):
+            return False
+        val = call["args"][key]
+        if spec == "any":
+            if val is None or (isinstance(val, (list, dict)) and not val):
+                return False
+        elif not _in_bounds(val, spec):
+            return False
     return True
 
 
-def parse_stream(ndjson: str):
-    """Return (calls, final_text). Calls come from direct MCP tool_use events and
-    from pe-design-mcp invocations inside execute blocks (aliased `t`)."""
+def parse_stream(ndjson: str, kb: Path):
+    """Return (replays, final_text). replays = list of executed call dicts with
+    'result' replayed from Tools for each recorded toolCalls entry."""
+    from pe_design_mcp.server import Tools
+
+    tools = Tools(kb)
     calls: list[dict] = []
     text_parts: list[str] = []
     for line in ndjson.splitlines():
@@ -77,40 +127,25 @@ def parse_stream(ndjson: str):
             continue
         if d.get("type") != "tool_use":
             continue
-        part = d.get("part", {})
-        state = part.get("state", {})
-        tool = part.get("tool")
-        if tool == "execute":
-            code = state.get("input", {}).get("code", "")
-            if TOOLS_NS not in code:
+        state = d.get("part", {}).get("state", {})
+        md = state.get("metadata") or {}
+        for tc in md.get("metadata", {}).get("toolCalls", []):
+            tool = tc.get("tool", "")
+            if not tool.startswith("pe-design-mcp."):
                 continue
-            for cm in CALL_RE.finditer(code):
-                name, obj = cm.group(1), cm.group(2)
-                if name not in TOOL_NAMES:
-                    continue
-                try:
-                    args = js_obj_to_dict(obj)
-                except ValueError:
-                    args = {}
-                calls.append({"name": name, "args": args})
-        elif tool in TOOL_NAMES:
-            calls.append({"name": tool, "args": state.get("input", {})})
+            name = tool.split(".", 1)[1]
+            if name not in TOOL_NAMES or tc.get("status") != "completed":
+                continue
+            args = tc.get("input", {})
+            method = getattr(tools, name, None)
+            if method is None:
+                continue
+            try:
+                result = method(**args)
+            except Exception as e:  # noqa: BLE001 - replay must capture any tool failure
+                result = {"ok": False, "error": str(e)}
+            calls.append({"name": name, "args": args, "result": result})
     return calls, "\n".join(text_parts)
-
-
-def parse_ndjson(path: Path):
-    return parse_stream(path.read_text(encoding="utf-8"))
-
-
-def _text_contains(text: str, lo: float, hi: float) -> bool:
-    for n in extract_numbers(text):
-        if lo <= n <= hi:
-            return True
-        if (
-            0.0 < n <= 100.0 and lo <= n / 100.0 <= hi
-        ):  # percent-form (fit errors reported as "0.080 %")
-            return True
-    return False
 
 
 def run_check(expectations: list[dict], calls: list[dict], final_text: str):
@@ -123,29 +158,34 @@ def run_check(expectations: list[dict], calls: list[dict], final_text: str):
             report.append(f"FAIL {tool}: tool not called")
             code = 1
             continue
-        args_ok = True
-        for key, spec in exp.get("args", {}).items():
-            vals = [c["args"].get(key) for c in matches]
-            if spec == "any":
-                if not any(v is not None for v in vals):
-                    report.append(f"FAIL {tool}: arg {key} missing")
-                    args_ok = False
-                continue
-            if not any(_in_bounds(v, spec) for v in vals if v is not None):
-                report.append(f"FAIL {tool}: arg {key} out of bounds {spec}")
-                args_ok = False
-                code = 1
+        if not any(_call_matches(exp, c) for c in matches):
+            report.append(
+                f"FAIL {tool}: no call satisfies the full argument spec {exp.get('args')}"
+            )
+            code = 1
+            continue
+        call = next(c for c in matches if _call_matches(exp, c))
         for key, spec in exp.get("expect", {}).items():
+            if key not in call["result"]:
+                report.append(f"FAIL {tool}: result missing key {key}")
+                code = 1
+                continue
+            if not _in_bounds(call["result"][key], spec):
+                report.append(
+                    f"FAIL {tool}: result {key}={call['result'][key]} outside {spec}"
+                )
+                code = 1
+                continue
             if isinstance(spec, dict) and "lo" in spec and "hi" in spec:
-                if not _text_contains(final_text, spec["lo"], spec["hi"]):
+                if not _num_in(final_text, spec["lo"], spec["hi"]):
                     report.append(
-                        f"FAIL {tool}: reported {key} not in [{spec['lo']}, {spec['hi']}]"
+                        f"FAIL {tool}: model did not report {key} in [{spec['lo']}, {spec['hi']}]"
                     )
                     code = 1
             elif isinstance(spec, str) and spec not in final_text:
-                report.append(f"FAIL {tool}: reported {key} missing string {spec!r}")
+                report.append(f"FAIL {tool}: model did not report string {spec!r}")
                 code = 1
-        if args_ok and not any(f"FAIL {tool}" in r for r in report):
+        if not any(f"FAIL {tool}" in r for r in report):
             report.append(f"PASS {tool}")
     return report, code
 
@@ -168,11 +208,16 @@ def _live_run(scenario: Path, timeout: int = 900):
         env=dict(os.environ),
         check=False,
     )
-    return r.stdout
+    return r
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="checker", description=__doc__)
+    ap.add_argument(
+        "--kb",
+        type=Path,
+        default=Path(os.environ.get("LEPY_KB", "/user_data/coelho/LE-Workbench/le-kb")),
+    )
     ap.add_argument(
         "--expectations",
         type=Path,
@@ -197,9 +242,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.check_fixture:
         ndjson = args.fixture.read_text(encoding="utf-8")
     else:
-        ndjson = _live_run(args.scenario)
+        r = _live_run(args.scenario)
+        if r.returncode != 0:
+            print(f"FAIL: opencode run exited {r.returncode}:\n{r.stderr[-800:]}")
+            return 1
+        ndjson = r.stdout
         (args.fixture.parent / "latest.ndjson").write_text(ndjson, encoding="utf-8")
-    calls, text = parse_stream(ndjson)
+
+    calls, text = parse_stream(ndjson, args.kb)
+    if not calls:
+        print("FAIL: no pe-design-mcp tool calls found in the stream")
+        return 1
     report, code = run_check(exp, calls, text)
     print("\n".join(report))
     print(f"exit={code}")

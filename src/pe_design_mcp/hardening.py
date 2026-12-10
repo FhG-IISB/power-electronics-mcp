@@ -16,9 +16,10 @@ NGSPICE = "/opt/ngspice47/bin/ngspice"
 def apply_mem_limit(gb: float | None) -> float | None:
     """Set the soft RLIMIT_AS (address space) to gb gigabytes; return the applied GB or None.
 
-    Rejects caps below the current peak usage (ru_maxrss). The soft cap is inherited by child
-    processes (e.g. the ngspice subprocess) - the operator's cap must cover both. Non-POSIX
-    (no resource module) or gb None/0: disabled, returns None.
+    Rejects caps below the current peak usage (ru_maxrss) and caps above an existing finite
+    hard limit (which is preserved, never raised - a non-root process cannot raise it). The
+    soft cap is inherited by child processes (e.g. the ngspice subprocess) - the operator's cap
+    must cover both. Non-POSIX (no resource module) or gb None/0: disabled, returns None.
     """
     if not gb:
         return None
@@ -32,7 +33,13 @@ def apply_mem_limit(gb: float | None) -> float | None:
         raise RunnerError(
             f"memory cap {gb} GB ({soft} B) is below the current peak usage ({usage} B)"
         )
-    resource.setrlimit(resource.RLIMIT_AS, (soft, resource.RLIM_INFINITY))
+    cur_soft, cur_hard = resource.getrlimit(resource.RLIMIT_AS)
+    del cur_soft  # only the hard limit matters for the raise-check below
+    if cur_hard != resource.RLIM_INFINITY and soft > cur_hard:
+        raise RunnerError(
+            f"memory cap {gb} GB ({soft} B) exceeds the existing hard limit ({cur_hard} B)"
+        )
+    resource.setrlimit(resource.RLIMIT_AS, (soft, cur_hard))
     return float(gb)
 
 

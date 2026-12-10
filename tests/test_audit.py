@@ -43,3 +43,23 @@ def test_audit_records_args_and_result(tmp_path):
     assert rec["tool"] == "core_loss"
     assert rec["args"]["material"] == "n97"
     assert rec["result"]["P_v"] == r["P_v"]
+
+
+def test_audit_records_non_runner_errors(tmp_path):
+    log = AuditLog(tmp_path / "audit.jsonl")
+    t = Tools(KB, audit=log)
+    with pytest.raises(
+        ZeroDivisionError
+    ):  # d0=1.0 -> division by zero, not RunnerError
+        t.core_loss("n97", 100e3, 0.1, 100.0, waveform="trapezoid", d0=1.0)
+    with pytest.raises(FileNotFoundError):  # unknown material
+        t.core_loss("does-not-exist", 100e3, 0.1, 100.0)
+    recs = [
+        json.loads(l)
+        for l in (tmp_path / "audit.jsonl").read_text(encoding="utf-8").splitlines()
+        if l.strip()
+    ]
+    assert len(recs) == 2
+    assert all("error" in r["result"] for r in recs)
+    assert any("ZeroDivisionError" in r["result"]["error"] for r in recs)
+    assert any("FileNotFoundError" in r["result"]["error"] for r in recs)

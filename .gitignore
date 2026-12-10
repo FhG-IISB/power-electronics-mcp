@@ -6,5 +6,5 @@ uv.lock
 dist/
 build/
 *.egg-info/
-scripts/acceptance/runs/*.ndjson
+scripts/acceptance/runs/latest.ndjson
 src/pe_design_mcp/sandbox/

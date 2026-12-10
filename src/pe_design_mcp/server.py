@@ -42,6 +42,10 @@ def _logged(fn):
             result = {"ok": False, "error": str(e)}
             self.audit.record(fn.__name__, call_args, result)
             raise
+        except Exception as e:
+            result = {"ok": False, "error": f"{type(e).__name__}: {e}"}
+            self.audit.record(fn.__name__, call_args, result)
+            raise
         self.audit.record(fn.__name__, call_args, result)
         return result
 
@@ -58,6 +62,7 @@ class Tools:
     audit: AuditLog | None = None
 
     def __post_init__(self):
+        self.kb = Path(self.kb)
         if self.audit is None:
             self.audit = AuditLog(None)
         if os.environ.get("PATH", "").find("/opt/ngspice47/bin") < 0:

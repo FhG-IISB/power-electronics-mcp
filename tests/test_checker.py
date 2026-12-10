@@ -1,7 +1,7 @@
 """Unit tests for the acceptance NDJSON parser and arg/text matchers.
 
-Fixture: scripts/acceptance/runs/fixture.ndjson (one real headless opencode run of
-scripts/acceptance/scenario.md against the local pe-design-mcp server).
+Fixture: scripts/acceptance/runs/fixture.ndjson (a real headless opencode run of
+scripts/acceptance/scenario.md against the local pe-design-mcp server, committed).
 """
 
 import json
@@ -20,10 +20,11 @@ FIXTURE = (
     / "runs"
     / "fixture.ndjson"
 )
+KB = "/user_data/coelho/LE-Workbench/le-kb"
 
 
-def test_parse_extracts_execute_calls():
-    calls, _ = checker.parse_ndjson(FIXTURE)
+def test_parse_extracts_executed_calls():
+    calls, _ = checker.parse_stream(FIXTURE.read_text(), KB)
     names = {c["name"] for c in calls}
     assert {
         "dab_phi_solve",
@@ -35,27 +36,74 @@ def test_parse_extracts_execute_calls():
     } <= names
     phi = next(c for c in calls if c["name"] == "dab_phi_solve")
     assert phi["args"]["p_target_w"] == pytest.approx(3000.0)
+    assert phi["result"]["phi_rad"] == pytest.approx(0.40586, rel=0.01)
 
 
 def test_parse_extracts_final_text():
-    _, text = checker.parse_ndjson(FIXTURE)
+    _, text = checker.parse_stream(FIXTURE.read_text(), KB)
     assert "42,312" in text or "42312" in text
-    assert "0.458" in text  # P_wdg reported
+    assert "P_wdg" in text  # winding loss reported
 
 
-def test_js_obj_to_dict():
-    assert checker.js_obj_to_dict(
-        '{ v1_v:400, n:1, l_uh:30e-6, f_hz:100e3, waveform:"sin" }'
-    ) == {"v1_v": 400.0, "n": 1, "l_uh": 3e-05, "f_hz": 100000.0, "waveform": "sin"}
+def test_dead_branch_call_not_counted():
+    # a call inside an unreachable branch is never in metadata.toolCalls
+    stream = (
+        '{"type":"tool_use","part":{"tool":"execute","state":{"metadata":{"metadata":'
+        '{"toolCalls":[{"tool":"pe-design-mcp.dab_phi_solve","status":"completed",'
+        '"input":{"v1_v":400,"v2_v":400,"n":1,"l_uh":30,"f_hz":100000,"p_target_w":3000}}]}}}}}'
+    )
+    calls, _ = checker.parse_stream(stream, KB)
+    assert len(calls) == 1
+    assert calls[0]["name"] == "dab_phi_solve"
 
 
-def test_extract_numbers():
-    nums = checker.extract_numbers("P_v = 42,312 W/m³, fit 0.080 %, R=1.000 K/W")
-    assert 42312.0 in nums
-    assert 0.08 in nums
+def test_failed_call_status_excluded():
+    stream = (
+        '{"type":"tool_use","part":{"tool":"execute","state":{"metadata":{"metadata":'
+        '{"toolCalls":[{"tool":"pe-design-mcp.core_loss","status":"error",'
+        '"input":{"material":"n97","f_hz":100000,"b_pk_t":0.1}}]}}}}}'
+    )
+    calls, _ = checker.parse_stream(stream, KB)
+    assert calls == []
 
 
-def test_check_missing_call_fails(tmp_path):
+def test_in_bounds_literal_and_match():
+    assert checker._in_bounds("N97", {"match": "n97"}) is True
+    assert checker._in_bounds("n98", {"match": "n97"}) is False
+    assert checker._in_bounds("sin", {"match": "sin"}) is True
+    assert checker._in_bounds("trapezoid", {"match": "sin"}) is False
+    assert checker._in_bounds(400.0, {"lo": 380, "hi": 420}) is True
+    assert checker._in_bounds("3c97", "n97") is False  # literal equality, not True
+
+
+def test_num_in_percent_form():
+    assert checker._num_in("fit_max_rel_err = 0.080 %", 0, 0.011) is True
+    assert (
+        checker._num_in("fit_max_rel_err = 1.0", 0, 0.011) is False
+    )  # no % -> raw 1.0
+    assert checker._num_in("P_v = 42,312 W/m3", 41000, 43500) is True
+
+
+def test_call_matches_complete_spec():
+    call = {"args": {"material": "N97", "waveform": "sin", "f_hz": 100000}}
+    exp_good = {
+        "args": {
+            "material": {"match": "n97"},
+            "waveform": {"match": "sin"},
+            "f_hz": {"lo": 90000, "hi": 110000},
+        }
+    }
+    exp_bad_waveform = {
+        "args": {
+            "material": {"match": "n97"},
+            "waveform": {"match": "trapezoid"},  # mismatched literal
+        }
+    }
+    assert checker._call_matches(exp_good, call) is True
+    assert checker._call_matches(exp_bad_waveform, call) is False
+
+
+def test_check_missing_call_fails():
     exp = [
         {
             "tool": "heatsink_sizing",
@@ -63,13 +111,13 @@ def test_check_missing_call_fails(tmp_path):
             "expect": {"T_base_C": {"lo": 40, "hi": 60}},
         }
     ]
-    calls, text = checker.parse_ndjson(FIXTURE)
+    calls, text = checker.parse_stream(FIXTURE.read_text(), KB)
     report, code = checker.run_check(exp, calls, text)
     assert code != 0
-    assert any("missing" in r.lower() or "heatsink_sizing" in r for r in report)
+    assert any("heatsink_sizing" in r for r in report)
 
 
-def test_check_out_of_tolerance_arg_fails(tmp_path):
+def test_check_out_of_tolerance_arg_fails():
     exp = [
         {
             "tool": "dab_phi_solve",
@@ -77,7 +125,7 @@ def test_check_out_of_tolerance_arg_fails(tmp_path):
             "expect": {},
         }
     ]
-    calls, text = checker.parse_ndjson(FIXTURE)
+    calls, text = checker.parse_stream(FIXTURE.read_text(), KB)
     _, code = checker.run_check(exp, calls, text)
     assert code != 0
 
@@ -91,19 +139,6 @@ def test_check_passes_on_known_answers():
             / "expectations.json"
         ).read_text()
     )
-    calls, text = checker.parse_ndjson(FIXTURE)
+    calls, text = checker.parse_stream(FIXTURE.read_text(), KB)
     report, code = checker.run_check(exp, calls, text)
     assert code == 0, "\n".join(report)
-
-
-def test_parse_direct_namespace_form():
-    # the live run used tools["pe-design-mcp"].name(...) directly, not the aliased t.name(...)
-    stream = (
-        '{"type":"tool_use","part":{"tool":"execute","state":{"input":{"code":'
-        '"const r = await tools[\\"pe-design-mcp\\"].core_loss({ material:\\"n97\\", f_hz:100e3, '
-        'b_pk_t:0.1, t_c:100, waveform:\\"sin\\" });\\nreturn JSON.stringify(r);"}}}}'
-    )
-    calls, _ = checker.parse_stream(stream)
-    assert len(calls) == 1
-    assert calls[0]["name"] == "core_loss"
-    assert calls[0]["args"]["f_hz"] == pytest.approx(100000.0)
