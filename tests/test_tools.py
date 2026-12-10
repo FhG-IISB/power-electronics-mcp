@@ -137,3 +137,29 @@ def test_litz_winding_loss_with_h2_and_lam_bounds():
     assert r["R_prox_per_m"] is not None and r["R_prox_per_m"] > 0
     with pytest.raises(RunnerError):  # lam outside [0,1]
         T.litz_winding_loss(800, 100.0, 2.0, 150e3, lam=1.5)
+
+
+def test_rac_ladder_roundtrip():
+    f = np.logspace(
+        3, np.log10(6e6), 41
+    )  # 1 kHz .. 6 MHz (card: fit <= 1.1 % up to 6 MHz)
+    r0 = 1e-3
+    r_ref = r0 * (
+        1 + 10.6 * (f / 150e3) ** 2
+    )  # card litz: R_ac/R_DC = 11.6 at 150 kHz (proximity ~ f^2)
+    out = T.rac_ladder(
+        list(f), list(r_ref), 30e-6
+    )  # L_target 30 uH (fitted SigmaL_k ~ 15 uH)
+    from lepy.magnetics.rac_ladder import Ladder
+
+    lad = Ladder(
+        out["R0"], np.asarray(out["Rk"]), np.asarray(out["tau"]), out["L_main"]
+    )
+    err = np.max(np.abs(lad.R(f) / r_ref - 1))
+    assert err <= 0.011  # card: fit <= 1.1 %
+    assert out["fit_max_rel_err"] <= 0.011
+
+
+def test_rac_ladder_rejects_degenerate():
+    with pytest.raises(RunnerError):  # L_target <= 0
+        T.rac_ladder([1e3, 1e4], [1e-3, 1e-3], 0.0)

@@ -338,6 +338,43 @@ class Tools:
             "d_s_over_delta": float(d_s / delta(f_hz)),
         }
 
+    def rac_ladder(
+        self,
+        f_hz: list[float],
+        r_ohm: list[float],
+        l_target_h: float,
+        n_sec: int = 20,
+    ):
+        """Fit a passive Foster RL ladder to R_ac(f) (lepy.magnetics.rac_ladder, NNLS)."""
+        from lepy.magnetics.rac_ladder import fit_ladder
+
+        f = np.asarray(f_hz, float)
+        r = np.asarray(r_ohm, float)
+        if len(f) != len(r) or len(f) < 2:
+            raise RunnerError(
+                "f_hz and r_ohm must be equal-length lists with >= 2 points"
+            )
+        if l_target_h <= 0.0:
+            raise RunnerError("l_target_h must be > 0")
+        if np.any(f <= 0.0) or np.any(r <= 0.0):
+            raise RunnerError("f_hz and r_ohm must all be positive")
+        if not np.all(np.diff(f) > 0):
+            raise RunnerError("f_hz must be strictly increasing")
+        r0 = float(r[0])
+        lad = fit_ladder(f, r, r0, l_target_h, n_sec=n_sec, f_lo=1e3, f_hi=200e6)
+        if lad.L_main < 0.0:
+            raise RunnerError(
+                f"fitted ladder low-frequency inductance exceeds L_target ({l_target_h} H) - increase L_target or reduce n_sec"
+            )
+        err = float(np.max(np.abs(lad.R(f) / r - 1)))
+        return {
+            "R0": lad.R0,
+            "Rk": [float(x) for x in lad.Rk],
+            "tau": [float(x) for x in lad.tau],
+            "L_main": float(lad.L_main),
+            "fit_max_rel_err": err,
+        }
+
     def ngspice_dab_sps(
         self,
         vin_v: float,
@@ -607,6 +644,27 @@ def build_server(kb: Path) -> Any:
             return t.litz_winding_loss(
                 n_strands, d_strand_um, d_bundle_mm, f_hz, h2_int, lam
             )
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def rac_ladder(
+        f_hz: list[float],
+        r_ohm: list[float],
+        l_target_h: float,
+        n_sec: int = 20,
+    ) -> dict[str, Any]:
+        """Fit R_ac(f) to a passive Foster RL ladder (card mag.rac-ladder, fit <= 1.1 % up to 6 MHz).
+
+        Uses lepy.magnetics.rac_ladder.fit_ladder (NNLS, R_k >= 0, tau log-spaced 1 kHz-200 MHz, 20 sections
+        default - the card's verified recipe). Give R_ac(f) points (R0 = DC resistance = first point), a target
+        low-frequency inductance L_target, and the number of ladder sections. The ladder reproduces the winding
+        AC resistance in the time domain (loss = sum v_R^2/R); winding loss from the ladder vs harmonic sum
+        agrees to <= 0.3 %. Feed the result into ngspice_dab_sps via rac_f_hz/rac_r_ohm to include winding loss
+        in the DAB sim. Raises if L_target is too small for the fitted low-frequency inductance (increase it or
+        reduce n_sec)."""
+        try:
+            return t.rac_ladder(list(f_hz), list(r_ohm), l_target_h, n_sec)
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
 
