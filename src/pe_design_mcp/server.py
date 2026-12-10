@@ -15,6 +15,7 @@ from typing import Any
 import numpy as np
 
 from pe_design_mcp.audit import AuditLog
+from pe_design_mcp.hardening import install_ngspice_sandbox
 from pe_design_mcp.runner import RunnerError
 
 
@@ -61,6 +62,7 @@ class Tools:
             self.audit = AuditLog(None)
         if os.environ.get("PATH", "").find("/opt/ngspice47/bin") < 0:
             os.environ["PATH"] = "/opt/ngspice47/bin:" + os.environ.get("PATH", "")
+        install_ngspice_sandbox(Path(__file__).resolve().parent / "sandbox")
 
     @_logged
     def core_loss(

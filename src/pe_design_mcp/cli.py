@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 
 from pe_design_mcp.audit import AuditLog
+from pe_design_mcp.hardening import apply_mem_limit
 from pe_design_mcp.server import serve
 
 
@@ -27,11 +28,24 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="append an audit log of every tool call to this file (default: $PE_DESIGN_MCP_AUDIT, disabled)",
     )
+    ap.add_argument(
+        "--mem-limit",
+        type=float,
+        default=None,
+        help="soft RLIMIT_AS in GB (default: $PE_DESIGN_MCP_MEM_LIMIT, disabled; cap is inherited by the ngspice child)",
+    )
     args = ap.parse_args(argv)
     kb = args.kb or Path(
         os.environ.get("LEPY_KB", "/user_data/coelho/LE-Workbench/le-kb")
     )
     audit_path = args.audit_log or os.environ.get("PE_DESIGN_MCP_AUDIT")
+    mem_gb = (
+        args.mem_limit
+        if args.mem_limit is not None
+        else os.environ.get("PE_DESIGN_MCP_MEM_LIMIT")
+    )
+    if mem_gb is not None:
+        apply_mem_limit(float(mem_gb))
     serve(kb, audit=AuditLog(Path(audit_path)) if audit_path else None)
     return 0
 

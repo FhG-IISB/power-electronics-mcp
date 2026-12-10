@@ -7,3 +7,4 @@ dist/
 build/
 *.egg-info/
 scripts/acceptance/runs/*.ndjson
+src/pe_design_mcp/sandbox/

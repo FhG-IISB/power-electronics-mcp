@@ -37,7 +37,9 @@ def test_audit_records_args_and_result(tmp_path):
     log = AuditLog(tmp_path / "audit.jsonl")
     t = Tools(KB, audit=log)
     r = t.core_loss("n97", 100e3, 0.1, 100.0)
-    rec = json.loads((tmp_path / "audit.jsonl").read_text(encoding="utf-8").splitlines()[0])
+    rec = json.loads(
+        (tmp_path / "audit.jsonl").read_text(encoding="utf-8").splitlines()[0]
+    )
     assert rec["tool"] == "core_loss"
     assert rec["args"]["material"] == "n97"
     assert rec["result"]["P_v"] == r["P_v"]
