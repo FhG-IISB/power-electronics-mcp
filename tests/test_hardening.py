@@ -55,7 +55,7 @@ def test_apply_mem_limit_preserves_finite_hard():
         "print('OK')\n"
     )
     r = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True, timeout=60
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=60, check=False
     )
     assert r.returncode == 0, r.stderr
     assert "OK" in r.stdout
