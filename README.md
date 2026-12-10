@@ -19,12 +19,16 @@ agent — the trust boundary is the tool definitions.
 
 | Tool | What it does |
 |---|---|
-| `core_loss` | Ferrite P_v [W/m³] — sine (datasheet curve model) or DAB trapezoid (local Steinmetz), verified against the 2026-12 pilot |
+| `core_loss` | Ferrite P_v [W/m³] — sine (datasheet curve model) or DAB trapezoid (local Steinmetz at f_eq), verified against the 2026-12 pilot |
 | `material_lookup` | Bundled ferrite material metadata |
 | `dab_operating_point` | DAB point via `lepy.dab.cycle_vec`: powers, Irms, ZVS residuals, LUT switching losses |
+| `dab_phi_solve` | Inverse DAB design: phase shift for a target power (analytic SPS closed form) |
+| `litz_winding_loss` | Strand-level litz R_ac per metre — Albach skin + proximity (needs the field integral h2_int) |
+| `rac_ladder` | Fit R_ac(f) to a passive Foster RL ladder (card recipe: 1 kHz–200 MHz, ≤1.1 %) |
 | `heatsink_sizing` | Plate-fin heat-sink base temperature and R_sa (`lepy.thermal.convection`) |
 | `switch_loss` | Hard-switching E_on/E_off from the bundled DPT LUT |
-| `ngspice_dab_sps` | DAB SPS point in ngspice via the verified recipe template (smooth-switch fast model, no arbitrary netlists) |
+| `thermal_zth` | Transient thermal impedance — Foster fit + Cauer conversion (card V6.2) |
+| `ngspice_dab_sps` | DAB SPS point in ngspice via the verified recipe template (smooth-switch fast model); optional Rac ladder for winding loss |
 
 ## Usage
 
@@ -39,10 +43,11 @@ The KB is resolved via `--kb`, else `$LEPY_KB`. Configure the server in your MCP
 ## Verification
 
 `pytest` — known-answer tests against verified archive values (2026-12 pilot core loss,
-dab-modulation cycle_vec, cell-thermal V0.8 heatsink, pq40 D-012 ngspice DAB).
+dab-modulation cycle_vec, cell-thermal V0.8 heatsink + zth, mag.rac-ladder / mag.litz-albach,
+pq40 D-012 ngspice DAB).
 
 ## Status
 
-v1: 6 tools, all with known-answer tests. Internal GitLab first; planned open-source.
-Roadmap: more lepy domains (layout/PEEC, elmer), user-datasheet import, per-tool instruction
-distillation from the KB cards.
+v2: 10 tools, all with known-answer tests. Internal GitLab first; planned open-source.
+Roadmap: more lepy domains (layout/PEEC, elmer), user-datasheet import, hardening (memory
+rlimit, audit log, sandboxing).
