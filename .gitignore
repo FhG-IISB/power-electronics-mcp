@@ -6,3 +6,4 @@ uv.lock
 dist/
 build/
 *.egg-info/
+scripts/acceptance/runs/*.ndjson
