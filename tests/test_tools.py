@@ -415,3 +415,28 @@ def test_gatedrive_rejects_unknown_kind():
         T.gatedrive_design(
             "no-such-kind", t_s=[0.0], v_drive_v=1.0, r_ohm=1.0, c_f=1e-9
         )
+
+
+def test_magnetics_cores_pq40():
+    r = T.magnetics_cores("pq40_40_tdk")
+    assert r["ok"] is True
+    assert r["V_e_m3"] == pytest.approx(
+        17580e-9, rel=0.01
+    )  # from the bundled YAML (17580 mm3)
+    assert r["A_e_m2"] == pytest.approx(189e-6, rel=0.01)
+    assert r["l_e_m"] == pytest.approx(93e-3, rel=0.01)
+    assert r["mass_kg"] == pytest.approx(90e-3, rel=0.01)
+    assert r["source"].endswith(
+        ".yaml"
+    )  # values come from the bundled data, not memory
+
+
+def test_magnetics_cores_unknown():
+    with pytest.raises(RunnerError):
+        T.magnetics_cores("no-such-core")
+
+
+def test_magnetics_cores_loss_scaling():
+    r = T.magnetics_cores("pq40_40_tdk", f_hz=100e3, b_pk_t=0.1, material="n97")
+    pv = T.core_loss("n97", 100e3, 0.1, 100.0)["P_v"]
+    assert r["core_loss_W"] == pytest.approx(pv * r["V_e_m3"], rel=0.01)

@@ -699,6 +699,41 @@ class Tools:
         )
 
     @_logged
+    def magnetics_cores(
+        self,
+        core: str,
+        f_hz: float | None = None,
+        b_pk_t: float | None = None,
+        material: str = "n97",
+        t_c: float = 100.0,
+    ):
+        """Core geometry (PQ) from the bundled YAMLs + optional loss scaling P_v x V_e."""
+        from lepy.magnetics.cores import PQCore
+
+        yaml_path = (
+            self.kb / "components" / "magnetics" / "cores" / "pq" / f"{core}.yaml"
+        )
+        if not yaml_path.is_file():
+            raise RunnerError(
+                f"core {core!r} not found in the bundled PQ core data (pq40_40_tdk, pq50_50_tdk)"
+            )
+        c = PQCore.from_yaml(yaml_path)
+        out = {
+            "ok": True,
+            "name": c.name,
+            "A_e_m2": float(c.A_e),
+            "l_e_m": float(c.l_e),
+            "V_e_m3": float(c.V_e),
+            "A_min_m2": float(c.A_min),
+            "mass_kg": float(c.mass),
+            "source": c.source,
+        }
+        if f_hz is not None and b_pk_t is not None:
+            pv = self.core_loss(material, f_hz, b_pk_t, t_c)["P_v"]
+            out["core_loss_W"] = float(pv * c.V_e)
+        return out
+
+    @_logged
     def ngspice_dab_sps(
         self,
         vin_v: float,
@@ -1110,6 +1145,26 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         time. Params depend on the kind - unknown kinds and non-positive R/C/L raise."""
         try:
             return t.gatedrive_design(kind, **params)
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def magnetics_cores(
+        core: str,
+        f_hz: float | None = None,
+        b_pk_t: float | None = None,
+        material: str = "n97",
+        t_c: float = 100.0,
+    ) -> dict[str, Any]:
+        """Core geometry (PQ) from the bundled data (lepy.magnetics.cores.PQCore.from_yaml).
+
+        Returns the effective parameters (A_e, l_e, V_e, A_min, mass) straight from the KB YAMLs
+        (pq40_40_tdk, pq50_50_tdk). When f_hz and b_pk_t are given, also returns core_loss_W =
+        P_v(material, f, B, T) * V_e - the lumped estimate: card mag.coreloss-elementwise warns the
+        lumped 'B in the centre leg x V_e' overestimates up to x2.7 vs element-wise FEM for linear
+        cores (use that when winding/leakage flux matters). No DC bias. Unknown core names raise."""
+        try:
+            return t.magnetics_cores(core, f_hz, b_pk_t, material, t_c)
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
 
