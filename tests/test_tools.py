@@ -5,6 +5,7 @@ References: 2026-12_pilot-le-mcp (core loss N97/3C97), 2026-11_pilot-le-check + 
 """
 
 import os
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -321,4 +322,46 @@ def test_peec_parasitics_rejects_bad_boxes():
             ],
             f_hz=1e3,
             h_mm=0.5,
+        )
+
+
+def test_elmer_thermal_degrades_cleanly_without_elmer(tmp_path):
+    # Elmer is not installed on this machine: the tool must return a clear "Elmer not installed"
+    # error - never a silent fallback or a fake temperature.
+    bodies = [
+        {
+            "name": "cu",
+            "x0": 0.0,
+            "x1": 20e-3,
+            "y0": 0.0,
+            "y1": 20e-3,
+            "z0": 0.0,
+            "z1": 1e-3,
+        }
+    ]
+    r = T.elmer_thermal(
+        bodies,
+        {"cu": 385.0},
+        {"cu": 0.0},
+        [
+            {"name": "src", "targets": ["zmax:cu"], "flux_w_m2": 2500.0},
+            {"name": "bot", "targets": ["zmin:cu"], "h_wm2k": 50.0, "t_ext_c": 0.0},
+        ],
+        probes_mm=[[10.0, 10.0, 0.5]],
+    )
+    if shutil.which("ElmerSolver") is None:
+        assert r["ok"] is False
+        assert "Elmer" in r["error"]  # honest degrade
+    else:
+        assert r["ok"] is True and "probes_degC" in r
+
+
+def test_elmer_thermal_rejects_bad_bodies():
+    with pytest.raises(RunnerError):
+        T.elmer_thermal(
+            [{"name": "cu"}],  # missing all geometry keys
+            {"cu": 385.0},
+            {},
+            [{"name": "src", "targets": ["zmax:cu"], "flux_w_m2": 2500.0}],
+            [[0.0, 0.0, 0.0]],
         )

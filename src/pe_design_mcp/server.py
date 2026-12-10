@@ -558,6 +558,104 @@ class Tools:
         }
 
     @_logged
+    def elmer_thermal(
+        self,
+        bodies: list[dict],
+        k_wmk: dict,
+        sources_w: dict,
+        bcs: list[dict],
+        probes_mm: list[list],
+        h_edge_mm: float = 2.0,
+        h_max_mm: float = 2.0,
+        dz_max_mm: float = 0.5,
+    ):
+        """FEM steady-state thermal via lepy.elmer (card tool.elmer, thermal.cell-models)."""
+        import shutil
+        import tempfile
+
+        from lepy.thermal.elmerheat import BC, HeatCase
+
+        if not bodies:
+            raise RunnerError("bodies must be a non-empty list")
+        try:
+            from lepy.layout.stackmesh import Box, build
+        except ImportError as e:
+            raise RunnerError(f"stackmesh unavailable: {e}") from e
+        bl = []
+        for b in bodies:
+            try:
+                bl.append(
+                    Box(
+                        x0=float(b["x0"]),
+                        x1=float(b["x1"]),
+                        y0=float(b["y0"]),
+                        y1=float(b["y1"]),
+                        z0=float(b["z0"]),
+                        z1=float(b["z1"]),
+                        name=b.get("name", "body"),
+                    )
+                )
+            except (KeyError, TypeError, ValueError) as e:
+                raise RunnerError(f"bad body {b!r}: {e}") from e
+        if not all(b.x1 > b.x0 and b.y1 > b.y0 and b.z1 > b.z0 for b in bl):
+            raise RunnerError("every body needs x1>x0, y1>y0, z1>z0")
+        bc_objs = []
+        for c in bcs:
+            try:
+                bc_objs.append(
+                    BC(
+                        name=c["name"],
+                        targets=list(c["targets"]),
+                        flux=c.get("flux_w_m2"),
+                        h=c.get("h_wm2k"),
+                        T_ext=c.get("t_ext_c", 40.0),
+                    )
+                )
+            except (KeyError, TypeError, ValueError) as e:
+                raise RunnerError(f"bad BC {c!r}: {e}") from e
+        if not bc_objs:
+            raise RunnerError("bcs must be a non-empty list")
+        if shutil.which("ElmerSolver") is None:
+            return {
+                "ok": False,
+                "error": "Elmer FEM is not installed on this machine (ElmerSolver not on PATH) - cannot run a thermal solve",
+            }
+        if shutil.which("gmsh") is None:
+            return {
+                "ok": False,
+                "error": "gmsh is not installed on this machine - the Elmer mesh cannot be built",
+            }
+        with tempfile.TemporaryDirectory() as td:
+            wd = Path(td)
+            xa = min(b.x0 for b in bl)
+            xb = max(b.x1 for b in bl)
+            ya = min(b.y0 for b in bl)
+            yb = max(b.y1 for b in bl)
+            za = min(b.z0 for b in bl)
+            zb = max(b.z1 for b in bl)
+            info = build(
+                bl,
+                (xa, xb, ya, yb, za, zb),
+                wd / "m",
+                h_edge=h_edge_mm * 1e-3,
+                h_max=h_max_mm * 1e-3,
+                dz_max=dz_max_mm * 1e-3,
+            )
+            hc = HeatCase(
+                info,
+                dict(k_wmk),
+                bc_objs,
+                sources=dict(sources_w),
+                probes=[tuple(p) for p in probes_mm],
+            )
+            res = hc.run(wd)
+            return {
+                "ok": True,
+                "probes_degC": {str(i): float(v) for i, v in enumerate(res["probe"])},
+                "mean_degC": {k: float(v) for k, v in res["mean"].items()},
+            }
+
+    @_logged
     def ngspice_dab_sps(
         self,
         vin_v: float,
@@ -926,6 +1024,32 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         try:
             return t.peec_parasitics(
                 boxes, f_hz, h_mm, dz_max_mm, port_gap, port_axis, timeout_s
+            )
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def elmer_thermal(
+        bodies: list[dict],
+        k_wmk: dict,
+        sources_w: dict,
+        bcs: list[dict],
+        probes_mm: list[list],
+        h_edge_mm: float = 2.0,
+        h_max_mm: float = 2.0,
+        dz_max_mm: float = 0.5,
+    ) -> dict[str, Any]:
+        """Steady-state thermal FEM via lepy.elmer (Elmer HeatSolver on a stackmesh mesh).
+
+        Bodies are [{name, x0, x1, y0, y1, z0, z1}] in METRES; k_wmk = body name -> conductivity (W/mK);
+        sources_w = body name -> volumetric heat source (W/m3); bcs = [{name, targets, flux_w_m2 | h_wm2k,
+        t_ext_c}] (targets are stackmesh boundary names like 'zmax:cu'); probes_mm = list of (x, y, z) mm.
+        Elmer heat is the reference model (thermal.cell-models: <= 5 % vs the 2.5D network); returns probe
+        temperatures and boundary mean temperatures. Requires the Elmer toolchain (ElmerSolver) AND gmsh on
+        PATH - without them the tool returns a clear error, never a fake temperature."""
+        try:
+            return t.elmer_thermal(
+                bodies, k_wmk, sources_w, bcs, probes_mm, h_edge_mm, h_max_mm, dz_max_mm
             )
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
