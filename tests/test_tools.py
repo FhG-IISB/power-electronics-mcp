@@ -105,3 +105,15 @@ def test_ngspice_dab_sps():
     r = T.ngspice_dab_sps(400.0, 400.0, 2000.0, 100e3, 30.0)
     assert r.get("ok") == 1.0
     assert r["P_out"] == pytest.approx(2000, rel=0.03)
+
+
+def test_dab_phi_solve_roundtrip():
+    r = T.dab_phi_solve(400.0, 400.0, 1.0, 30.0, 100e3, 2963.0)
+    assert r["ok"] is True
+    assert r["phi_rad"] == pytest.approx(0.4, rel=0.01)  # p_sps(0.4) = 2963.0 exactly
+    assert r["p_analytic_w"] == pytest.approx(2963.0, rel=0.01)
+
+
+def test_dab_phi_solve_unreachable():
+    with pytest.raises(RunnerError):  # P(φ) max ≪ 50 kW
+        T.dab_phi_solve(400.0, 400.0, 1.0, 30.0, 100e3, 50000.0)

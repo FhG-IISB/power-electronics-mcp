@@ -275,6 +275,34 @@ class Tools:
             "conditions": s.conditions,
         }
 
+    def dab_phi_solve(
+        self,
+        v1_v: float,
+        v2_v: float,
+        n: float,
+        l_uh: float,
+        f_hz: float,
+        p_target_w: float,
+        a1_deg: float = 0.0,
+        a2_deg: float = 0.0,
+    ):
+        """Inverse DAB design: phase shift phi for a target power (analytic SPS closed form)."""
+        from lepy.dab.analytic import p_sps, solve_phi
+
+        a1, a2 = np.deg2rad(a1_deg), np.deg2rad(a2_deg)
+        l = l_uh * 1e-6
+        phi = solve_phi(v1_v, v2_v, n, l, f_hz, a1, a2, p_target_w)
+        if phi is None:
+            raise RunnerError(
+                f"power {p_target_w:.1f} W not reachable (above the converter maximum at this L)"
+            )
+        return {
+            "ok": True,
+            "phi_rad": float(phi),
+            "phi_deg": float(np.rad2deg(phi)),
+            "p_analytic_w": float(p_sps(v1_v, v2_v, n, l, f_hz, phi)),
+        }
+
     def ngspice_dab_sps(
         self,
         vin_v: float,
@@ -494,6 +522,31 @@ def build_server(kb: Path) -> Any:
         - E_off here is the channel current-scaled value; T dependence enters through the LUT temperature axis."""
         try:
             return t.switch_loss(part, i_a, v_v, t_c)
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def dab_phi_solve(
+        v1_v: float,
+        v2_v: float,
+        n: float,
+        l_uh: float,
+        f_hz: float,
+        p_target_w: float,
+        a1_deg: float = 0.0,
+        a2_deg: float = 0.0,
+    ) -> dict[str, Any]:
+        """Inverse DAB design: phase shift phi needed for a target power (analytic SPS closed form).
+
+        Uses lepy.dab.analytic.solve_phi (bracketed on the unimodal P(phi) curve). The analytic form ignores
+        dead time, R and losses - the returned phi is the ideal SPS value; expect +-3 % deviation vs the
+        loss-inclusive cycle_vec model (budget >= 5 % when dead time is a large fraction of the phase shift).
+        If the target power is above the converter maximum for this L, the tool returns an error
+        ('not reachable'). Use dab_operating_point when you need losses, Irms or the ZVS check."""
+        try:
+            return t.dab_phi_solve(
+                v1_v, v2_v, n, l_uh, f_hz, p_target_w, a1_deg, a2_deg
+            )
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
 
