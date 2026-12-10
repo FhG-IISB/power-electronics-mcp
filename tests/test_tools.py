@@ -182,3 +182,24 @@ def test_ngspice_dab_sps_with_rac_ladder():
     )
     assert r.get("ok") == 1.0
     assert r["winding_model"] == "rac-ladder"
+
+
+def test_thermal_zth_single_rc():
+    t = np.logspace(-3, 2, 60)
+    z_ref = 1.0 * (1 - np.exp(-t / 10.0))  # R=1 K/W, tau=10 s
+    r = T.thermal_zth(list(t), list(z_ref))
+    z_fit = np.sum(
+        np.asarray(r["R_KperW"])[:, None]
+        * (1 - np.exp(-t[None, :] / np.asarray(r["tau_s"])[:, None])),
+        axis=0,
+    )
+    assert np.max(np.abs(z_fit / z_ref - 1)) <= 0.02  # card V6.2: <= 2 %
+    assert r["max_fit_rel_err"] <= 0.02
+    assert len(r["Rc_KperW"]) >= 1 and all(c > 0 for c in r["Cc_JperK"])
+
+
+def test_thermal_zth_rejects_degenerate():
+    with pytest.raises(RunnerError):  # n_max < 1
+        T.thermal_zth([1e-3, 1e-2], [0.1, 0.5], n_max=0)
+    with pytest.raises(RunnerError):  # non-positive t
+        T.thermal_zth([0.0, 1e-2], [0.1, 0.5])

@@ -375,6 +375,38 @@ class Tools:
             "fit_max_rel_err": err,
         }
 
+    def thermal_zth(
+        self,
+        t_s: list[float],
+        z_kw: list[float],
+        n_max: int = 6,
+    ):
+        """Transient thermal impedance: Foster fit + Cauer conversion (lepy.thermal.zth)."""
+        from lepy.thermal.zth import foster_fit, foster_to_cauer, foster_z
+
+        t = np.asarray(t_s, float)
+        z = np.asarray(z_kw, float)
+        if len(t) != len(z) or len(t) < 2:
+            raise RunnerError(
+                "t_s and z_kw must be equal-length lists with >= 2 points"
+            )
+        if n_max < 1:
+            raise RunnerError("n_max must be >= 1")
+        if np.any(t <= 0.0):
+            raise RunnerError("t_s must be strictly positive")
+        if np.any(z <= 0.0):
+            raise RunnerError("z_kw must be strictly positive")
+        r, tau = foster_fit(t, z, n_max=n_max)
+        rc, cc = foster_to_cauer(r, tau)
+        err = float(np.max(np.abs(foster_z(t, r, tau) / z - 1)))
+        return {
+            "R_KperW": [float(x) for x in r],
+            "tau_s": [float(x) for x in tau],
+            "Rc_KperW": [float(x) for x in rc],
+            "Cc_JperK": [float(x) for x in cc],
+            "max_fit_rel_err": err,
+        }
+
     def ngspice_dab_sps(
         self,
         vin_v: float,
@@ -687,6 +719,24 @@ def build_server(kb: Path) -> Any:
         reduce n_sec)."""
         try:
             return t.rac_ladder(list(f_hz), list(r_ohm), l_target_h, n_sec)
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def thermal_zth(
+        t_s: list[float],
+        z_kw: list[float],
+        n_max: int = 6,
+    ) -> dict[str, Any]:
+        """Transient thermal impedance Z_th(t): Foster fit + Foster-to-Cauer conversion (card thermal.cell-models V6.2).
+
+        Fit Z(t) = sum R_i (1 - exp(-t/tau_i)) with up to n_max terms (NNLS + refinement, <= 2 % fit error for
+        t >= 1 ms - verified V6.2), then convert to the chainable Cauer ladder (R_k series, C_k to reference).
+        The Cauer ladder can be CHAINED (e.g. datasheet Z_jc + cell Z_ca); Foster terms only sum when the
+        downstream impedance is ideal (heat sink at fixed T). Feed it a Z_th(t) curve from a measurement, a grid
+        step response, or a datasheet. Raises on degenerate input (t <= 0, z <= 0, n_max < 1)."""
+        try:
+            return t.thermal_zth(list(t_s), list(z_kw), n_max)
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
 
