@@ -429,11 +429,46 @@ def test_elmer_thermal_degrades_cleanly_without_elmer(tmp_path):
         ],
         probes_mm=[[10.0, 10.0, 0.5]],
     )
-    if shutil.which("ElmerSolver") is None:
+    if shutil.which("ElmerSolver") is None and not os.environ.get("LEPY_ELMER_PREFIX"):
         assert r["ok"] is False
         assert "Elmer" in r["error"]  # honest degrade
     else:
         assert r["ok"] is True and "probes_degC" in r
+
+
+@pytest.mark.skipif(
+    shutil.which("ElmerSolver") is None and not os.environ.get("LEPY_ELMER_PREFIX"),
+    reason="ElmerFEM not available (set LEPY_ELMER_PREFIX or put ElmerSolver on PATH)",
+)
+def test_elmer_thermal_solves_known_answer(tmp_path):
+    # 20x20x1 mm copper, 2500 W/m2 top flux, h = 50 W/m2K at bottom, T_ext = 0:
+    # steady state gives q/h = 50 K at the bottom face; the copper drop is ~0.007 K
+    # (flux * t / k = 2500 * 1e-3 / 385), so probe/mean must be ~50.0 degC.
+    bodies = [
+        {
+            "name": "cu",
+            "x0": 0.0,
+            "x1": 20.0,
+            "y0": 0.0,
+            "y1": 20.0,
+            "z0": 0.0,
+            "z1": 1.0,
+        }
+    ]
+    r = T.elmer_thermal(
+        bodies,
+        {"cu": 385.0},
+        {},
+        [
+            {"name": "src", "targets": ["zmax:cu"], "flux_w_m2": 2500.0},
+            {"name": "bot", "targets": ["zmin:cu"], "h_wm2k": 50.0, "t_ext_c": 0.0},
+        ],
+        probes_mm=[[10.0, 10.0, 0.5]],
+    )
+    assert r["ok"] is True
+    assert r["probes_degC"]["0"] == pytest.approx(50.0, abs=0.5)
+    assert r["mean_degC"]["src"] == pytest.approx(50.0, abs=0.5)
+    assert r["mean_degC"]["bot"] == pytest.approx(50.0, abs=0.5)
 
 
 def test_elmer_thermal_rejects_bad_bodies():

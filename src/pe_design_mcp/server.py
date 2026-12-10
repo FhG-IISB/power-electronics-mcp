@@ -744,15 +744,23 @@ class Tools:
             if len(p) != 3:
                 raise RunnerError(f"each probe must be (x, y, z) mm, got {p!r}")
             probes.append(tuple(_num(x, "probe coord") for x in p))
-        if shutil.which("ElmerSolver") is None:
+        from lepy.elmer.sifcheck import resolve_prefix
+
+        _pref = resolve_prefix()
+        _solver = (_pref / "bin" / "ElmerSolver") if _pref is not None else None
+        if (_solver is None or not _solver.is_file()) and shutil.which(
+            "ElmerSolver"
+        ) is None:
             return {
                 "ok": False,
-                "error": "Elmer FEM is not installed on this machine (ElmerSolver not on PATH) - cannot run a thermal solve",
+                "error": "Elmer FEM is not installed (set LEPY_ELMER_PREFIX or put ElmerSolver on PATH)",
             }
-        if shutil.which("gmsh") is None:
+        try:
+            import gmsh  # noqa: F401  stackmesh meshes through the Python module, not a CLI
+        except ImportError:
             return {
                 "ok": False,
-                "error": "gmsh is not installed on this machine - the Elmer mesh cannot be built",
+                "error": "gmsh (python package) is not installed - the Elmer mesh cannot be built",
             }
         with tempfile.TemporaryDirectory() as td:
             wd = Path(td)
