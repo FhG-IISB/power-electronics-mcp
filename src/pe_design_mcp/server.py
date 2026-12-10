@@ -286,8 +286,8 @@ class Tools:
         a1_deg: float = 0.0,
         a2_deg: float = 0.0,
     ):
-        """Inverse DAB design: phase shift phi for a target power (analytic SPS closed form)."""
-        from lepy.dab.analytic import p_sps, solve_phi
+        """Inverse DAB design: phase shift phi for a target power (analytic waveform model)."""
+        from lepy.dab.analytic import metrics, solve_phi, waveform
 
         a1, a2 = np.deg2rad(a1_deg), np.deg2rad(a2_deg)
         l = l_uh * 1e-6
@@ -296,11 +296,12 @@ class Tools:
             raise RunnerError(
                 f"power {p_target_w:.1f} W not reachable (above the converter maximum at this L)"
             )
+        wf = waveform(v1_v, v2_v, n, l, f_hz, a1, a2, phi)
         return {
             "ok": True,
             "phi_rad": float(phi),
             "phi_deg": float(np.rad2deg(phi)),
-            "p_analytic_w": float(p_sps(v1_v, v2_v, n, l, f_hz, phi)),
+            "p_analytic_w": float(metrics(wf, n)["P1"]),
         }
 
     def litz_winding_loss(
@@ -308,11 +309,12 @@ class Tools:
         n_strands: int,
         d_strand_um: float,
         d_bundle_mm: float,
+        length_m: float,
         f_hz: float,
         h2_int: float | None = None,
         lam: float = 0.8,
     ):
-        """Strand-level litz R_ac: DC, skin (Albach), proximity (needs the field integral h2_int)."""
+        """Strand-level litz AC resistance: per-metre skin, whole-winding proximity (needs the field integral h2_int)."""
         from lepy.magnetics.litz import Litz, delta
 
         if not (0.0 <= lam <= 1.0):
@@ -321,6 +323,14 @@ class Tools:
             raise RunnerError(
                 "n_strands >= 1, d_strand_um > 0, d_bundle_mm > 0 required"
             )
+        if length_m <= 0.0:
+            raise RunnerError("length_m must be > 0")
+        if f_hz <= 0.0:
+            raise RunnerError("f_hz must be > 0")
+        if h2_int is not None and h2_int < 0.0:
+            raise RunnerError(
+                "h2_int (field integral over the winding volume) must be >= 0"
+            )
         d_s = d_strand_um * 1e-6
         if d_bundle_mm * 1e-3 < d_s:
             raise RunnerError("bundle diameter must be >= strand diameter")
@@ -328,13 +338,13 @@ class Tools:
         r_dc = float(lz.r_dc_per_m())
         r_skin = float(lz.r_skin_real_per_m(f_hz, lam))
         r_prox = None if h2_int is None else float(lz.r_prox(f_hz, h2_int))
-        r_ac = r_skin + (r_prox if r_prox is not None else 0.0)
+        r_ac = r_skin * length_m + (r_prox if r_prox is not None else 0.0)
         return {
             "R_dc_per_m": r_dc,
-            "R_skin_real_per_m": r_skin,
-            "R_prox_per_m": r_prox,
-            "R_ac_per_m": r_ac,
-            "R_ac_over_R_dc": r_ac / r_dc,
+            "R_skin_per_m": r_skin,
+            "R_prox_ohm": r_prox,
+            "R_ac_ohm": r_ac,
+            "R_ac_over_R_dc": r_ac / (r_dc * length_m),
             "d_s_over_delta": float(d_s / delta(f_hz)),
         }
 
@@ -356,6 +366,8 @@ class Tools:
             )
         if l_target_h <= 0.0:
             raise RunnerError("l_target_h must be > 0")
+        if n_sec < 1:
+            raise RunnerError("n_sec must be >= 1")
         if np.any(f <= 0.0) or np.any(r <= 0.0):
             raise RunnerError("f_hz and r_ohm must all be positive")
         if not np.all(np.diff(f) > 0):
@@ -368,10 +380,10 @@ class Tools:
             )
         err = float(np.max(np.abs(lad.R(f) / r - 1)))
         return {
-            "R0": lad.R0,
-            "Rk": [float(x) for x in lad.Rk],
-            "tau": [float(x) for x in lad.tau],
-            "L_main": float(lad.L_main),
+            "R0_ohm": lad.R0,
+            "Rk_ohm": [float(x) for x in lad.Rk],
+            "tau_s": [float(x) for x in lad.tau],
+            "L_main_h": float(lad.L_main),
             "fit_max_rel_err": err,
         }
 
@@ -386,18 +398,23 @@ class Tools:
 
         t = np.asarray(t_s, float)
         z = np.asarray(z_kw, float)
-        if len(t) != len(z) or len(t) < 2:
+        if len(t) != len(z) or len(t) < 3:
             raise RunnerError(
-                "t_s and z_kw must be equal-length lists with >= 2 points"
+                "t_s and z_kw must be equal-length lists with >= 3 points (a Foster fit needs more points than terms)"
             )
         if n_max < 1:
             raise RunnerError("n_max must be >= 1")
         if np.any(t <= 0.0):
             raise RunnerError("t_s must be strictly positive")
+        if not np.all(np.diff(t) > 0):
+            raise RunnerError("t_s must be strictly increasing")
         if np.any(z <= 0.0):
             raise RunnerError("z_kw must be strictly positive")
-        r, tau = foster_fit(t, z, n_max=n_max)
-        rc, cc = foster_to_cauer(r, tau)
+        try:
+            r, tau = foster_fit(t, z, n_max=n_max)
+            rc, cc = foster_to_cauer(r, tau)
+        except ValueError as e:
+            raise RunnerError(f"thermal_zth fit failed: {e}") from e
         err = float(np.max(np.abs(foster_z(t, r, tau) / z - 1)))
         return {
             "R_KperW": [float(x) for x in r],
@@ -453,18 +470,26 @@ class Tools:
             if np.any(f <= 0.0) or np.any(r <= 0.0):
                 raise RunnerError("rac_f_hz and rac_r_ohm must all be positive")
             lad = fit_ladder(f, r, float(r[0]), l_sig, n_sec=20, f_lo=1e3, f_hi=200e6)
+            if lad.L_main < 0.0:
+                raise RunnerError(
+                    f"fitted ladder low-frequency inductance exceeds L_sigma ({l_sig_uh} uH) - increase L_sigma or reduce the ladder's low-frequency inductance"
+                )
+            lad_p = lad
             winding_model = "rac-ladder"
         else:
-            lad = Ladder(
+            lad_p = Ladder(
                 R0=1e-3, Rk=np.array([], float), tau=np.array([], float), L_main=l_sig
             )
             winding_model = "ideal"
+        lad_s = Ladder(
+            R0=1e-3, Rk=np.array([], float), tau=np.array([], float), L_main=l_sig
+        )
         c = mod.Case(
             f=f_hz,
             L_sigma=l_sig,
             L_m=l_m,
-            ladP=lad,
-            ladS=lad,
+            ladP=lad_p,
+            ladS=lad_s,
             I_set=p_nom_w / max(v, 1.0),
             phi0=0.3,
             t_dead=dead_ns * 1e-9,
@@ -662,13 +687,15 @@ def build_server(kb: Path) -> Any:
         a1_deg: float = 0.0,
         a2_deg: float = 0.0,
     ) -> dict[str, Any]:
-        """Inverse DAB design: phase shift phi needed for a target power (analytic SPS closed form).
+        """Inverse DAB design: phase shift phi needed for a target power (analytic waveform model).
 
-        Uses lepy.dab.analytic.solve_phi (bracketed on the unimodal P(phi) curve). The analytic form ignores
-        dead time, R and losses - the returned phi is the ideal SPS value; expect +-3 % deviation vs the
-        loss-inclusive cycle_vec model (budget >= 5 % when dead time is a large fraction of the phase shift).
-        If the target power is above the converter maximum for this L, the tool returns an error
-        ('not reachable'). Use dab_operating_point when you need losses, Irms or the ZVS check."""
+        Uses lepy.dab.analytic.solve_phi (bracketed on the unimodal P(phi) curve of the piecewise-linear
+        waveform model, which includes the inner angles alpha1/alpha2). The reported p_analytic_w is the power
+        of that same waveform at the solved phi - consistent with the solver, not the ideal SPS closed form.
+        The model ignores dead time, R and losses - expect +-3 % deviation vs the loss-inclusive cycle_vec
+        model (budget >= 5 % when dead time is a large fraction of the phase shift). If the target power is
+        above the converter maximum for this L, the tool returns an error ('not reachable'). Use
+        dab_operating_point when you need losses, Irms or the ZVS check."""
         try:
             return t.dab_phi_solve(
                 v1_v, v2_v, n, l_uh, f_hz, p_target_w, a1_deg, a2_deg
@@ -681,22 +708,24 @@ def build_server(kb: Path) -> Any:
         n_strands: int,
         d_strand_um: float,
         d_bundle_mm: float,
+        length_m: float,
         f_hz: float,
         h2_int: float | None = None,
         lam: float = 0.8,
     ) -> dict[str, Any]:
-        """Strand-level litz AC resistance per metre (card mag.litz-albach, verified vs FEMMT <= 2.5 %).
+        """Strand-level litz AC resistance (card mag.litz-albach, verified vs FEMMT <= 2.5 %).
 
-        R_ac = R_skin (Albach: lam * ideal + (1-lam) * solid-equivalent) + R_prox. Proximity dominates at
-        switching frequencies (card: ~98 % of R_ac - R_dc at 150 kHz for 0.1 mm strands) and needs h2_int =
-        integral of |H_hat/I_hat|^2 over the winding volume from a 1 A magnetostatic FEM with homogenised
-        winding current - pass it to include proximity; without it R_prox_per_m is None (honest absence).
+        R_ac = R_skin_per_m * length_m + R_prox_ohm. Skin is per metre (Albach: lam * ideal + (1-lam) *
+        solid-equivalent); proximity is whole-winding and needs h2_int = integral of |H_hat/I_hat|^2 over the
+        WINDING VOLUME from a 1 A magnetostatic FEM with homogenised winding current - pass it to include
+        proximity (R_prox_ohm, not per metre); without it R_prox_ohm is None (honest absence). Proximity
+        dominates at switching frequencies (card: ~98 % of R_ac - R_dc at 150 kHz for 0.1 mm strands).
         Valid while strand diameter d_s <= ~2 skin depths (delta); d_s_over_delta is returned so you can check.
         lam = Albach skin interpolation factor, typical 0.7-0.9 for real litz (measurable), must be in [0,1].
         DC resistance is exact (sigma at 100 C)."""
         try:
             return t.litz_winding_loss(
-                n_strands, d_strand_um, d_bundle_mm, f_hz, h2_int, lam
+                n_strands, d_strand_um, d_bundle_mm, length_m, f_hz, h2_int, lam
             )
         except RunnerError as e:
             return {"ok": False, "error": str(e)}

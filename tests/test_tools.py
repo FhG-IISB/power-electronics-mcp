@@ -120,26 +120,56 @@ def test_dab_phi_solve_unreachable():
         T.dab_phi_solve(400.0, 400.0, 1.0, 30.0, 100e3, 50000.0)
 
 
+def test_dab_phi_solve_angles_consistent():
+    # inner angles change the waveform power - the reported power must come from the same
+    # waveform model the solver uses, not the angle-free SPS closed form (reviewer finding)
+    r = T.dab_phi_solve(
+        400.0, 400.0, 1.0, 30.0, 100e3, 2000.0, a1_deg=90.0, a2_deg=90.0
+    )
+    assert r["ok"] is True
+    assert r["p_analytic_w"] == pytest.approx(2000.0, rel=0.01)
+
+
 def test_litz_winding_loss_known_answer():
     r = T.litz_winding_loss(
-        800, 100.0, 2.0, 150e3
-    )  # 800x0.1 mm, bundle 2 mm (card: pot core P66/56)
+        800, 100.0, 2.0, 1.0, 150e3
+    )  # 800x0.1 mm, bundle 2 mm, 1 m (card: pot core P66/56)
     sigma = 1 / (1.72e-8 * (1 + 0.00393 * 80))
     a_cu = 800 * np.pi * (100e-6 / 2) ** 2
     assert r["R_dc_per_m"] == pytest.approx(1 / (sigma * a_cu), rel=0.01)
     assert r["R_ac_over_R_dc"] > 1.0  # skin raises R
-    assert r["R_prox_per_m"] is None  # no h2_int -> honest None
+    assert r["R_prox_ohm"] is None  # no h2_int -> honest None
     assert 0.0 < r["d_s_over_delta"] < 3.0
 
 
+@pytest.mark.parametrize("lam", [0.0, 0.8, 1.0])
+@pytest.mark.parametrize("d_s_um", [50.0, 100.0, 200.0])
+def test_litz_winding_loss_corners(lam, d_s_um):
+    r = T.litz_winding_loss(800, d_s_um, 2.0, 1.0, 150e3, h2_int=1e-4, lam=lam)
+    assert r["R_prox_ohm"] > 0.0
+    assert r["R_ac_ohm"] > r["R_skin_per_m"] * 1.0
+    assert r["R_ac_over_R_dc"] > 1.0
+    # skin-only band: R_skin_lam=0 (solid-eq) <= R_skin_lam=1 (ideal) at same geometry
+    r0 = T.litz_winding_loss(800, d_s_um, 2.0, 1.0, 150e3, lam=0.0)
+    r1 = T.litz_winding_loss(800, d_s_um, 2.0, 1.0, 150e3, lam=1.0)
+    assert r1["R_skin_per_m"] <= r0["R_skin_per_m"]
+
+
 def test_litz_winding_loss_with_h2_and_lam_bounds():
-    r = T.litz_winding_loss(800, 100.0, 2.0, 150e3, h2_int=1e-4)
-    assert r["R_prox_per_m"] is not None and r["R_prox_per_m"] > 0
+    r = T.litz_winding_loss(800, 100.0, 2.0, 1.0, 150e3, h2_int=1e-4)
+    assert r["R_prox_ohm"] is not None and r["R_prox_ohm"] > 0
     with pytest.raises(RunnerError):  # lam outside [0,1]
-        T.litz_winding_loss(800, 100.0, 2.0, 150e3, lam=1.5)
+        T.litz_winding_loss(800, 100.0, 2.0, 1.0, 150e3, lam=1.5)
+    with pytest.raises(RunnerError):  # negative h2_int
+        T.litz_winding_loss(800, 100.0, 2.0, 1.0, 150e3, h2_int=-1e-4)
+    with pytest.raises(RunnerError):  # non-positive length
+        T.litz_winding_loss(800, 100.0, 2.0, 0.0, 150e3)
+    with pytest.raises(RunnerError):  # non-positive frequency
+        T.litz_winding_loss(800, 100.0, 2.0, 1.0, -150e3)
 
 
-def test_rac_ladder_roundtrip():
+@pytest.mark.parametrize("n_sec", [4, 8, 20])
+def test_rac_ladder_roundtrip(n_sec):
     f = np.logspace(
         3, np.log10(6e6), 41
     )  # 1 kHz .. 6 MHz (card: fit <= 1.1 % up to 6 MHz)
@@ -148,12 +178,15 @@ def test_rac_ladder_roundtrip():
         1 + 10.6 * (f / 150e3) ** 2
     )  # card litz: R_ac/R_DC = 11.6 at 150 kHz (proximity ~ f^2)
     out = T.rac_ladder(
-        list(f), list(r_ref), 30e-6
+        list(f), list(r_ref), 30e-6, n_sec=n_sec
     )  # L_target 30 uH (fitted SigmaL_k ~ 15 uH)
     from lepy.magnetics.rac_ladder import Ladder
 
     lad = Ladder(
-        out["R0"], np.asarray(out["Rk"]), np.asarray(out["tau"]), out["L_main"]
+        out["R0_ohm"],
+        np.asarray(out["Rk_ohm"]),
+        np.asarray(out["tau_s"]),
+        out["L_main_h"],
     )
     err = np.max(np.abs(lad.R(f) / r_ref - 1))
     assert err <= 0.011  # card: fit <= 1.1 %
@@ -163,6 +196,16 @@ def test_rac_ladder_roundtrip():
 def test_rac_ladder_rejects_degenerate():
     with pytest.raises(RunnerError):  # L_target <= 0
         T.rac_ladder([1e3, 1e4], [1e-3, 1e-3], 0.0)
+    with pytest.raises(RunnerError):  # n_sec < 1
+        T.rac_ladder([1e3, 1e4], [1e-3, 1e-3], 30e-6, n_sec=0)
+    with pytest.raises(RunnerError):  # L_target too small for fitted SigmaL_k
+        T.rac_ladder(
+            np.logspace(3, np.log10(6e6), 41).tolist(),
+            (
+                1e-3 * (1 + 10.6 * (np.logspace(3, np.log10(6e6), 41) / 150e3) ** 2)
+            ).tolist(),
+            1e-6,
+        )
 
 
 def test_ngspice_dab_sps_default_still_ideal():
@@ -170,6 +213,7 @@ def test_ngspice_dab_sps_default_still_ideal():
     assert r.get("ok") == 1.0
     assert r["P_out"] == pytest.approx(2000, rel=0.03)  # backward compatible
     assert r["winding_model"] == "ideal"
+    assert r["P_wdg"] < 1.0  # ideal secondary + ideal primary: no winding loss
 
 
 def test_ngspice_dab_sps_with_rac_ladder():
@@ -180,8 +224,14 @@ def test_ngspice_dab_sps_with_rac_ladder():
     r = T.ngspice_dab_sps(
         400.0, 400.0, 2000.0, 100e3, 30.0, rac_f_hz=list(f), rac_r_ohm=list(r_ref)
     )
-    assert r.get("ok") == 1.0
+    r_ideal = T.ngspice_dab_sps(400.0, 400.0, 2000.0, 100e3, 30.0)
+    assert (
+        r_ideal["P_wdg"] < 1.0
+    )  # ideal primary + ideal secondary: near-zero winding loss
     assert r["winding_model"] == "rac-ladder"
+    # Rac ladder on the primary must add real winding loss vs the ideal case (card mag.rac-ladder:
+    # loss = sum v_R^2/R over the ladder resistors; P_wdg reported by the recipe)
+    assert r["P_wdg"] > 3.0 * r_ideal["P_wdg"]
 
 
 def test_thermal_zth_single_rc():
@@ -198,8 +248,26 @@ def test_thermal_zth_single_rc():
     assert len(r["Rc_KperW"]) >= 1 and all(c > 0 for c in r["Cc_JperK"])
 
 
+@pytest.mark.parametrize("n_max", [2, 4, 6])
+def test_thermal_zth_cauer_equivalence(n_max):
+    t = np.logspace(-3, 2, 60)
+    z_ref = 0.8 * (1 - np.exp(-t / 1.0)) + 0.2 * (1 - np.exp(-t / 50.0))  # two-RC curve
+    r = T.thermal_zth(list(t), list(z_ref), n_max=n_max)
+    from lepy.thermal.zth import cauer_step, foster_z
+
+    z_foster = foster_z(t, np.asarray(r["R_KperW"]), np.asarray(r["tau_s"]))
+    z_cauer = cauer_step(t, np.asarray(r["Rc_KperW"]), np.asarray(r["Cc_JperK"]))
+    # Cauer ladder must reproduce the same Z(t) as the Foster form (card: Foster->Cauer exact)
+    assert np.max(np.abs(z_cauer / z_foster - 1)) <= 0.02
+    assert r["max_fit_rel_err"] <= 0.02
+
+
 def test_thermal_zth_rejects_degenerate():
     with pytest.raises(RunnerError):  # n_max < 1
         T.thermal_zth([1e-3, 1e-2], [0.1, 0.5], n_max=0)
     with pytest.raises(RunnerError):  # non-positive t
         T.thermal_zth([0.0, 1e-2], [0.1, 0.5])
+    with pytest.raises(RunnerError):  # non-monotonic t
+        T.thermal_zth([1e-3, 5e-3, 1e-3], [0.1, 0.3, 0.5])
+    with pytest.raises(RunnerError):  # too few points for the LM refinement
+        T.thermal_zth([1e-3, 1e-2], [0.1, 0.5])

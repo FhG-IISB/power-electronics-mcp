@@ -10,8 +10,9 @@ agent — the trust boundary is the tool definitions.
   script-path, command-string or freeform-code parameter anywhere.
 - The agent cannot execute arbitrary Python, cannot write files, and has no shell access. If a
   capability is missing, it is added as a new typed tool — never as a backdoor.
-- Solver subprocesses (ngspice) run through a guarded runner: fixed argv, pinned cwd, timeout,
-  output cap.
+- The one solver subprocess (ngspice, via the `ngspice_dab_sps` tool) runs the verified recipe, which
+  invokes ngspice with a fixed argv list in a private temp directory with a timeout — never a
+  caller-supplied command or netlist, and no output files reach the KB.
 - **Threat model:** the LLM is treated as a remote, possibly malicious caller. Everything it can
   trigger must be safe even then.
 
