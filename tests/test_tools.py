@@ -1,0 +1,59 @@
+"""Known-answer tests for the pe-design-mcp tools against verified archive values.
+
+References: 2026-12_pilot-le-mcp (core loss N97/3C97), 2026-11_pilot-le-check + dab-modulation
+(cycle_vec), cell-thermal V0.8 (heatsink), pq40-leakage-xfmr D-012 (ngspice DAB).
+"""
+import os
+from pathlib import Path
+
+import pytest
+
+from pe_design_mcp.server import Tools
+
+KB = Path(os.environ.get("LEPY_KB", "/user_data/coelho/LE-Workbench/le-kb"))
+T = Tools(KB)
+
+
+def test_core_loss_n97_sine():
+    r = T.core_loss("n97", 100e3, 0.1, 100.0)
+    assert r["P_v"] == pytest.approx(42312, rel=0.02)
+
+
+def test_core_loss_n97_trapezoid():
+    r = T.core_loss("n97", 100e3, 0.1, 100.0, waveform="trapezoid", d0=0.5)
+    assert r["P_v"] == pytest.approx(58164, rel=0.02)
+
+
+def test_core_loss_3c97_sine():
+    r = T.core_loss("3c97", 100e3, 0.1, 100.0)
+    assert r["P_v"] == pytest.approx(54735, rel=0.02)
+
+
+def test_material_lookup():
+    r = T.material_lookup("n97")
+    assert r["manufacturer"].startswith("TDK")
+
+
+def test_switch_loss_sane():
+    r = T.switch_loss("IMT65R020M2H", 50.0, 400.0)
+    assert r["E_on_J"] == pytest.approx(1.41e-4, rel=0.2)
+    assert r["E_on_J"] > 0 and r["E_off_J"] > 0
+
+
+def test_dab_operating_point_close_to_analytic():
+    import math
+    r = T.dab_operating_point(400.0, 400.0, 1.0, 30.0, 100e3, phi_rad=0.4)
+    p_ideal = 400.0 * 400.0 * 0.4 * (math.pi - 0.4) / (2 * math.pi**2 * 100e3 * 30e-6)
+    assert r["P_out"] == pytest.approx(p_ideal, rel=0.05)
+    assert r["conv"] is True
+
+
+def test_heatsink_sizing():
+    r = T.heatsink_sizing(50.0, 25.0, 100.0, 100.0, 40.0, 2.0, 10, v_air_ms=2.0)
+    assert r["T_base_C"] == pytest.approx(51.2, rel=0.05)
+
+
+def test_ngspice_dab_sps():
+    r = T.ngspice_dab_sps(400.0, 400.0, 2000.0, 100e3, 30.0)
+    assert r.get("ok") == 1.0
+    assert r["P_out"] == pytest.approx(1936, rel=0.15)
