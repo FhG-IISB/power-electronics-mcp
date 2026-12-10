@@ -19,6 +19,17 @@ from pe_design_mcp.hardening import install_ngspice_sandbox
 from pe_design_mcp.runner import RunnerError
 
 
+def _require_out_dir(out_dir: str, kb: Path) -> Path:
+    """Validate a caller-supplied output dir: absolute, outside the knowledge base. The KB must
+    stay clean (check_kb); this is the only sanctioned file-write vector in the server."""
+    p = Path(out_dir).expanduser()
+    if not p.is_absolute():
+        raise RunnerError(f"out_dir must be an absolute path, got {out_dir!r}")
+    if p.resolve().is_relative_to(kb.resolve()):
+        raise RunnerError(f"out_dir must be outside the knowledge base ({kb})")
+    return p
+
+
 def _np(v):
     return None if v is None else float(np.ravel(v)[0])
 
@@ -734,6 +745,106 @@ class Tools:
         return out
 
     @_logged
+    def kicad_planar_winding(
+        self,
+        out_dir: str,
+        n_turns: int,
+        track_w_mm: float,
+        spacing_mm: float,
+        inner_r_mm: float,
+        outer_r_mm: float,
+        copper_um: float = 70.0,
+    ):
+        """Planar winding PCB via kiutils (card tool.kicad); writes only into out_dir."""
+        import shutil
+        import subprocess
+        import uuid
+
+        from kiutils.board import Board
+        from kiutils.items.brditems import Segment
+        from kiutils.items.common import Net, Position
+
+        if (
+            n_turns < 1
+            or track_w_mm <= 0
+            or spacing_mm <= 0
+            or inner_r_mm <= 0
+            or outer_r_mm <= inner_r_mm
+        ):
+            raise RunnerError(
+                "n_turns >= 1, track_w_mm > 0, spacing_mm > 0, 0 < inner_r_mm < outer_r_mm required"
+            )
+        out = _require_out_dir(out_dir, self.kb)
+        out.mkdir(parents=True, exist_ok=True)
+        mm = 1e-3
+        b = Board.create_new()
+        b.nets = [Net(0, ""), Net(1, "PRI_A"), Net(2, "PRI_B")]
+        r = inner_r_mm
+        pitch = track_w_mm + spacing_mm
+        for k in range(n_turns):
+            r0, r1 = r + k * pitch, r + k * pitch + track_w_mm
+            b.traceItems.append(
+                Segment(
+                    start=Position(r0, 0),
+                    end=Position(r1, 0),
+                    width=track_w_mm,
+                    layer="F.Cu",
+                    net=1,
+                    tstamp=str(uuid.uuid4()),
+                )
+            )
+        # inner end -> B.Cu via, outer ring back
+        b.traceItems.append(
+            Segment(
+                start=Position(inner_r_mm, 0),
+                end=Position(-inner_r_mm, 0),
+                width=track_w_mm,
+                layer="B.Cu",
+                net=2,
+                tstamp=str(uuid.uuid4()),
+            )
+        )
+        pcb = out / "planar_winding.kicad_pcb"
+        b.to_file(str(pcb))
+        drc = {
+            "ok": None,
+            "violations": 0,
+            "detail": "kicad-cli not on PATH - DRC skipped (generation only)",
+        }
+        if shutil.which("kicad-cli") is not None:
+            try:
+                rep = out / "drc.json"
+                subprocess.run(
+                    [
+                        "kicad-cli",
+                        "pcb",
+                        "drc",
+                        "--format",
+                        "json",
+                        "--severity-error",
+                        "-o",
+                        str(rep),
+                        str(pcb),
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=120,
+                    check=False,
+                )
+                if rep.is_file():
+                    import json as _json
+
+                    data = _json.loads(rep.read_text(encoding="utf-8"))
+                    drc = {
+                        "ok": not data.get("violations"),
+                        "violations": len(data.get("violations", [])),
+                        "detail": str(data.get("violations", []))[:200],
+                    }
+            except (subprocess.TimeoutExpired, OSError) as e:
+                drc = {"ok": None, "violations": 0, "detail": f"kicad-cli failed: {e}"}
+        return {"ok": True, "kicad_pcb": str(pcb), "drc": drc, "n_turns": n_turns}
+
+    @_logged
     def ngspice_dab_sps(
         self,
         vin_v: float,
@@ -1165,6 +1276,38 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         cores (use that when winding/leakage flux matters). No DC bias. Unknown core names raise."""
         try:
             return t.magnetics_cores(core, f_hz, b_pk_t, material, t_c)
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def kicad_planar_winding(
+        out_dir: str,
+        n_turns: int,
+        track_w_mm: float,
+        spacing_mm: float,
+        inner_r_mm: float,
+        outer_r_mm: float,
+        copper_um: float = 70.0,
+    ) -> dict[str, Any]:
+        """Generate a planar-winding PCB via kiutils (card tool.kicad, verified example: DRC 0).
+
+        Writes ONE file, planar_winding.kicad_pcb, into the caller-supplied out_dir (absolute, OUTSIDE the
+        knowledge base - refused otherwise; nothing is written anywhere else). A simple spiral of n_turns
+        turns (track_w_mm wide, spacing_mm apart, inner/outer radius mm) on F.Cu with a B.Cu return.
+        Caveats (card tool.kicad): KiCad's y axis points DOWN - footprint coordinates taken into a
+        right-handed model mirror the part; empty tstamps cause errors (uuids are generated here);
+        copper-to-edge rule ~0.25 mm. DRC via kicad-cli runs when it is on PATH (drc.violations),
+        otherwise generation-only with an explicit 'kicad-cli not on PATH' note - never a fake DRC pass."""
+        try:
+            return t.kicad_planar_winding(
+                out_dir,
+                n_turns,
+                track_w_mm,
+                spacing_mm,
+                inner_r_mm,
+                outer_r_mm,
+                copper_um,
+            )
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
 

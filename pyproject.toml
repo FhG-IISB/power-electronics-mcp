@@ -3,7 +3,11 @@ name = "pe-design-mcp"
 version = "0.1.0"
 description = "MCP server for power-electronics design: typed tools over the verified lepy library (no shell, no arbitrary code)"
 requires-python = ">=3.12"
-dependencies = ["mcp>=1.2", "lepy"]
+dependencies = [
+    "mcp>=1.2",
+    "lepy",
+    "kiutils>=1.4.8",
+]
 
 [project.scripts]
 pe-design-mcp = "pe_design_mcp.cli:main"

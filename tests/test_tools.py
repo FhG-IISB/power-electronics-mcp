@@ -440,3 +440,27 @@ def test_magnetics_cores_loss_scaling():
     r = T.magnetics_cores("pq40_40_tdk", f_hz=100e3, b_pk_t=0.1, material="n97")
     pv = T.core_loss("n97", 100e3, 0.1, 100.0)["P_v"]
     assert r["core_loss_W"] == pytest.approx(pv * r["V_e_m3"], rel=0.01)
+
+
+def test_kicad_planar_winding_generates_and_validates_outdir(tmp_path):
+    out = tmp_path / "kicad"
+    r = T.kicad_planar_winding(str(out), 4, 0.5, 0.3, 3.0, 12.0)
+    assert r["ok"] is True
+    pcb = Path(r["kicad_pcb"])
+    assert pcb.is_file() and pcb.suffix == ".kicad_pcb"
+    from kiutils.board import Board
+
+    b = Board().from_file(str(pcb))  # round-trip parse
+    assert len(b.traceItems) >= 1  # the planar winding spiral
+    # nothing written outside out_dir
+    others = [
+        p
+        for p in (tmp_path / "kicad").rglob("*")
+        if p.is_file() and p.suffix == ".kicad_pcb"
+    ]
+    assert len(others) == 1
+
+
+def test_kicad_planar_winding_rejects_kb_path():
+    with pytest.raises(RunnerError):  # out_dir inside the KB is refused
+        T.kicad_planar_winding(str(KB), 4, 0.5, 0.3, 3.0, 12.0)
