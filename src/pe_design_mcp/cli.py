@@ -6,6 +6,7 @@ import argparse
 import os
 from pathlib import Path
 
+from pe_design_mcp.audit import AuditLog
 from pe_design_mcp.server import serve
 
 
@@ -20,11 +21,18 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="knowledge base root (default: $LEPY_KB or the lepy checkout parent)",
     )
+    ap.add_argument(
+        "--audit-log",
+        type=Path,
+        default=None,
+        help="append an audit log of every tool call to this file (default: $PE_DESIGN_MCP_AUDIT, disabled)",
+    )
     args = ap.parse_args(argv)
     kb = args.kb or Path(
         os.environ.get("LEPY_KB", "/user_data/coelho/LE-Workbench/le-kb")
     )
-    serve(kb)
+    audit_path = args.audit_log or os.environ.get("PE_DESIGN_MCP_AUDIT")
+    serve(kb, audit=AuditLog(Path(audit_path)) if audit_path else None)
     return 0
 
 

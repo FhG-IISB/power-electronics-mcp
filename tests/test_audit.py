@@ -1,0 +1,43 @@
+"""Audit log tests: every tool call (success and error paths) is recorded as one JSON line."""
+
+import json
+
+import pytest
+
+from pe_design_mcp.audit import AuditLog
+from pe_design_mcp.runner import RunnerError
+from pe_design_mcp.server import Tools
+
+KB = "/user_data/coelho/LE-Workbench/le-kb"
+
+
+def test_audit_log_records_success_and_error(tmp_path):
+    log = AuditLog(tmp_path / "audit.jsonl")
+    t = Tools(KB, audit=log)
+    t.core_loss("n97", 100e3, 0.1, 100.0)
+    with pytest.raises(RunnerError):
+        t.core_loss("n97", 100e3, 0.1, 100.0, waveform="square")
+    recs = [
+        json.loads(l)
+        for l in (tmp_path / "audit.jsonl").read_text(encoding="utf-8").splitlines()
+        if l.strip()
+    ]
+    assert {r["tool"] for r in recs} == {"core_loss"}
+    assert any("error" in r["result"] for r in recs)  # error path logged too
+    assert all("args" in r and "ts" in r for r in recs)
+
+
+def test_audit_disabled_by_default(tmp_path):
+    t = Tools(KB)  # no audit configured
+    t.core_loss("n97", 100e3, 0.1, 100.0)  # must not raise, no file written
+    assert not list(tmp_path.glob("audit.jsonl"))
+
+
+def test_audit_records_args_and_result(tmp_path):
+    log = AuditLog(tmp_path / "audit.jsonl")
+    t = Tools(KB, audit=log)
+    r = t.core_loss("n97", 100e3, 0.1, 100.0)
+    rec = json.loads((tmp_path / "audit.jsonl").read_text(encoding="utf-8").splitlines()[0])
+    assert rec["tool"] == "core_loss"
+    assert rec["args"]["material"] == "n97"
+    assert rec["result"]["P_v"] == r["P_v"]

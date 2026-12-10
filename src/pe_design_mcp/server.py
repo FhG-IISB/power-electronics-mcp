@@ -14,11 +14,37 @@ from typing import Any
 
 import numpy as np
 
+from pe_design_mcp.audit import AuditLog
 from pe_design_mcp.runner import RunnerError
 
 
 def _np(v):
     return None if v is None else float(np.ravel(v)[0])
+
+
+def _logged(fn):
+    """Record every tool call (name, bound args, result/error) to Tools.audit."""
+    import functools
+    import inspect
+
+    sig = inspect.signature(fn)
+
+    @functools.wraps(fn)
+    def wrapper(self, *args, **kwargs):
+        bound = sig.bind(self, *args, **kwargs)
+        bound.apply_defaults()
+        call_args = dict(bound.arguments)
+        call_args.pop("self", None)
+        try:
+            result = fn(self, *args, **kwargs)
+        except RunnerError as e:
+            result = {"ok": False, "error": str(e)}
+            self.audit.record(fn.__name__, call_args, result)
+            raise
+        self.audit.record(fn.__name__, call_args, result)
+        return result
+
+    return wrapper
 
 
 def _arr(x):
@@ -28,11 +54,15 @@ def _arr(x):
 @dataclass
 class Tools:
     kb: Path
+    audit: AuditLog | None = None
 
     def __post_init__(self):
+        if self.audit is None:
+            self.audit = AuditLog(None)
         if os.environ.get("PATH", "").find("/opt/ngspice47/bin") < 0:
             os.environ["PATH"] = "/opt/ngspice47/bin:" + os.environ.get("PATH", "")
 
+    @_logged
     def core_loss(
         self,
         material: str,
@@ -142,6 +172,7 @@ class Tools:
             "fit": fit,
         }
 
+    @_logged
     def material_lookup(self, material: str):
         """Return the bundled data of a ferrite material (manufacturer, composition, source)."""
         from lepy.paths import material as material_path
@@ -159,6 +190,7 @@ class Tools:
             "source": d.get("source"),
         }
 
+    @_logged
     def dab_operating_point(
         self,
         v1_v: float,
@@ -221,6 +253,7 @@ class Tools:
             "conv": bool(r["conv"][0]),
         }
 
+    @_logged
     def heatsink_sizing(
         self,
         p_w: float,
@@ -259,6 +292,7 @@ class Tools:
             "fin_gap_mm": float(hs.s * 1e3),
         }
 
+    @_logged
     def switch_loss(self, part: str, i_a: float, v_v: float, t_c: float = 100.0):
         """Hard-switching turn-on/turn-off energies of a semiconductor from the bundled DPT LUT (lepy.devices.swloss)."""
         from lepy.devices.swloss import SwLoss
@@ -275,6 +309,7 @@ class Tools:
             "conditions": s.conditions,
         }
 
+    @_logged
     def dab_phi_solve(
         self,
         v1_v: float,
@@ -304,6 +339,7 @@ class Tools:
             "p_analytic_w": float(metrics(wf, n)["P1"]),
         }
 
+    @_logged
     def litz_winding_loss(
         self,
         n_strands: int,
@@ -348,6 +384,7 @@ class Tools:
             "d_s_over_delta": float(d_s / delta(f_hz)),
         }
 
+    @_logged
     def rac_ladder(
         self,
         f_hz: list[float],
@@ -387,6 +424,7 @@ class Tools:
             "fit_max_rel_err": err,
         }
 
+    @_logged
     def thermal_zth(
         self,
         t_s: list[float],
@@ -424,6 +462,7 @@ class Tools:
             "max_fit_rel_err": err,
         }
 
+    @_logged
     def ngspice_dab_sps(
         self,
         vin_v: float,
@@ -515,14 +554,14 @@ class Tools:
         return out
 
 
-def build_server(kb: Path) -> Any:
+def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
     try:
         from mcp.server.mcpserver import MCPServer as ServerClass
     except ImportError:
         from mcp.server.fastmcp import FastMCP as ServerClass
 
     server = ServerClass("pe-design-mcp")
-    t = Tools(kb)
+    t = Tools(kb, audit=audit)
 
     def tool(fn: Any) -> Any:
         server.add_tool(fn)
@@ -809,5 +848,5 @@ def build_server(kb: Path) -> Any:
     return server
 
 
-def serve(kb: Path) -> None:
-    build_server(kb).run()
+def serve(kb: Path, audit: AuditLog | None = None) -> None:
+    build_server(kb, audit=audit).run()
