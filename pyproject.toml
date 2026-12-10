@@ -16,7 +16,7 @@ build-backend = "hatchling.build"
 packages = ["src/pe_design_mcp"]
 
 [tool.uv.sources]
-lepy = { path = "/user_data/coelho/LE-Workbench/le-kb/lib/lepy", editable = true }
+lepy = { path = "../../../LE-Workbench/le-kb/lib/lepy", editable = true }
 
 [dependency-groups]
 dev = [
