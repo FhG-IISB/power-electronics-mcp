@@ -83,5 +83,7 @@ def run(
         raise RunnerError(f"cannot run {argv[0]}: {e}") from e
     result = Result(p.returncode, p.stdout or "", p.stderr or "")
     if check and not result.ok:
-        raise RunnerError(f"command failed ({result.returncode}): {shlex.join(argv)}\n{result.text()}")
+        raise RunnerError(
+            f"command failed ({result.returncode}): {shlex.join(argv)}\n{result.text()}"
+        )
     return result

@@ -3,11 +3,13 @@
 References: 2026-12_pilot-le-mcp (core loss N97/3C97), 2026-11_pilot-le-check + dab-modulation
 (cycle_vec), cell-thermal V0.8 (heatsink), pq40-leakage-xfmr D-012 (ngspice DAB).
 """
+
 import os
 from pathlib import Path
 
 import pytest
 
+from pe_design_mcp.runner import RunnerError
 from pe_design_mcp.server import Tools
 
 KB = Path(os.environ.get("LEPY_KB", "/user_data/coelho/LE-Workbench/le-kb"))
@@ -17,16 +19,41 @@ T = Tools(KB)
 def test_core_loss_n97_sine():
     r = T.core_loss("n97", 100e3, 0.1, 100.0)
     assert r["P_v"] == pytest.approx(42312, rel=0.02)
+    assert r["fit"] == "curve"
 
 
 def test_core_loss_n97_trapezoid():
     r = T.core_loss("n97", 100e3, 0.1, 100.0, waveform="trapezoid", d0=0.5)
     assert r["P_v"] == pytest.approx(58164, rel=0.02)
+    assert r["fit"] == "local-steinmetz"
 
 
 def test_core_loss_3c97_sine():
     r = T.core_loss("3c97", 100e3, 0.1, 100.0)
     assert r["P_v"] == pytest.approx(54735, rel=0.02)
+
+
+def test_core_loss_n97_beats_3c97_both_waveforms():
+    for waveform, d0 in (("sin", None), ("trapezoid", 0.5)):
+        rn = T.core_loss("n97", 100e3, 0.1, 100.0, waveform=waveform, d0=d0)
+        r3 = T.core_loss("3c97", 100e3, 0.1, 100.0, waveform=waveform, d0=d0)
+        assert rn["P_v"] < r3["P_v"]
+
+
+def test_core_loss_trapezoid_penalizes_ratio():
+    r_sin = T.core_loss("n97", 100e3, 0.1, 100.0)
+    r_trap = T.core_loss("n97", 100e3, 0.1, 100.0, waveform="trapezoid", d0=0.5)
+    assert r_trap["P_v"] / r_sin["P_v"] == pytest.approx(1.38, rel=0.05)
+
+
+def test_core_loss_rejects_bad_waveform():
+    with pytest.raises(RunnerError):
+        T.core_loss("n97", 100e3, 0.1, 100.0, waveform="square")
+
+
+def test_core_loss_trapezoid_needs_d0():
+    with pytest.raises(RunnerError):
+        T.core_loss("n97", 100e3, 0.1, 100.0, waveform="trapezoid")
 
 
 def test_material_lookup():
@@ -40,12 +67,27 @@ def test_switch_loss_sane():
     assert r["E_on_J"] > 0 and r["E_off_J"] > 0
 
 
+def test_switch_loss_conditions_state_partner():
+    r = T.switch_loss("IMT65R020M2H", 50.0, 400.0)
+    c = r["conditions"]
+    assert c["vgs_on"] == 18.0 and c["vgs_off"] == -3.0
+    assert c["Rg_on"] == 1.8
+    assert "L_loop" in c
+
+
 def test_dab_operating_point_close_to_analytic():
     import math
+
     r = T.dab_operating_point(400.0, 400.0, 1.0, 30.0, 100e3, phi_rad=0.4)
     p_ideal = 400.0 * 400.0 * 0.4 * (math.pi - 0.4) / (2 * math.pi**2 * 100e3 * 30e-6)
     assert r["P_out"] == pytest.approx(p_ideal, rel=0.05)
     assert r["conv"] is True
+
+
+def test_dab_operating_point_zvs_residual():
+    r = T.dab_operating_point(400.0, 400.0, 1.0, 30.0, 100e3, phi_rad=0.4)
+    assert r["v_r_max_rel"] is not None
+    assert r["v_r_max_rel"] <= 0.05
 
 
 def test_heatsink_sizing():
@@ -53,7 +95,13 @@ def test_heatsink_sizing():
     assert r["T_base_C"] == pytest.approx(51.2, rel=0.05)
 
 
+def test_heatsink_sizing_free_convection_higher():
+    r_f = T.heatsink_sizing(50.0, 25.0, 100.0, 100.0, 40.0, 2.0, 10, v_air_ms=2.0)
+    r_n = T.heatsink_sizing(50.0, 25.0, 100.0, 100.0, 40.0, 2.0, 10, v_air_ms=0.0)
+    assert r_n["T_base_C"] > r_f["T_base_C"]
+
+
 def test_ngspice_dab_sps():
     r = T.ngspice_dab_sps(400.0, 400.0, 2000.0, 100e3, 30.0)
     assert r.get("ok") == 1.0
-    assert r["P_out"] == pytest.approx(1936, rel=0.15)
+    assert r["P_out"] == pytest.approx(2000, rel=0.03)
