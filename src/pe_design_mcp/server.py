@@ -30,6 +30,28 @@ def _require_out_dir(out_dir: str, kb: Path) -> Path:
     return p
 
 
+def _safe_dest(out_dir: Path, name: str) -> Path:
+    """Resolve a final artifact path inside out_dir and refuse any escape: name must be a single
+    path component, and neither the destination nor any ancestor may be a symlink (a symlinked
+    artifact would follow the link and write outside out_dir)."""
+    n = Path(name)
+    if n.is_absolute() or len(n.parts) != 1 or n.name in ("", ".", ".."):
+        raise RunnerError(
+            f"artifact name must be a single file component, got {name!r}"
+        )
+    dest = (out_dir.resolve() / n.name).resolve()
+    if not dest.is_relative_to(out_dir.resolve()):
+        raise RunnerError(f"artifact {name!r} escapes out_dir")
+    probe = dest
+    while probe != out_dir.resolve().parent:
+        if probe.is_symlink():
+            raise RunnerError(
+                f"artifact {name!r} is a symlink - refusing to write through it"
+            )
+        probe = probe.parent
+    return dest
+
+
 def _np(v):
     return None if v is None else float(np.ravel(v)[0])
 
@@ -531,6 +553,20 @@ class Tools:
                 raise RunnerError(f"bad box {b!r}: {e}") from e
         if not all(b.x1 > b.x0 and b.y1 > b.y0 and b.z1 > b.z0 for b in bl):
             raise RunnerError("every box needs x1>x0, y1>y0, z1>z0")
+        # pre-allocation cost gate: estimate the voxel count from the geometry before voxelize/PEEC
+        # allocate anything (a fine geometry can exhaust memory during setup - review F5)
+        h = h_mm * 1e-3
+        dz = h if dz_max_mm is None else dz_max_mm * 1e-3
+        nx = max(int(np.ceil(max(b.x1 for b in bl) / h)) + 1, 1)
+        ny = max(int(np.ceil(max(b.y1 for b in bl) / h)) + 1, 1)
+        nz = max(int(np.ceil(max(b.z1 for b in bl) / dz)) + 1, 1)
+        est_cells = nx * ny * nz
+        est_gb = est_cells * 64 / 2**30  # ~64 B/cell of FFT work arrays (conservative)
+        if est_gb * 40.0 > timeout_s:
+            raise RunnerError(
+                f"PEEC solve would need ~{est_gb:.1f} GB by geometry estimate (est. >{timeout_s} s at ~40 s/GB) "
+                f"- refine h/dz or raise timeout_s"
+            )
         try:
             g = port_gap
             ports = [
@@ -623,6 +659,8 @@ class Tools:
 
         if not bodies:
             raise RunnerError("bodies must be a non-empty list")
+        if h_edge_mm <= 0 or h_max_mm <= 0 or dz_max_mm <= 0:
+            raise RunnerError("h_edge_mm, h_max_mm, dz_max_mm must all be > 0")
         try:
             from lepy.layout.stackmesh import Box, build
         except ImportError as e:
@@ -631,7 +669,7 @@ class Tools:
         for b in bodies:
             try:
                 name = b.get("name", "body")
-                if not _ident.match(str(name)):
+                if not _ident.fullmatch(str(name)):
                     raise RunnerError(
                         f"bad body name {name!r} (must match [A-Za-z_][A-Za-z0-9_]*)"
                     )
@@ -652,23 +690,27 @@ class Tools:
             raise RunnerError("every body needs x1>x0, y1>y0, z1>z0")
         kk = {}
         for name, v in dict(k_wmk).items():
-            if not _ident.match(str(name)):
+            if not _ident.fullmatch(str(name)):
                 raise RunnerError(
                     f"bad body name {name!r} (must match [A-Za-z_][A-Za-z0-9_]*)"
                 )
             kk[str(name)] = _num(v, f"k[{name}]")
+            if kk[str(name)] <= 0:
+                raise RunnerError(f"conductivity k[{name}] must be > 0")
         src = {}
         for name, v in dict(sources_w).items():
-            if not _ident.match(str(name)):
+            if not _ident.fullmatch(str(name)):
                 raise RunnerError(
                     f"bad body name {name!r} (must match [A-Za-z_][A-Za-z0-9_]*)"
                 )
             src[str(name)] = _num(v, f"sources[{name}]")
+            if src[str(name)] < 0:
+                raise RunnerError(f"heat source sources[{name}] must be >= 0")
         bc_objs = []
         for c in bcs:
             try:
                 name = str(c["name"])
-                if not _ident.match(name):
+                if not _ident.fullmatch(name):
                     raise RunnerError(
                         f"bad BC name {name!r} (must match [A-Za-z_][A-Za-z0-9_]*)"
                     )
@@ -685,6 +727,8 @@ class Tools:
                     else _num(c["flux_w_m2"], "flux_w_m2")
                 )
                 h = None if c.get("h_wm2k") is None else _num(c["h_wm2k"], "h_wm2k")
+                if h is not None and h < 0:
+                    raise RunnerError("convection h_wm2k must be >= 0")
                 t_ext = _num(c.get("t_ext_c", 40.0), "t_ext_c")
                 if flux is None and h is None:
                     raise RunnerError(f"BC {name} needs flux_w_m2 or h_wm2k")
@@ -859,12 +903,15 @@ class Tools:
         copper_um: float = 70.0,
     ):
         """Planar winding PCB via kiutils (card tool.kicad); writes only into out_dir."""
+        import json as _json
+        import math as _math
         import shutil
         import subprocess
+        import tempfile
         import uuid
 
         from kiutils.board import Board
-        from kiutils.items.brditems import Segment
+        from kiutils.items.brditems import Segment, Via
         from kiutils.items.common import Net, Position
 
         if (
@@ -873,50 +920,83 @@ class Tools:
             or spacing_mm <= 0
             or inner_r_mm <= 0
             or outer_r_mm <= inner_r_mm
+            or copper_um <= 0
         ):
             raise RunnerError(
-                "n_turns >= 1, track_w_mm > 0, spacing_mm > 0, 0 < inner_r_mm < outer_r_mm required"
+                "n_turns >= 1, track_w_mm > 0, spacing_mm > 0, copper_um > 0, 0 < inner_r_mm < outer_r_mm required"
             )
         out = _require_out_dir(out_dir, self.kb)
         out.mkdir(parents=True, exist_ok=True)
+        pcb = _safe_dest(out, "planar_winding.kicad_pcb")
         b = Board.create_new()
         b.nets = [Net(0, ""), Net(1, "PRI_A"), Net(2, "PRI_B")]
-        r = inner_r_mm
+        # connected Archimedean spiral on F.Cu: n_turns full revolutions from inner_r outwards;
+        # geometry honors outer_r_mm (the spiral stops before it) and track_w/spacing (the pitch)
         pitch = track_w_mm + spacing_mm
-        for k in range(n_turns):
-            r0, r1 = r + k * pitch, r + k * pitch + track_w_mm
-            b.traceItems.append(
-                Segment(
-                    start=Position(r0, 0),
-                    end=Position(r1, 0),
-                    width=track_w_mm,
-                    layer="F.Cu",
-                    net=1,
-                    tstamp=str(uuid.uuid4()),
+        r_max = min(outer_r_mm, inner_r_mm + n_turns * pitch - spacing_mm)
+        n_seg = max(24, n_turns * 48)
+        prev = None
+        for k in range(n_seg + 1):
+            th = 2 * _math.pi * n_turns * k / n_seg
+            r = inner_r_mm + (r_max - inner_r_mm) * k / n_seg
+            x, y = r * _math.cos(th), r * _math.sin(th)
+            if prev is not None:
+                b.traceItems.append(
+                    Segment(
+                        start=Position(prev[0], prev[1]),
+                        end=Position(x, y),
+                        width=track_w_mm,
+                        layer="F.Cu",
+                        net=1,
+                        tstamp=str(uuid.uuid4()),
+                    )
                 )
+            prev = (x, y)
+        # via at the spiral centre connects F.Cu (net 1) to B.Cu; the return trace runs on B.Cu
+        # (net 2) as an outer ring, then a second via back up at the rim
+        b.traceItems.append(
+            Via(
+                position=Position(0, 0),
+                size=2 * track_w_mm,
+                drill=track_w_mm,
+                layers=["F.Cu", "B.Cu"],
+                net=1,
+                tstamp=str(uuid.uuid4()),
             )
-        # inner end -> B.Cu via, outer ring back
+        )
+        b.traceItems.append(
+            Via(
+                position=Position(r_max, 0),
+                size=2 * track_w_mm,
+                drill=track_w_mm,
+                layers=["F.Cu", "B.Cu"],
+                net=2,
+                tstamp=str(uuid.uuid4()),
+            )
+        )
         b.traceItems.append(
             Segment(
-                start=Position(inner_r_mm, 0),
-                end=Position(-inner_r_mm, 0),
+                start=Position(-r_max, 0),
+                end=Position(r_max, 0),
                 width=track_w_mm,
                 layer="B.Cu",
                 net=2,
                 tstamp=str(uuid.uuid4()),
             )
         )
-        pcb = out / "planar_winding.kicad_pcb"
-        b.to_file(str(pcb))
+        with tempfile.TemporaryDirectory(dir=str(out.resolve())) as td:
+            tmp_pcb = Path(td) / "planar_winding.kicad_pcb"
+            b.to_file(str(tmp_pcb))
+            os.replace(tmp_pcb, pcb)
         drc = {
             "ok": None,
             "violations": 0,
             "detail": "kicad-cli not on PATH - DRC skipped (generation only)",
         }
         if shutil.which("kicad-cli") is not None:
+            rep = _safe_dest(out, "drc.json")
             try:
-                rep = out / "drc.json"
-                subprocess.run(
+                r = subprocess.run(
                     [
                         "kicad-cli",
                         "pcb",
@@ -933,18 +1013,37 @@ class Tools:
                     timeout=120,
                     check=False,
                 )
-                if rep.is_file():
-                    import json as _json
-
-                    data = _json.loads(rep.read_text(encoding="utf-8"))
+                if r.returncode == 0 and rep.is_file():
+                    try:
+                        data = _json.loads(rep.read_text(encoding="utf-8"))
+                    except _json.JSONDecodeError as e:
+                        drc = {
+                            "ok": None,
+                            "violations": 0,
+                            "detail": f"kicad-cli DRC output unreadable: {e}",
+                        }
+                    else:
+                        viol = data.get("violations", [])
+                        drc = {
+                            "ok": not viol,
+                            "violations": len(viol),
+                            "detail": str(viol)[:200],
+                        }
+                else:
                     drc = {
-                        "ok": not data.get("violations"),
-                        "violations": len(data.get("violations", [])),
-                        "detail": str(data.get("violations", []))[:200],
+                        "ok": None,
+                        "violations": 0,
+                        "detail": f"kicad-cli DRC failed (exit {r.returncode}): {r.stderr[-200:] or r.stdout[-200:]}",
                     }
             except (subprocess.TimeoutExpired, OSError) as e:
                 drc = {"ok": None, "violations": 0, "detail": f"kicad-cli failed: {e}"}
-        return {"ok": True, "kicad_pcb": str(pcb), "drc": drc, "n_turns": n_turns}
+        return {
+            "ok": True,
+            "kicad_pcb": str(pcb),
+            "drc": drc,
+            "n_turns": n_turns,
+            "r_outer_used_mm": r_max,
+        }
 
     @_logged
     def viz_report(
@@ -956,29 +1055,43 @@ class Tools:
         sweep_id: str | None = None,
     ):
         """Design sweep report via lepy.viz.sweep.write_sweep; writes only into out_dir."""
+        import re as _re
+        import tempfile
+
         import pandas as pd
         from lepy.viz.sweep import Col, write_sweep
 
         if not rows or not columns:
             raise RunnerError("rows and columns must be non-empty")
-        if any(c not in rows[0] for c in columns):
-            raise RunnerError(
-                f"columns {columns} not all present in the first row {rows[0]}"
-            )
+        for i, row in enumerate(rows):
+            missing = [c for c in columns if c not in row or row[c] is None]
+            if missing:
+                raise RunnerError(
+                    f"row {i} is missing columns {missing} - every row needs every column"
+                )
         out = _require_out_dir(out_dir, self.kb)
         out.mkdir(parents=True, exist_ok=True)
-        df = pd.DataFrame(rows)
-        if "key" not in df.columns:
-            df.insert(0, "key", [str(i) for i in range(len(df))])
-        cols = []
-        for c in columns:
-            kind = "cat" if isinstance(df[c].iloc[0], str) else "num"
-            cols.append(Col(key=c, label=c, kind=kind))
-        sid = sweep_id or f"report_{len(df)}"
-        entry = write_sweep(out, df, cols, sweep_id=sid, title=title)
+        sid = sweep_id or f"report_{len(rows)}"
+        if not _re.fullmatch(r"[A-Za-z0-9_-]+", sid):
+            raise RunnerError(f"sweep_id must match [A-Za-z0-9_-]+, got {sid!r}")
+        dest = _safe_dest(out, f"sweep_{sid}.js")
+        # write into a fresh temp dir inside out_dir, then atomically replace dest:
+        # the write never follows a symlink (os.replace replaces the link itself), and _safe_dest
+        # already refused any symlink in the chain
+        with tempfile.TemporaryDirectory(dir=str(out.resolve())) as td:
+            tmp_out = Path(td)
+            df = pd.DataFrame(rows)
+            if "key" not in df.columns:
+                df.insert(0, "key", [str(i) for i in range(len(df))])
+            cols = []
+            for c in columns:
+                kind = "cat" if isinstance(df[c].iloc[0], str) else "num"
+                cols.append(Col(key=c, label=c, kind=kind))
+            entry = write_sweep(tmp_out, df, cols, sweep_id=sid, title=title)
+            os.replace(tmp_out / entry["file"], dest)
         return {
             "ok": True,
-            "report_js": str(out / entry["file"]),
+            "report_js": str(dest),
             "n_rows": int(entry["n"]),
         }
 

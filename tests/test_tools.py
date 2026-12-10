@@ -4,6 +4,7 @@ References: 2026-12_pilot-le-mcp (core loss N97/3C97), 2026-11_pilot-le-check + 
 (cycle_vec), cell-thermal V0.8 (heatsink), pq40-leakage-xfmr D-012 (ngspice DAB).
 """
 
+import itertools
 import math
 import os
 import shutil
@@ -344,10 +345,26 @@ def test_peec_parasitics_straight_bar():
     p = PEEC(v, guard=None, verbose=False)
     rd, ri = p.solve_dense(1e3), p.solve(1e3, tol=1e-8)
     assert abs(ri["Z"] - rd["Z"]) / abs(rd["Z"]) <= 1e-6
+    # the wrapper's returned R/L must match the dense reference (F7: compare wrapper output, not
+    # just two solver calls)
+    assert r["R_ohm"] == pytest.approx(float(rd["R"]), rel=1e-6)
+    assert r["L_H"] == pytest.approx(float(rd["L"]), rel=1e-6)
 
 
 def test_peec_parasitics_rejects_bad_boxes():
-    with pytest.raises(RunnerError):  # x1 <= x0
+    gap = {
+        "name": "gap",
+        "x0": 0.0,
+        "x1": 1e-3,
+        "y0": 0.0,
+        "y1": 0.5e-3,
+        "z0": 4.7e-3,
+        "z1": 5.3e-3,
+        "sigma": 0.0,
+    }
+    with pytest.raises(
+        RunnerError
+    ):  # x1 <= x0 (with a port, so it fails for the geometry, not the port)
         T.peec_parasitics(
             [
                 {
@@ -362,7 +379,30 @@ def test_peec_parasitics_rejects_bad_boxes():
             ],
             f_hz=1e3,
             h_mm=0.5,
+            port_gap=gap,
         )
+
+
+def test_peec_parasitics_requires_port():
+    with pytest.raises(RunnerError) as e:
+        T.peec_parasitics(
+            [
+                {
+                    "name": "b",
+                    "x0": 0.0,
+                    "x1": 1e-3,
+                    "y0": 0,
+                    "y1": 1e-3,
+                    "z0": 0,
+                    "z1": 1e-3,
+                }
+            ],
+            f_hz=1e3,
+            h_mm=0.5,
+        )
+    assert "port_gap" in str(
+        e.value
+    )  # fails for the missing port, not a silent success
 
 
 def test_elmer_thermal_degrades_cleanly_without_elmer(tmp_path):
@@ -405,6 +445,83 @@ def test_elmer_thermal_rejects_bad_bodies():
             [{"name": "src", "targets": ["zmax:cu"], "flux_w_m2": 2500.0}],
             [[0.0, 0.0, 0.0]],
         )
+
+
+@pytest.mark.parametrize(
+    "label,overrides",
+    [
+        ("negative h_edge", {"h_edge_mm": -1.0}),
+        ("zero h_max", {"h_max_mm": 0.0}),
+        ("negative dz_max", {"dz_max_mm": -1.0}),
+        ("negative conductivity", {"k_wmk": {"b": -200.0}}),
+        (
+            "negative convection",
+            {"bcs": [{"name": "sink", "targets": ["zmin:b"], "h_wm2k": -10.0}]},
+        ),
+        (
+            "trailing-newline name",
+            {
+                "bodies": [
+                    {
+                        "name": "b\n",
+                        "x0": 0.0,
+                        "x1": 20.0,
+                        "y0": 0.0,
+                        "y1": 20.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                    }
+                ]
+            },
+        ),
+    ],
+)
+def test_elmer_thermal_rejects_invalid_inputs(label, overrides):
+    # F6: negative/zero mesh sizes, negative conductivity/convection and a trailing-newline
+    # identifier must be rejected during validation, BEFORE any mesh build or solver call
+    base = {
+        "bodies": [
+            {
+                "name": "b",
+                "x0": 0.0,
+                "x1": 20.0,
+                "y0": 0.0,
+                "y1": 20.0,
+                "z0": 0.0,
+                "z1": 1.0,
+            }
+        ],
+        "k_wmk": {"b": 385.0},
+        "sources_w": {},
+        "bcs": [{"name": "sink", "targets": ["zmin:b"], "h_wm2k": 50.0}],
+        "probes_mm": [],
+    }
+    base.update(overrides)
+    with pytest.raises(RunnerError):
+        T.elmer_thermal(**base)
+
+
+def test_elmer_sif_builds_pure_python():
+    # F6: the HeatCase SIF must build (and validate) purely in Python with a minimal mesh-info,
+    # independent of Elmer/gmsh availability - this is what a real solve would feed to ElmerSolver
+    from lepy.thermal.elmerheat import BC, HeatCase
+
+    info = {"bodies": {"cu": 1}, "boundaries": {"zmax:cu": 1, "zmin:cu": 2}}
+    hc = HeatCase(
+        info,
+        {"cu": 385.0},
+        [
+            BC("src", ["zmax:cu"], flux=2500.0),
+            BC("bot", ["zmin:cu"], h=50.0, T_ext=0.0),
+        ],
+        sources={"cu": 0.0},
+        probes=[(10.0, 10.0, 0.5)],
+    )
+    sif = hc.sif()
+    assert "Heat Equation" in sif
+    assert "Heat Conductivity = Real 385.0" in sif
+    assert "Heat Flux = Real 2500.0" in sif
+    assert "Heat Transfer Coefficient = Real 50.0" in sif
 
 
 def test_elmer_thermal_rejects_sif_injection():
@@ -637,3 +754,80 @@ def test_viz_report_writes_only_to_outdir(tmp_path):
 def test_viz_report_rejects_kb_path():
     with pytest.raises(RunnerError):
         T.viz_report(str(KB), [{"a": 1.0}], ["a"], "x")
+
+
+def test_viz_report_rejects_traversal_sweep_id(tmp_path):
+    # F1: sweep_id must not escape out_dir via .. components
+    with pytest.raises(RunnerError):
+        T.viz_report(
+            str(tmp_path / "out"), [{"v": 1.0}], ["v"], "t", sweep_id="x/../../escaped"
+        )
+
+
+def test_viz_report_refuses_symlink_artifact(tmp_path):
+    # F2: a pre-existing symlink at the artifact path must be refused, not followed
+    out = tmp_path / "out"
+    out.mkdir()
+    victim = tmp_path / "victim.js"
+    victim.write_text("KEEP")
+    (out / "sweep_report.js").symlink_to(victim)
+    with pytest.raises(RunnerError):
+        T.viz_report(str(out), [{"v": 1.0}], ["v"], "t", sweep_id="report")
+    assert victim.read_text() == "KEEP"  # the victim was not overwritten
+
+
+def test_viz_report_validates_every_row(tmp_path):
+    # F8: a later row missing a column must raise, not silently export nulls
+    with pytest.raises(RunnerError):
+        T.viz_report(str(tmp_path / "out"), [{"a": 1.0}, {}], ["a"], "t")
+
+
+def test_kicad_winding_is_connected_spiral(tmp_path):
+    # F3: the generated winding must be a connected spiral on F.Cu (not collinear radial stubs),
+    # honor outer_r/copper, and round-trip via kiutils
+    from kiutils.board import Board
+
+    r = T.kicad_planar_winding(
+        str(tmp_path / "k"), 4, 1.0, 0.5, 5.0, 20.0, copper_um=35.0
+    )
+    assert r["ok"] is True
+    b = Board.from_file(r["kicad_pcb"])
+    segs = [s for s in b.traceItems if s.__class__.__name__ == "Segment"]
+    vias = [s for s in b.traceItems if s.__class__.__name__ == "Via"]
+    assert len(vias) >= 2  # centre + rim via
+    f_segs = [s for s in segs if s.layer == "F.Cu"]
+    assert len(f_segs) > 20  # the spiral is many connected segments, not n_turns stubs
+    # consecutive F.Cu segments share an endpoint (connected spiral)
+    pts = [(s.start, s.end) for s in f_segs]
+    for (_, e0), (s1, _) in itertools.pairwise(pts):
+        assert (
+            abs(float(e0.X) - float(s1.X)) < 1e-6
+            and abs(float(e0.Y) - float(s1.Y)) < 1e-6
+        )
+    # geometry honors copper and outer radius: all F.Cu points within outer_r + track
+    for s in f_segs:
+        for p in (s.start, s.end):
+            assert float(p.X) ** 2 + float(p.Y) ** 2 <= (20.0 + 1.0) ** 2
+
+
+def test_kicad_drc_failure_not_reported_as_pass(tmp_path, monkeypatch):
+    # F4: a failed kicad-cli invocation must not be reported as a clean DRC pass
+    import subprocess as _sp
+
+    out = tmp_path / "k"
+    (out).mkdir(parents=True)
+    (out / "drc.json").write_text(
+        '{"violations":[]}'
+    )  # stale report from a previous run
+    monkeypatch.setattr(
+        "shutil.which", lambda name: "/fake/kicad-cli" if name == "kicad-cli" else None
+    )
+    monkeypatch.setattr(
+        _sp,
+        "run",
+        lambda *a, **k: _sp.CompletedProcess([], 1, stdout="", stderr="failure"),
+    )
+    r = T.kicad_planar_winding(str(out), 4, 1.0, 0.5, 5.0, 20.0)
+    assert r["ok"] is True
+    assert r["drc"]["ok"] is None  # not a clean pass
+    assert "failed" in r["drc"]["detail"] or "exit" in r["drc"]["detail"]
