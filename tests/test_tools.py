@@ -271,3 +271,54 @@ def test_thermal_zth_rejects_degenerate():
         T.thermal_zth([1e-3, 5e-3, 1e-3], [0.1, 0.3, 0.5])
     with pytest.raises(RunnerError):  # too few points for the LM refinement
         T.thermal_zth([1e-3, 1e-2], [0.1, 0.5])
+
+
+def test_peec_parasitics_straight_bar():
+    # 10 mm copper bar (1x1 mm cross-section), z-port via a mid-slot leaving a 0.5 mm bridge
+    # (card fft-peec: magnetoquasistatic; R must track the DC resistance with the bridge/staircase overhead)
+    box = {
+        "name": "bar",
+        "x0": 0.0,
+        "x1": 1e-3,
+        "y0": 0.0,
+        "y1": 1e-3,
+        "z0": 0.0,
+        "z1": 10e-3,
+        "sigma": 5.8e7,
+    }
+    gap = {
+        "name": "gap",
+        "x0": 0.0,
+        "x1": 1e-3,
+        "y0": 0.0,
+        "y1": 0.5e-3,
+        "z0": 4.7e-3,
+        "z1": 5.3e-3,
+        "sigma": 0.0,
+    }
+    r = T.peec_parasitics([box], f_hz=1e3, h_mm=0.25, port_gap=gap, port_axis="z")
+    assert r["ok"] is True
+    r_dc = 1 / (5.8e7 * 1e-3 * 1e-3) * 10e-3
+    assert r_dc <= r["R_ohm"] <= r_dc * 1.3  # bridge constriction adds a small overhead
+    assert r["kcl_max"] < 1e-6  # KCL residual: solve converged
+    assert r["method"] in ("gmres", "dense")
+    assert r["mem_est_gb"] > 0
+
+
+def test_peec_parasitics_rejects_bad_boxes():
+    with pytest.raises(RunnerError):  # x1 <= x0
+        T.peec_parasitics(
+            [
+                {
+                    "name": "b",
+                    "x0": 1.0,
+                    "x1": 0.0,
+                    "y0": 0,
+                    "y1": 1e-3,
+                    "z0": 0,
+                    "z1": 1e-3,
+                }
+            ],
+            f_hz=1e3,
+            h_mm=0.5,
+        )

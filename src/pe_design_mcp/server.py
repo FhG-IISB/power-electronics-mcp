@@ -470,6 +470,94 @@ class Tools:
         }
 
     @_logged
+    def peec_parasitics(
+        self,
+        boxes: list[dict],
+        f_hz: float,
+        h_mm: float,
+        dz_max_mm: float | None = None,
+        port_gap: dict | None = None,
+        port_axis: str = "z",
+        timeout_s: int = 120,
+    ):
+        """Layout parasitic R/L via lepy.layout.peec (magnetostatic PEEC, card fft-peec)."""
+        from lepy.layout.peec import PEEC, voxelize
+        from lepy.layout.peec.voxel import Box, PortSpec
+
+        if f_hz <= 0.0 or h_mm <= 0.0:
+            raise RunnerError("f_hz and h_mm must be > 0")
+        if not boxes:
+            raise RunnerError("boxes must be a non-empty list")
+        bl = []
+        for b in boxes:
+            try:
+                bl.append(
+                    Box(
+                        x0=float(b["x0"]),
+                        x1=float(b["x1"]),
+                        y0=float(b["y0"]),
+                        y1=float(b["y1"]),
+                        z0=float(b["z0"]),
+                        z1=float(b["z1"]),
+                        sigma=float(b.get("sigma", 5.8e7)),
+                        name=b.get("name", ""),
+                    )
+                )
+            except (KeyError, TypeError, ValueError) as e:
+                raise RunnerError(f"bad box {b!r}: {e}") from e
+        if not all(b.x1 > b.x0 and b.y1 > b.y0 and b.z1 > b.z0 for b in bl):
+            raise RunnerError("every box needs x1>x0, y1>y0, z1>z0")
+        ports = []
+        if port_gap is not None:
+            try:
+                g = port_gap
+                ports = [
+                    PortSpec(
+                        gap=Box(
+                            x0=float(g["x0"]),
+                            x1=float(g["x1"]),
+                            y0=float(g["y0"]),
+                            y1=float(g["y1"]),
+                            z0=float(g["z0"]),
+                            z1=float(g["z1"]),
+                            sigma=0.0,
+                            name=g.get("name", "gap"),
+                        ),
+                        axis=port_axis,
+                    )
+                ]
+            except (KeyError, TypeError, ValueError) as e:
+                raise RunnerError(f"bad port_gap {port_gap!r}: {e}") from e
+        try:
+            v = voxelize(
+                bl,
+                h_mm * 1e-3,
+                ports=ports,
+                dz_max=None if dz_max_mm is None else dz_max_mm * 1e-3,
+                scale=1.0,
+            )
+        except ValueError as e:
+            raise RunnerError(f"voxelize failed: {e}") from e
+        try:
+            p = PEEC(v, guard=None, verbose=False)
+        except ValueError as e:
+            raise RunnerError(
+                f"PEEC setup failed (are the port electrodes connected?): {e}"
+            ) from e
+        r = p.solve(f_hz)
+        return {
+            "ok": True,
+            "R_ohm": float(r["R"]),
+            "L_H": float(r["L"]),
+            "Z_ohm_complex": str(complex(r["Z"])),
+            "kcl_max": float(r["kcl_max"]),
+            "method": r.get("method", "gmres"),
+            "iters": int(r.get("iters", -1)),
+            "mem_est_gb": float(p.peak_estimate() / 2**30),
+            "voxels": str(v.shape),
+        }
+
+    @_logged
     def ngspice_dab_sps(
         self,
         vin_v: float,
@@ -812,6 +900,33 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         step response, or a datasheet. Raises on degenerate input (t <= 0, z <= 0, n_max < 1)."""
         try:
             return t.thermal_zth(list(t_s), list(z_kw), n_max)
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def peec_parasitics(
+        boxes: list[dict],
+        f_hz: float,
+        h_mm: float,
+        dz_max_mm: float | None = None,
+        port_gap: dict | None = None,
+        port_axis: str = "z",
+        timeout_s: int = 120,
+    ) -> dict[str, Any]:
+        """Layout parasitic R/L via lepy FFT-PEEC (magnetostatic, card fft-peec).
+
+        Give conductor boxes as [{name, x0, x1, y0, y1, z0, z1, sigma}] (metres, sigma S/m, 0 = void) and a
+        frequency. The port is either an optional thin insulating slot (port_gap box + port_axis; the slot must
+        leave the conductor connected around it - a full cut is rejected) or omitted (the solver picks the
+        first/last conductor faces). Returns port R and L, the KCL residual (convergence check, must be tiny)
+        and mem_est_gb so you can see the cost before refining h/dz.
+        Caveats (card fft-peec): magnetoquasistatic - no capacitance; thick bodies are under-resolved when
+        h/skin-depth > 1 (skin loss underestimated); cost scales steeply with finer h (10-80 s, up to ~2.5 GB at
+        dz 0.25). For small models the dense solve is the reference."""
+        try:
+            return t.peec_parasitics(
+                boxes, f_hz, h_mm, dz_max_mm, port_gap, port_axis, timeout_s
+            )
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
 
