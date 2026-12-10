@@ -1,0 +1,37 @@
+[
+  {
+    "tool": "dab_phi_solve",
+    "args": {"v1_v": {"lo": 380, "hi": 420}, "v2_v": {"lo": 380, "hi": 420}, "l_uh": {"lo": 25, "hi": 35}, "f_hz": {"lo": 90000, "hi": 110000}, "p_target_w": {"lo": 2900, "hi": 3100}},
+    "expect": {"p_analytic_w": {"lo": 2950, "hi": 3050}, "ok": true}
+  },
+  {
+    "tool": "core_loss",
+    "args": {"material": "n97", "f_hz": {"lo": 95000, "hi": 105000}, "b_pk_t": {"lo": 0.09, "hi": 0.11}, "t_c": {"lo": 95, "hi": 105}, "waveform": "sin"},
+    "expect": {"P_v": {"lo": 41000, "hi": 43500}}
+  },
+  {
+    "tool": "core_loss",
+    "args": {"material": "n97", "f_hz": {"lo": 95000, "hi": 105000}, "b_pk_t": {"lo": 0.09, "hi": 0.11}, "t_c": {"lo": 95, "hi": 105}, "waveform": "trapezoid", "d0": {"lo": 0.45, "hi": 0.55}},
+    "expect": {"P_v": {"lo": 57000, "hi": 59500}}
+  },
+  {
+    "tool": "litz_winding_loss",
+    "args": {"n_strands": {"lo": 700, "hi": 900}, "d_strand_um": {"lo": 90, "hi": 110}, "d_bundle_mm": {"lo": 1.8, "hi": 2.2}, "length_m": {"lo": 1.8, "hi": 2.2}, "f_hz": {"lo": 140000, "hi": 160000}, "h2_int": {"lo": 0.9e-4, "hi": 1.1e-4}},
+    "expect": {"R_prox_ohm": {"lo": 0, "hi": 1e9}, "R_ac_over_R_dc": {"lo": 1.0, "hi": 1e9}}
+  },
+  {
+    "tool": "rac_ladder",
+    "args": {"f_hz": "any", "r_ohm": "any", "l_target_h": {"lo": 20e-6, "hi": 40e-6}},
+    "expect": {"fit_max_rel_err": {"lo": 0, "hi": 0.011}}
+  },
+  {
+    "tool": "ngspice_dab_sps",
+    "args": {"vin_v": {"lo": 380, "hi": 420}, "vout_v": {"lo": 380, "hi": 420}, "p_nom_w": {"lo": 1900, "hi": 2100}, "f_hz": {"lo": 90000, "hi": 110000}, "l_sig_uh": {"lo": 25, "hi": 35}, "rac_f_hz": "any", "rac_r_ohm": "any"},
+    "expect": {"P_out": {"lo": 1900, "hi": 2100}, "winding_model": "rac-ladder"}
+  },
+  {
+    "tool": "thermal_zth",
+    "args": {"t_s": "any", "z_kw": "any", "n_max": {"lo": 2, "hi": 6}},
+    "expect": {"max_fit_rel_err": {"lo": 0, "hi": 0.02}}
+  }
+]
