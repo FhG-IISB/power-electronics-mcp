@@ -303,6 +303,41 @@ class Tools:
             "p_analytic_w": float(p_sps(v1_v, v2_v, n, l, f_hz, phi)),
         }
 
+    def litz_winding_loss(
+        self,
+        n_strands: int,
+        d_strand_um: float,
+        d_bundle_mm: float,
+        f_hz: float,
+        h2_int: float | None = None,
+        lam: float = 0.8,
+    ):
+        """Strand-level litz R_ac: DC, skin (Albach), proximity (needs the field integral h2_int)."""
+        from lepy.magnetics.litz import Litz, delta
+
+        if not (0.0 <= lam <= 1.0):
+            raise RunnerError("lam (skin interpolation factor) must be in [0, 1]")
+        if n_strands < 1 or d_strand_um <= 0.0 or d_bundle_mm <= 0.0:
+            raise RunnerError(
+                "n_strands >= 1, d_strand_um > 0, d_bundle_mm > 0 required"
+            )
+        d_s = d_strand_um * 1e-6
+        if d_bundle_mm * 1e-3 < d_s:
+            raise RunnerError("bundle diameter must be >= strand diameter")
+        lz = Litz(n_strands, d_s, d_bundle_mm * 1e-3)
+        r_dc = float(lz.r_dc_per_m())
+        r_skin = float(lz.r_skin_real_per_m(f_hz, lam))
+        r_prox = None if h2_int is None else float(lz.r_prox(f_hz, h2_int))
+        r_ac = r_skin + (r_prox if r_prox is not None else 0.0)
+        return {
+            "R_dc_per_m": r_dc,
+            "R_skin_real_per_m": r_skin,
+            "R_prox_per_m": r_prox,
+            "R_ac_per_m": r_ac,
+            "R_ac_over_R_dc": r_ac / r_dc,
+            "d_s_over_delta": float(d_s / delta(f_hz)),
+        }
+
     def ngspice_dab_sps(
         self,
         vin_v: float,
@@ -546,6 +581,31 @@ def build_server(kb: Path) -> Any:
         try:
             return t.dab_phi_solve(
                 v1_v, v2_v, n, l_uh, f_hz, p_target_w, a1_deg, a2_deg
+            )
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def litz_winding_loss(
+        n_strands: int,
+        d_strand_um: float,
+        d_bundle_mm: float,
+        f_hz: float,
+        h2_int: float | None = None,
+        lam: float = 0.8,
+    ) -> dict[str, Any]:
+        """Strand-level litz AC resistance per metre (card mag.litz-albach, verified vs FEMMT <= 2.5 %).
+
+        R_ac = R_skin (Albach: lam * ideal + (1-lam) * solid-equivalent) + R_prox. Proximity dominates at
+        switching frequencies (card: ~98 % of R_ac - R_dc at 150 kHz for 0.1 mm strands) and needs h2_int =
+        integral of |H_hat/I_hat|^2 over the winding volume from a 1 A magnetostatic FEM with homogenised
+        winding current - pass it to include proximity; without it R_prox_per_m is None (honest absence).
+        Valid while strand diameter d_s <= ~2 skin depths (delta); d_s_over_delta is returned so you can check.
+        lam = Albach skin interpolation factor, typical 0.7-0.9 for real litz (measurable), must be in [0,1].
+        DC resistance is exact (sigma at 100 C)."""
+        try:
+            return t.litz_winding_loss(
+                n_strands, d_strand_um, d_bundle_mm, f_hz, h2_int, lam
             )
         except RunnerError as e:
             return {"ok": False, "error": str(e)}

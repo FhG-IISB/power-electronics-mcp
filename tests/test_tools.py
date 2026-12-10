@@ -7,6 +7,7 @@ References: 2026-12_pilot-le-mcp (core loss N97/3C97), 2026-11_pilot-le-check + 
 import os
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from pe_design_mcp.runner import RunnerError
@@ -117,3 +118,22 @@ def test_dab_phi_solve_roundtrip():
 def test_dab_phi_solve_unreachable():
     with pytest.raises(RunnerError):  # P(φ) max ≪ 50 kW
         T.dab_phi_solve(400.0, 400.0, 1.0, 30.0, 100e3, 50000.0)
+
+
+def test_litz_winding_loss_known_answer():
+    r = T.litz_winding_loss(
+        800, 100.0, 2.0, 150e3
+    )  # 800x0.1 mm, bundle 2 mm (card: pot core P66/56)
+    sigma = 1 / (1.72e-8 * (1 + 0.00393 * 80))
+    a_cu = 800 * np.pi * (100e-6 / 2) ** 2
+    assert r["R_dc_per_m"] == pytest.approx(1 / (sigma * a_cu), rel=0.01)
+    assert r["R_ac_over_R_dc"] > 1.0  # skin raises R
+    assert r["R_prox_per_m"] is None  # no h2_int -> honest None
+    assert 0.0 < r["d_s_over_delta"] < 3.0
+
+
+def test_litz_winding_loss_with_h2_and_lam_bounds():
+    r = T.litz_winding_loss(800, 100.0, 2.0, 150e3, h2_int=1e-4)
+    assert r["R_prox_per_m"] is not None and r["R_prox_per_m"] > 0
+    with pytest.raises(RunnerError):  # lam outside [0,1]
+        T.litz_winding_loss(800, 100.0, 2.0, 150e3, lam=1.5)
