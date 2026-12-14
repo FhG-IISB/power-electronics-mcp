@@ -387,6 +387,197 @@ def test_thermal_electrothermal_rejects_invalid_inputs(label, kwargs):
         T.thermal_electrothermal(**base)
 
 
+def test_magnetics_planar_from_row():
+    # planar transformer from a sweep row: layer sequence + core geometry
+    # (lepy.magnetics.planar.from_row; G=2Lp-1 -> fully interleaved P,S,P,S)
+    row = {
+        "Lp": 2,
+        "G": 3,
+        "Np": 8,
+        "tcu": 70e-6,
+        "d_ins": 0.3e-3,
+        "weff": 12e-3,
+        "c": 20e-3,
+        "dd": 20e-3,
+        "N": 16,
+    }
+    r = T.magnetics_planar(row)
+    assert r["ok"] is True
+    assert r["n_layers"] == 4
+    assert r["seq"] == ["P", "S", "P", "S"]
+    assert r["core"]["Ae"] == pytest.approx(20e-3 * 20e-3)
+    assert r["stack"]["height"] > 0
+
+
+@pytest.mark.parametrize(
+    "label,row",
+    [
+        (
+            "missing Lp",
+            {
+                "G": 3,
+                "Np": 8,
+                "tcu": 70e-6,
+                "weff": 12e-3,
+                "c": 20e-3,
+                "dd": 20e-3,
+                "N": 16,
+            },
+        ),
+        (
+            "zero tcu",
+            {
+                "Lp": 2,
+                "G": 3,
+                "Np": 8,
+                "tcu": 0.0,
+                "weff": 12e-3,
+                "c": 20e-3,
+                "dd": 20e-3,
+                "N": 16,
+            },
+        ),
+        (
+            "no N",
+            {
+                "Lp": 2,
+                "G": 3,
+                "Np": 8,
+                "tcu": 70e-6,
+                "weff": 12e-3,
+                "c": 20e-3,
+                "dd": 20e-3,
+            },
+        ),
+    ],
+)
+def test_magnetics_planar_rejects_bad_row(label, row):
+    with pytest.raises(RunnerError):
+        T.magnetics_planar(row)
+
+
+def test_datasheet_curves_strokes(tmp_path):
+    # a tiny SVG path (fill none, stroke-width) is digitised; log axis maps
+    # page coords to values (lepy.datasheet.svgcurves, potcore-loss test).
+    svg = tmp_path / "a.svg"
+    svg.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg"><g transform="matrix(1,0,0,-1,0,100)">'
+        '<path fill="none" stroke-width="1.7" d="M 10 10 L 20 30 C 25 35 30 35 40 30 "/></g></svg>'
+    )
+    r = T.datasheet_curves(str(svg))
+    assert r["ok"] is True
+    assert len(r["strokes"]) == 1
+    assert r["strokes"][0]["pts"][0] == pytest.approx([10, 90])
+    assert r["strokes"][0]["pts"][-1] == pytest.approx([40, 70], abs=1e-3)
+
+
+def test_datasheet_curves_rejects_missing_file(tmp_path):
+    with pytest.raises(RunnerError):
+        T.datasheet_curves(str(tmp_path / "nope.svg"))
+
+
+def test_layout_drc_collision_and_margin():
+    # two overlapping 3D parts must be reported; one hugging the board edge
+    # closer than the margin must violate DRC-4:EDGE
+    parts = [
+        {
+            "key": "a",
+            "x0": 0.0,
+            "y0": 0.0,
+            "z0": 0.0,
+            "x1": 10.0,
+            "y1": 10.0,
+            "z1": 5.0,
+        },
+        {
+            "key": "b",
+            "x0": 9.0,
+            "y0": 9.0,
+            "z0": 0.0,
+            "x1": 15.0,
+            "y1": 15.0,
+            "z1": 5.0,
+        },
+        {"key": "c", "x0": 0.0, "y0": 0.0, "z0": 0.0, "x1": 2.0, "y1": 2.0, "z1": 5.0},
+    ]
+    board = (0.0, 100.0, 0.0, 100.0)
+    r = T.layout_drc(parts, board, clearance_mm=0.05, edge_part_min_mm=0.5)
+    assert r["ok"] is True
+    rules = {v["rule"] for v in r["violations"]}
+    assert "DRC-4:COLLISION" in rules
+    assert "DRC-4:EDGE" in rules
+    assert r["passed"] is False
+
+
+def test_layout_drc_clean():
+    parts = [
+        {
+            "key": "a",
+            "x0": 10.0,
+            "y0": 10.0,
+            "z0": 0.0,
+            "x1": 20.0,
+            "y1": 20.0,
+            "z1": 5.0,
+        }
+    ]
+    r = T.layout_drc(parts, (0.0, 100.0, 0.0, 100.0))
+    assert r["ok"] is True
+    assert r["passed"] is True
+    assert r["violations"] == []
+
+
+@pytest.mark.parametrize(
+    "label,kwargs",
+    [
+        ("empty parts", {"placed_parts": []}),
+        (
+            "missing z",
+            {
+                "placed_parts": [
+                    {"key": "a", "x0": 0.0, "y0": 0.0, "x1": 1.0, "y1": 1.0}
+                ]
+            },
+        ),
+        (
+            "negative clearance",
+            {
+                "placed_parts": [
+                    {
+                        "key": "a",
+                        "x0": 0.0,
+                        "y0": 0.0,
+                        "z0": 0.0,
+                        "x1": 1.0,
+                        "y1": 1.0,
+                        "z1": 1.0,
+                    }
+                ],
+                "clearance_mm": -0.1,
+            },
+        ),
+    ],
+)
+def test_layout_drc_rejects_invalid_inputs(label, kwargs):
+    base = {
+        "placed_parts": [
+            {
+                "key": "a",
+                "x0": 0.0,
+                "y0": 0.0,
+                "z0": 0.0,
+                "x1": 1.0,
+                "y1": 1.0,
+                "z1": 1.0,
+            }
+        ],
+        "board": (0.0, 10.0, 0.0, 10.0),
+    }
+    base.update(kwargs)
+    with pytest.raises(RunnerError):
+        T.layout_drc(**base)
+
+
 def test_elmer_magnetics_persists_outdir(tmp_path):
     # axisym run with out_dir: the mesh + summaries are written OUTSIDE the KB
     out = tmp_path / "run"

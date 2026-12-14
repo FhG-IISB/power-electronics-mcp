@@ -902,6 +902,154 @@ class Tools:
         }
 
     @_logged
+    def magnetics_planar(self, row: dict):
+        """Planar transformer geometry from a sweep row via lepy.magnetics.planar (card pq-leakage-xfmr).
+
+        row: {Lp (layer pairs), G (interleaving: 1 = separate, 2 = S-P-S, 2*Lp-1 = fully
+        interleaved), Np (primary turns), tcu (copper thickness m), d_ins (insulation m, optional),
+        weff (window copper width m), c, dd (core centre-leg width/depth m), N (total turns)}.
+        Returns the layer sequence, per-layer stack (z positions), core Ae and the Trafo module
+        bounding box - the geometry that feeds CAD/LE-Atlas."""
+        from lepy.magnetics.planar import from_row
+
+        def _num(v, what):
+            try:
+                f = float(v)
+            except (TypeError, ValueError) as e:
+                raise RunnerError(f"{what} must be a number, got {v!r}") from e
+            if not np.isfinite(f):
+                raise RunnerError(f"{what} must be finite, got {v!r}")
+            return f
+
+        for key in ("Lp", "G", "Np", "tcu", "weff", "c", "dd", "N"):
+            if key not in row:
+                raise RunnerError(f"row missing required key {key!r}")
+        for key in ("Lp", "G", "Np", "N"):
+            if int(_num(row[key], key)) < 1:
+                raise RunnerError(f"row {key} must be >= 1")
+        for key in ("tcu", "weff", "c", "dd"):
+            if _num(row[key], key) <= 0:
+                raise RunnerError(f"row {key} must be > 0")
+        r = dict(row)
+        r.setdefault("d_ins", 0.3e-3)
+        tr = from_row(r)
+        return {
+            "ok": True,
+            "n_layers": len(tr.stack.layers),
+            "seq": [l.winding for l in tr.stack.layers],
+            "layers": [
+                {
+                    "winding": l.winding,
+                    "t_cu": float(l.t_cu),
+                    "turns": int(l.turns),
+                    "z0": float(l.z0),
+                }
+                for l in tr.stack.layers
+            ],
+            "core": {
+                "Ae": float(tr.core.Ae),
+                "c": float(tr.core.c),
+                "dd": float(tr.core.dd),
+                "w": float(tr.core.w),
+                "h": float(tr.core.h),
+            },
+            "stack": {"height": float(tr.stack.height), "w_eff": float(tr.stack.w_eff)},
+            "module_bbox": [float(x) for x in tr.module_bbox()],
+        }
+
+    @_logged
+    def datasheet_curves(self, svg_path: str):
+        """Digitise curves from a datasheet SVG via lepy.datasheet.svgcurves (card core-loss curve data).
+
+        svg_path: the caller's SVG file (strokes with fill=none and a stroke-width are read).
+        Returns the digitised strokes (points in page coords) plus stroke attributes, so you can
+        map them to physical axes (log_axis on f, linear on B) and feed core_loss curve data."""
+        from lepy.datasheet.svgcurves import strokes
+
+        svg = Path(svg_path)
+        if svg.suffix.lower() != ".svg" or not svg.is_file():
+            raise RunnerError(
+                f"svg_path must be an existing .svg file, got {svg_path!r}"
+            )
+        st = strokes(str(svg))
+        return {
+            "ok": True,
+            "strokes": [
+                {
+                    "pts": [[float(x), float(y)] for x, y in s.pts],
+                    "width": float(s.width),
+                    "dashed": bool(s.dashed),
+                }
+                for s in st
+            ],
+        }
+
+    @_logged
+    def layout_drc(
+        self,
+        placed_parts: list[dict],
+        board: list | tuple,
+        clearance_mm: float = 0.05,
+        edge_part_min_mm: float = 0.5,
+    ):
+        """Layout design-rule check via lepy.layout.drc (cards layout-DRC, switchcell-pcb-design-rules).
+
+        placed_parts: [{key/label, x0, y0, z0, x1, y1, z1}] in mm (3D axis-aligned boxes);
+        board: (bx0, bx1, by0, by1) mm outline. Checks DRC-4:COLLISION (3D body overlaps beyond
+        clearance_mm) and DRC-4:EDGE (parts within edge_part_min_mm of the board edge). Returns
+        the violations with rule ids; a clean layout passes. Pure Python."""
+        from lepy.layout.drc import check_board_margin, check_part_collisions
+
+        def _num(v, what):
+            try:
+                f = float(v)
+            except (TypeError, ValueError) as e:
+                raise RunnerError(f"{what} must be a number, got {v!r}") from e
+            if not np.isfinite(f):
+                raise RunnerError(f"{what} must be finite, got {v!r}")
+            return f
+
+        if not placed_parts:
+            raise RunnerError("placed_parts must be a non-empty list")
+        if len(board) != 4:
+            raise RunnerError("board must be (bx0, bx1, by0, by1)")
+        if _num(clearance_mm, "clearance_mm") < 0:
+            raise RunnerError("clearance_mm must be >= 0")
+        if _num(edge_part_min_mm, "edge_part_min_mm") < 0:
+            raise RunnerError("edge_part_min_mm must be >= 0")
+        parts = []
+        for p in placed_parts:
+            label = str(p.get("label", p.get("key", "?")))
+            try:
+                part = {
+                    "x0": _num(p["x0"], "x0"),
+                    "y0": _num(p["y0"], "y0"),
+                    "z0": _num(p["z0"], "z0"),
+                    "x1": _num(p["x1"], "x1"),
+                    "y1": _num(p["y1"], "y1"),
+                    "z1": _num(p["z1"], "z1"),
+                }
+            except KeyError as e:
+                raise RunnerError(f"part {label!r}: missing {e}") from e
+            if not (
+                part["x1"] > part["x0"]
+                and part["y1"] > part["y0"]
+                and part["z1"] > part["z0"]
+            ):
+                raise RunnerError(f"part {label!r}: need x1>x0, y1>y0, z1>z0")
+            part["label"] = label
+            parts.append(part)
+        board_f = [float(x) for x in board]
+        viol = check_part_collisions(parts, clearance_mm) + check_board_margin(
+            parts, board_f, edge_part_min_mm
+        )
+        return {
+            "ok": True,
+            "passed": len(viol) == 0,
+            "violations": [{"rule": v.rule, "message": v.message} for v in viol],
+        }
+
+    @_logged
     def litz_winding_loss(
         self,
         n_strands: int,
@@ -2530,6 +2678,48 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
                 relax,
                 t_abort_c,
             )
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def magnetics_planar(row: dict) -> dict[str, Any]:
+        """Planar transformer geometry from a sweep row via lepy.magnetics.planar (card pq-leakage-xfmr).
+
+        row: {Lp (layer pairs), G (interleaving 1/2/2*Lp-1), Np (primary turns), tcu (m),
+        d_ins (m, optional), weff, c, dd (m), N (total turns)}. Returns the layer sequence,
+        per-layer stack, core Ae and the module bounding box - the geometry for CAD/LE-Atlas."""
+        try:
+            return t.magnetics_planar(row)
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def datasheet_curves(svg_path: str) -> dict[str, Any]:
+        """Digitise curves from a datasheet SVG via lepy.datasheet.svgcurves (card core-loss data).
+
+        svg_path: the caller's .svg file (strokes with fill=none + stroke-width are read). Returns
+        the digitised strokes (points in page coords) + attributes, ready to map to physical axes
+        (log_axis on f, linear on B) and feed core_loss curve data."""
+        try:
+            return t.datasheet_curves(svg_path)
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def layout_drc(
+        placed_parts: list[dict],
+        board: list | tuple,
+        clearance_mm: float = 0.05,
+        edge_part_min_mm: float = 0.5,
+    ) -> dict[str, Any]:
+        """Layout design-rule check via lepy.layout.drc (cards layout-DRC, switchcell design rules).
+
+        placed_parts: [{key/label, x0, y0, z0, x1, y1, z1}] mm (3D axis-aligned boxes); board:
+        (bx0, bx1, by0, by1) mm outline. Checks DRC-4:COLLISION (3D body overlaps beyond
+        clearance_mm) and DRC-4:EDGE (parts within edge_part_min_mm of the board edge). Returns
+        violations with rule ids; a clean layout passes. Pure Python."""
+        try:
+            return t.layout_drc(placed_parts, board, clearance_mm, edge_part_min_mm)
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
 
