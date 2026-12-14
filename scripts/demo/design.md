@@ -78,14 +78,15 @@ tools.
     h 1500 W/(m2 K) on the bottom, 1 W over a 10 x 8 mm source centred at
     (14, 12) mm: report R_thermal_kpw.
 20. `thermal_grid` for the same plate (boxes: al 0..40 x 0..30 x 0..4 mm, src
-    9..19 x 8..16 x 3.95..4 mm, k 200, h_max 0.5, flux 1 W on src zmax with
-    the flux UNNAMED so its face key defaults to "flux:src", robin h 1500 on
-    al zmin at t_ext_c 0 named "bot", domain 0..40 x 0..30 x 0..4 mm): report
-    the heated-face mean temperature (key "flux:src") and compare it to step
-    19's R (they should agree to ~3 %).
-21. `thermal_electrothermal` node model: r_th 0.5 K/W, p_fixed 10 W, k_per_k
-    0.01 W/K, t_ref 25 C, t_amb 25 C, starting 25 C: report the fixed-point
-    temperatures.
+    9..19 x 8..16 x 3.95..4 mm, k 200, h_max_mm 0.5, flux 1 W on src zmax
+    with the flux UNNAMED so its face key defaults to "flux:src", robin h
+    1500 on al zmin at t_ext_c 0 named "bot", domain 0..40 x 0..30 x 0..4 mm):
+    report the heated-face mean temperature (key "flux:src") and compare it to
+    step 19's R (they should agree to ~3 %).
+21. `thermal_electrothermal` single-node model with the node named "n1":
+    r_th {"n1": 0.5} K/W, p_fixed {"n1": 10} W, k_per_k {"n1": 0.01} W/K,
+    t_ref {"n1": 25} C, t0 {"n1": 25} C, t_amb 25 C: report the fixed-point
+    temperature of n1.
 22. `thermal_uncertainty` with params x normal (nominal 1.0, spread 0.1) and y
     uniform (1..3), model "x + 10*y", n 2000, seed 1: report the 5/50/95 band
     and the tornado ranking.
