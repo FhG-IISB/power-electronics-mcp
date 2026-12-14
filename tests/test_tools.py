@@ -38,6 +38,108 @@ def test_core_loss_3c97_sine():
     assert r["P_v"] == pytest.approx(54735, rel=0.02)
 
 
+def _sic_dab_design() -> dict:
+    # archive 2026-11_dab-modulation data/designs/a_sic_400_400.yaml (reference design a)
+    return {
+        "name": "a_sic_400_400",
+        "V1": 400.0,
+        "V2_range": [360.0, 440.0],
+        "P_nom": 3500.0,
+        "n": 1.0,
+        "f": 200000.0,
+        "L": 13.77e-6,
+        "Lm": 1.2e-3,
+        "dev_hv": "IMT65R020M2H",
+        "dev_lv": "IMT65R020M2H",
+        "kh": 1,
+        "kl": 1,
+        "Tj": 100.0,
+        "dead": [100e-9, 100e-9],
+        "dead_set": [[50e-9, 50e-9], [100e-9, 100e-9], [200e-9, 200e-9]],
+        "t_off": [8e-9, 8e-9],
+        "t_on": 5e-9,
+        "vsd": [[2.45, 0.052], [2.45, 0.052]],
+        "winding": {"P_ref": 7.66, "rule": "prox", "c": 0.5},
+        "core": {
+            "material": "n97",
+            "P_ref": 8.33,
+            "ref": {"V1": 400.0, "d": 1.0, "f": 200000.0, "mod": "SPS", "P": 3480.0},
+        },
+    }
+
+
+def _l1_table(tmp_path, d: float, p_rel: float) -> str:
+    # tiny synthetic level-1 table: SPS + TPS at the requested (d, p_rel), ok
+    np.savez(
+        tmp_path / "l1.npz",
+        d=np.array([d, d]),
+        p_rel=np.array([p_rel, p_rel]),
+        fam=np.array(["SPS", "TPS"]),
+        a1=np.array([0.0, 0.8]),
+        a2=np.array([0.0, 0.8]),
+        phi=np.array([0.3, 0.4]),
+        ok=np.array([True, True]),
+    )
+    return str(tmp_path / "l1.npz")
+
+
+def test_dab_design_space_known_answer(tmp_path):
+    # Reference design a (SiC 400/400, n=1, L 13.77 uH, 200 kHz) at 3000 W: SPS phi
+    # ~ 0.367 rad, P_loss ~ 22.5 W -> 99.25 % (verified by replaying the archived
+    # DesignModel/best_per_family chain; expectation independent of the tool wrapper).
+    D = _sic_dab_design()
+    d = D["n"] * 400 / D["V1"]
+    p_rel = 3000 / (d * D["V1"] ** 2 / (8 * D["f"] * D["L"]))
+    r = T.dab_design_space(
+        D,
+        _l1_table(tmp_path, d, p_rel),
+        [{"v1_v": 400.0, "v2_v": 400.0, "p_w": 3000.0}],
+    )
+    assert r["ok"] is True
+    pt = r["points"][0]
+    assert pt["d"] == pytest.approx(d, rel=1e-3)
+    assert "SPS" in pt["fam"]
+    sps = pt["fam"]["SPS"]
+    assert sps["phi_rad"] == pytest.approx(0.3668, rel=0.01)
+    assert sps["P_loss"] == pytest.approx(22.524, rel=0.01)
+    assert sps["P_out"] == pytest.approx(3000.0, rel=1e-3)
+
+
+def test_dab_design_space_sps_fallback(tmp_path):
+    # Table far from the operating point -> best_per_family falls back to SPS and
+    # reports it; no crash, and the family map is still keyed.
+    D = _sic_dab_design()
+    r = T.dab_design_space(
+        D,
+        _l1_table(tmp_path, 0.8, 0.5),
+        [{"v1_v": 400.0, "v2_v": 400.0, "p_w": 3000.0}],
+    )
+    assert r["ok"] is True
+    assert "SPS" in r["points"][0]["fam"]
+
+
+@pytest.mark.parametrize(
+    "label,overrides",
+    [
+        ("empty design", {"design": {}}),
+        ("missing L", {"design": {"n": 1.0, "f": 200e3}}),
+        ("nonpositive L", {"design": {"n": 1.0, "f": 200e3, "L": 0.0}}),
+        ("empty points", {"points": []}),
+        ("negative power", {"points": [{"v1_v": 400.0, "v2_v": 400.0, "p_w": -100.0}]}),
+        ("l1 not npz", {"l1_table": "not-a-file"}),
+    ],
+)
+def test_dab_design_space_rejects_invalid_inputs(tmp_path, label, overrides):
+    base = {
+        "design": _sic_dab_design(),
+        "l1_table": _l1_table(tmp_path, 1.0, 0.8),
+        "points": [{"v1_v": 400.0, "v2_v": 400.0, "p_w": 3000.0}],
+    }
+    base.update(overrides)
+    with pytest.raises(RunnerError):
+        T.dab_design_space(**base)
+
+
 def test_core_loss_n97_beats_3c97_both_waveforms():
     for waveform, d0 in (("sin", None), ("trapezoid", 0.5)):
         rn = T.core_loss("n97", 100e3, 0.1, 100.0, waveform=waveform, d0=d0)

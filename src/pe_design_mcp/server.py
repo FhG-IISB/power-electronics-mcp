@@ -402,6 +402,112 @@ class Tools:
         }
 
     @_logged
+    def dab_design_space(
+        self,
+        design: dict,
+        l1_table: str,
+        points: list[dict],
+        families: list[str] | None = None,
+        keep: int = 3,
+    ):
+        """DAB design-space exploration via lepy.dab.design (L1Table + best_per_family, card dab-modulation).
+
+        design: the reference-design dict (n, L, f, core {material, ref}, winding, dev_hv, dev_lv,
+        kh, kl, Tj, P_nom - validated before use). l1_table: path to a level-1 sweep .npz (keys d,
+        p_rel, fam, a1, a2, phi, ok) - caller-supplied; an empty neighborhood falls back to SPS
+        (reported). points: [{v1_v, v2_v, p_w}] operating points to evaluate. Returns per point the
+        family optima from best_per_family (a1/a2/phi in rad, loss breakdown, P_out)."""
+        import re as _re
+
+        from lepy.dab.design import DesignModel, L1Table, best_per_family
+
+        _ident = _re.compile(r"^[A-Za-z0-9_-]+$")
+
+        def _num(v, what):
+            try:
+                f = float(v)
+            except (TypeError, ValueError) as e:
+                raise RunnerError(f"{what} must be a number, got {v!r}") from e
+            if not np.isfinite(f):
+                raise RunnerError(f"{what} must be finite, got {v!r}")
+            return f
+
+        if not isinstance(design, dict) or not design:
+            raise RunnerError("design must be a non-empty dict")
+        for key in ("n", "L", "f", "dev_hv", "dev_lv", "core"):
+            if key not in design:
+                raise RunnerError(f"design missing required key {key!r}")
+        if (
+            _num(design["n"], "n") <= 0
+            or _num(design["L"], "L") <= 0
+            or _num(design["f"], "f") <= 0
+        ):
+            raise RunnerError("design n, L, f must all be > 0")
+        if not isinstance(design["core"], dict) or "material" not in design["core"]:
+            raise RunnerError("design.core must be a dict with 'material'")
+        if not isinstance(design["dev_hv"], str) or not isinstance(
+            design["dev_lv"], str
+        ):
+            raise RunnerError("design dev_hv/dev_lv must be device names")
+        if not points:
+            raise RunnerError("points must be a non-empty list")
+        l1 = Path(l1_table)
+        if l1.suffix != ".npz" or not l1.is_file():
+            raise RunnerError(
+                f"l1_table must be an existing .npz file, got {l1_table!r}"
+            )
+        if keep < 1:
+            raise RunnerError("keep must be >= 1")
+        fams = list(families) if families else None
+        if fams is not None:
+            if not fams:
+                raise RunnerError("families must be a non-empty list or None")
+            for f_ in fams:
+                if not isinstance(f_, str) or not _ident.fullmatch(f_):
+                    raise RunnerError(f"bad family name {f_!r}")
+        pts = []
+        for p in points:
+            v1 = _num(p.get("v1_v"), "v1_v")
+            v2 = _num(p.get("v2_v"), "v2_v")
+            pw = _num(p.get("p_w"), "p_w")
+            if v1 <= 0 or v2 <= 0 or pw <= 0:
+                raise RunnerError(f"bad point {p!r}: v1_v, v2_v, p_w must all be > 0")
+            pts.append((v1, v2, pw))
+        T = L1Table(l1)
+        X = DesignModel(design, lut_root=None)
+        from lepy.dab import modulation as _M
+
+        fams = fams if fams is not None else list(_M.FAMILIES)
+        out = []
+        for v1, v2, pw in pts:
+            r = best_per_family(X, T, v1, v2, pw, families=fams, keep=keep)
+            fam = {}
+            for name, rec in r.get("fam", {}).items():
+                fam[str(name)] = {
+                    "a1_rad": float(rec["a1"]),
+                    "a2_rad": float(rec["a2"]),
+                    "phi_rad": float(rec["phi"]),
+                    "P_loss": float(rec["P_loss"]),
+                    "P_out": float(rec["P_out"]),
+                    "n_hard": float(rec["n_hard"]),
+                    "n_partial": float(rec["n_partial"]),
+                    "Irms": float(rec["Irms"]),
+                    "Ipk": float(rec["Ipk"]),
+                }
+            out.append(
+                {
+                    "v1_v": v1,
+                    "v2_v": v2,
+                    "p_w": pw,
+                    "d": float(r["d"]),
+                    "p_rel": float(r["p_rel"]),
+                    "infeasible": bool(r.get("infeasible", False)),
+                    "fam": fam,
+                }
+            )
+        return {"ok": True, "points": out}
+
+    @_logged
     def litz_winding_loss(
         self,
         n_strands: int,
@@ -1827,6 +1933,29 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
             return t.dab_phi_solve(
                 v1_v, v2_v, n, l_uh, f_hz, p_target_w, a1_deg, a2_deg
             )
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def dab_design_space(
+        design: dict,
+        l1_table: str,
+        points: list[dict],
+        families: list[str] | None = None,
+        keep: int = 3,
+    ) -> dict[str, Any]:
+        """DAB design-space exploration via lepy.dab.design (L1Table + best_per_family, card dab-modulation).
+
+        design: the reference-design dict - keys n, L, f (SI), core {material, ref}, winding,
+        dev_hv/dev_lv (device names with a KB swloss LUT), kh, kl, Tj, P_nom. l1_table: path to a
+        level-1 sweep .npz (keys d, p_rel, fam, a1, a2, phi, ok) - caller-supplied; an empty
+        neighborhood falls back to SPS (best_per_family's own fallback, reported per family).
+        points: [{v1_v, v2_v, p_w}] operating points. Returns per point the family optima
+        (a1/a2/phi rad, P_loss, P_out, hard/partial-ZVS edge counts, Irms/Ipk) and d/p_rel;
+        infeasible points (p_rel >= 0.995) are marked, not failed. Every value validated before any
+        solver call; a bad L1 path, design or point raises."""
+        try:
+            return t.dab_design_space(design, l1_table, points, families, keep)
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
 
