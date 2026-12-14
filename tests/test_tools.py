@@ -2478,7 +2478,8 @@ def test_thermal_grid_probes_and_face_means():
 
 
 def test_thermal_grid_converged_flag_is_honest():
-    # maxit=1: the Picard loop can never exit early on tol -> converged False
+    # maxit=1: the Picard loop cannot exit on tol after one step from a cold
+    # guess -> converged False (reported conservatively)
     r = T.thermal_grid(
         boxes=[
             {
@@ -2538,6 +2539,100 @@ def test_thermal_grid_converged_flag_is_honest():
     assert r2["converged"] is True and r2["iterations"] < 60
 
 
+def test_thermal_grid_combinations():
+    # same-name copper boxes (one body, two regions), orthotropic k, volumetric
+    # source, wildcard-body robin with a hole side and a temperature table,
+    # nz sub-layers: every lepy surface exercised together
+    r = T.thermal_grid(
+        boxes=[
+            {
+                "name": "cu",
+                "x0": 0.0,
+                "x1": 6.0,
+                "y0": 0.0,
+                "y1": 10.0,
+                "z0": 0.0,
+                "z1": 1.0,
+                "nz": 2,
+            },
+            {
+                "name": "cu",
+                "x0": 8.0,
+                "x1": 10.0,
+                "y0": 0.0,
+                "y1": 10.0,
+                "z0": 0.0,
+                "z1": 1.0,
+            },
+            {
+                "name": "air",
+                "x0": 6.0,
+                "x1": 8.0,
+                "y0": 4.0,
+                "y1": 6.0,
+                "z0": 0.0,
+                "z1": 1.0,
+            },
+        ],
+        domain=(0.0, 10.0, 0.0, 10.0, 0.0, 1.0),
+        k={"cu": (385.0, 385.0, 0.3)},
+        h_max_mm=1.0,
+        dz_max_mm=0.5,
+        source=[{"body": "cu", "p_w": 10.0}],
+        robin=[
+            {
+                "bodies": ["cu"],
+                "sides": ["zmax"],
+                "h": [[20.0, 10.0], [80.0, 50.0]],
+                "t_ext_c": 40.0,
+                "name": "top",
+            },
+            {
+                "bodies": "*",
+                "sides": ["zmin", "hole"],
+                "h": 100.0,
+                "t_ext_c": 20.0,
+                "name": "sides",
+            },
+        ],
+    )
+    assert r["ok"] is True
+    assert r["q_w"]["top"] > 0 and r["q_w"]["sides"] > 0
+    assert (
+        abs(r["q_w"]["top"] + r["q_w"]["sides"] - 10.0) / 10.0 < 0.05
+    )  # energy balance
+    assert r["converged"] is True
+    # explicit holes=[] with a k["air"] background works (no silent air removal)
+    r2 = T.thermal_grid(
+        boxes=[
+            {
+                "name": "al",
+                "x0": 0.0,
+                "x1": 10.0,
+                "y0": 0.0,
+                "y1": 10.0,
+                "z0": 0.0,
+                "z1": 1.0,
+            }
+        ],
+        domain=(0.0, 10.0, 0.0, 10.0, 0.0, 1.0),
+        k={"al": 200.0, "air": 0.026},
+        holes=[],
+        h_max_mm=2.0,
+        flux=[{"body": "al", "side": "zmax", "p_w": 1.0}],
+        robin=[
+            {
+                "bodies": ["al"],
+                "sides": ["zmin"],
+                "h": 100.0,
+                "t_ext_c": 0.0,
+                "name": "bot",
+            }
+        ],
+    )
+    assert r2["ok"] is True and r2["converged"] is True
+
+
 @pytest.mark.parametrize(
     "label,kwargs",
     [
@@ -2586,27 +2681,87 @@ def test_thermal_grid_converged_flag_is_honest():
             },
         ),
         (
-            "duplicate box names",
+            "flux name collision",
             {
                 "boxes": [
                     {
                         "name": "al",
                         "x0": 0.0,
-                        "x1": 5.0,
-                        "y0": 0.0,
-                        "y1": 10.0,
-                        "z0": 0.0,
-                        "z1": 1.0,
-                    },
-                    {
-                        "name": "al",
-                        "x0": 5.0,
                         "x1": 10.0,
                         "y0": 0.0,
                         "y1": 10.0,
                         "z0": 0.0,
                         "z1": 1.0,
-                    },
+                    }
+                ],
+                "domain": (0.0, 10.0, 0.0, 10.0, 0.0, 1.0),
+                "k": {"al": 200.0},
+                "flux": [
+                    {"body": "al", "side": "zmax", "p_w": 1.0},
+                    {"body": "al", "side": "zmin", "p_w": 1.0},
+                ],
+            },
+        ),
+        (
+            "robin table not monotone",
+            {
+                "boxes": [
+                    {
+                        "name": "al",
+                        "x0": 0.0,
+                        "x1": 10.0,
+                        "y0": 0.0,
+                        "y1": 10.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                    }
+                ],
+                "domain": (0.0, 10.0, 0.0, 10.0, 0.0, 1.0),
+                "k": {"al": 200.0},
+                "robin": [
+                    {
+                        "bodies": ["al"],
+                        "sides": ["zmin"],
+                        "h": [[20.0, 100.0], [10.0, 50.0]],
+                        "t_ext_c": 0.0,
+                        "name": "bot",
+                    }
+                ],
+            },
+        ),
+        (
+            "fractional nz",
+            {
+                "boxes": [
+                    {
+                        "name": "al",
+                        "x0": 0.0,
+                        "x1": 10.0,
+                        "y0": 0.0,
+                        "y1": 10.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                        "nz": 2.5,
+                    }
+                ],
+                "domain": (0.0, 10.0, 0.0, 10.0, 0.0, 1.0),
+                "k": {"al": 200.0},
+            },
+        ),
+        (
+            "zero nz",
+            {
+                "boxes": [
+                    {
+                        "name": "al",
+                        "x0": 0.0,
+                        "x1": 10.0,
+                        "y0": 0.0,
+                        "y1": 10.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                        "nz": 0,
+                    }
                 ],
                 "domain": (0.0, 10.0, 0.0, 10.0, 0.0, 1.0),
                 "k": {"al": 200.0},

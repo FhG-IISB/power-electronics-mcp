@@ -2347,13 +2347,22 @@ class Tools:
         """2.5D finite-volume thermal network via lepy.thermal.grid (card cell-thermal D-006).
 
         COORDINATES IN mm (stackmesh convention - unlike most other tools). boxes: [{name, x0, x1,
-        y0, y1, z0, z1, nz?}] (nz: sub-layers across the box's z range); domain: [X0, X1, Y0, Y1,
-        Z0, Z1] mm; k: {name: W/(m K) or (kx, ky, kz) orthotropic}; holes: body names treated as
-        removed (default ['air']); h_max_mm/dz_max_mm: mesh refinement. BCs: flux [{body, side
-        (xmin..zmax), p_w, name?}], source [{body, p_w}] (volumetric), robin [{bodies: [names] |
-        '*', sides: [...], h (scalar or [[t_c, h]] table), t_ext_c, name}] (sides may include
-        'hole'). Returns the mean surface temperature of every flux face, the heat out per robin
-        face (q_w), probe temperatures, node count, iterations and the Picard convergence flag."""
+        y0, y1, z0, z1, nz?}] (nz: integer >= 1 sub-layers across the box's z range; several boxes
+        may share a name - the same body rasterised in list order); domain: [X0, X1, Y0, Y1, Z0,
+        Z1] mm; k: {name: W/(m K) or (kx, ky, kz) orthotropic} (hole bodies need no k); holes: body
+        names treated as removed, default ['air'] = the removed background (pass [] only when the
+        background 'air' has a k entry); h_max_mm/dz_max_mm: mesh refinement. BCs: flux [{body,
+        side (xmin..zmax), p_w, name?}] - face names must be globally unique (two fluxes on one
+        body default to the same name; give distinct names), source [{body, p_w}] (volumetric),
+        robin [{bodies: [names] | '*', sides: [...], h (scalar or strictly-increasing [[t_c, h]]
+        table), t_ext_c, name}] (sides may include 'hole'). Returns the mean SURFACE temperature of
+        every flux face (half-cell corrected), the heat out per robin face (q_w), probe
+        temperatures, node count, Picard iterations and the convergence flag - True only when the
+        loop exited early on the tolerance; iterations == maxit means the loop used its full
+        budget (lepy does not expose the stopping condition, so a fixed point reached exactly on
+        the last allowed iteration is reported conservative False). face_means requests lepy's
+        face_mean for other faces: surface temperature for flux faces, CELL-CENTER for robin
+        faces."""
         from lepy.layout.stackmesh import Box
         from lepy.thermal.grid import Grid
 
@@ -2376,14 +2385,12 @@ class Tools:
         if not k:
             raise RunnerError("k must be a non-empty dict of body conductivities")
         bx = []
-        seen = set()
+        names = set()
         for i, b in enumerate(boxes):
             name = str(b.get("name", ""))
             if not name:
                 raise RunnerError(f"box {i}: name required")
-            if name in seen:
-                raise RunnerError(f"box {i}: duplicate name {name!r}")
-            seen.add(name)
+            names.add(name)
             vals = {
                 q: _num(b.get(q), f"box {i} {q}")
                 for q in ("x0", "x1", "y0", "y1", "z0", "z1")
@@ -2404,6 +2411,10 @@ class Tools:
             ):
                 raise RunnerError(f"box {i} ({name!r}) lies outside the domain")
             nz = b.get("nz")
+            if nz is not None:
+                nzv = _num(nz, f"box {i} nz")
+                if nzv < 1 or nzv != int(nzv):
+                    raise RunnerError(f"box {i}: nz must be an integer >= 1")
             bx.append(
                 Box(
                     name,
@@ -2413,7 +2424,7 @@ class Tools:
                     vals["y1"],
                     vals["z0"],
                     vals["z1"],
-                    nz=None if nz is None else int(_num(nz, f"box {i} nz")),
+                    nz=None if nz is None else int(nzv),
                 )
             )
         kk = {}
@@ -2432,56 +2443,68 @@ class Tools:
                 if v <= 0:
                     raise RunnerError(f"k[{nm!r}] must be > 0")
                 kk[nm] = v
-        missing = sorted(seen - set(kk))
-        if missing:
-            raise RunnerError(f"missing conductivity for bodies {missing}")
-        holes = list(holes) if holes else ["air"]
-        hole_unknown = [h for h in holes if h not in seen and h != "air"]
+        holes = ["air"] if holes is None else list(holes)
+        hole_unknown = [h for h in holes if h not in names and h != "air"]
         if hole_unknown:
             raise RunnerError(
-                f"holes {hole_unknown} are not box names (background is 'air')"
+                f"holes {hole_unknown} are not box names (the background body is 'air')"
             )
+        active_names = names - set(holes)
+        if "air" not in holes and "air" not in kk:
+            active_names.add("air")
+        missing = sorted(active_names - set(kk))
+        if missing:
+            raise RunnerError(f"missing conductivity for bodies {missing}")
         hmax = _num(h_max_mm, "h_max_mm")
         dzmax = _num(dz_max_mm, "dz_max_mm")
         if hmax <= 0 or dzmax <= 0:
             raise RunnerError("h_max_mm and dz_max_mm must be > 0")
-        g = Grid(
-            bx,
-            (X0, X1, Y0, Y1, Z0, Z1),
-            kk,
-            holes=tuple(holes),
-            h_max=hmax,
-            dz_max=dzmax,
-        )
+        try:
+            g = Grid(
+                bx,
+                (X0, X1, Y0, Y1, Z0, Z1),
+                kk,
+                holes=tuple(holes),
+                h_max=hmax,
+                dz_max=dzmax,
+            )
+        except (KeyError, ValueError) as e:
+            raise RunnerError(str(e)) from e
 
         VALID_SIDES = {"xmin", "xmax", "ymin", "ymax", "zmin", "zmax", "hole"}
         try:
+            face_names = {}
             for i, f in enumerate(flux or []):
                 body, side = str(f.get("body", "")), str(f.get("side", ""))
-                if body not in seen or side not in VALID_SIDES:
+                if body not in names or side not in VALID_SIDES:
                     raise RunnerError(
                         f"flux {i}: body must be a box name, side one of {sorted(VALID_SIDES)}"
                     )
                 p = _num(f.get("p_w"), f"flux {i} p_w")
                 if p <= 0:
                     raise RunnerError(f"flux {i}: p_w must be > 0")
-                nm = f.get("name")
-                g.flux(body, side, p, name=str(nm) if nm else None)
+                nm = str(f.get("name")) if f.get("name") else f"flux:{body}"
+                if nm in face_names:
+                    raise RunnerError(
+                        f"flux {i}: face name {nm!r} collides with {face_names[nm]} - "
+                        "give distinct names (two fluxes on one body default to the same name)"
+                    )
+                face_names[nm] = f"flux {i}"
+                g.flux(body, side, p, name=nm)
             for i, s in enumerate(source or []):
                 body = str(s.get("body", ""))
-                if body not in seen:
+                if body not in names:
                     raise RunnerError(f"source {i}: body must be a box name")
                 p = _num(s.get("p_w"), f"source {i} p_w")
                 if p <= 0:
                     raise RunnerError(f"source {i}: p_w must be > 0")
                 g.source(body, p)
-            rnames = set()
             for i, rb in enumerate(robin or []):
                 bodies = rb.get("bodies")
                 if bodies != "*" and (
                     not isinstance(bodies, (list, tuple))
                     or not bodies
-                    or any(b not in seen for b in bodies)
+                    or any(b not in names for b in bodies)
                 ):
                     raise RunnerError(f"robin {i}: bodies must be '*' or box names")
                 sides_r = rb.get("sides")
@@ -2496,9 +2519,11 @@ class Tools:
                 nm = str(rb.get("name", ""))
                 if not nm:
                     raise RunnerError(f"robin {i}: name required")
-                if nm in rnames:
-                    raise RunnerError(f"robin {i}: duplicate name {nm!r}")
-                rnames.add(nm)
+                if nm in face_names:
+                    raise RunnerError(
+                        f"robin {i}: name {nm!r} collides with {face_names[nm]}"
+                    )
+                face_names[nm] = f"robin {i}"
                 hh = rb.get("h")
                 if isinstance(hh, (list, tuple)):
                     if not hh or any(
@@ -2516,6 +2541,10 @@ class Tools:
                         ]
                         for x in hh
                     ]
+                    if any(hh[j][0] >= hh[j + 1][0] for j in range(len(hh) - 1)):
+                        raise RunnerError(
+                            f"robin {i}: h table temperatures must be strictly increasing"
+                        )
                 else:
                     hh = _num(hh, f"robin {i} h")
                     if hh <= 0:
@@ -4549,11 +4578,16 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         """2.5D finite-volume thermal network via lepy.thermal.grid (card cell-thermal D-006).
 
         COORDINATES IN mm (stackmesh convention - unlike most other tools). boxes [{name, x0..z1,
-        nz?}], domain [X0..Z1] mm, k {name: W/(m K) | (kx, ky, kz)}, holes (default ['air']).
-        BCs: flux [{body, side (xmin..zmax), p_w, name?}], source [{body, p_w}], robin [{bodies:
-        [names] | '*', sides (incl. 'hole'), h scalar or [[t_c, h]], t_ext_c, name}]. Returns the
+        nz?}] (several boxes may share a name; nz integer >= 1), domain [X0..Z1] mm, k {name:
+        W/(m K) | (kx, ky, kz)} (hole bodies need no k), holes (default ['air'] = removed
+        background; [] only when 'air' has a k). BCs: flux [{body, side (xmin..zmax), p_w, name?}]
+        - face names globally unique, source [{body, p_w}], robin [{bodies: [names] | '*', sides
+        (incl. 'hole'), h scalar or strictly-increasing [[t_c, h]], t_ext_c, name}]. Returns the
         mean surface temperature of every flux face, heat out per robin face (q_w), probe
-        temperatures, node count, iterations and the Picard convergence flag."""
+        temperatures, node count, iterations and the convergence flag (True only on an early
+        tolerance exit; == maxit means the full budget was used - lepy does not expose the
+        stopping condition). face_means gives lepy's face_mean: surface for flux faces, cell-center
+        for robin faces."""
         try:
             return t.thermal_grid(
                 boxes,
