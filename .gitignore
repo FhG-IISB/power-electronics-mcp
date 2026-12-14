@@ -7,5 +7,6 @@ dist/
 build/
 *.egg-info/
 scripts/acceptance/runs/latest.ndjson
+scripts/demo/runs/latest.ndjson
 src/pe_design_mcp/sandbox/
 .elmer.lock
