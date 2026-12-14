@@ -1451,6 +1451,237 @@ def test_mcp_transport_registers_and_calls_new_tools():
     asyncio.run(run())
 
 
+def test_layout_creepage_ipc2221_table():
+    # IPC-2221 Table 6-1 B1 (internal conductors): spacing is a step function of
+    # peak working voltage, +0.0025 mm/V above 500 V (worked example 600 V → 0.5 mm).
+    cases = {
+        15: 0.05,
+        30: 0.05,
+        50: 0.1,
+        100: 0.1,
+        150: 0.2,
+        250: 0.2,
+        300: 0.2,
+        500: 0.25,
+    }
+    for v, expect in cases.items():
+        r = T.layout_creepage(mode="ipc2221", v_v=v)
+        assert r["ok"] is True
+        assert r["min_spacing_mm"] == pytest.approx(expect, abs=1e-12)
+    r600 = T.layout_creepage(mode="ipc2221", v_v=600.0)
+    assert r600["min_spacing_mm"] == pytest.approx(0.25 + 0.0025 * 100.0, rel=1e-12)
+    # abs(v); monotone non-decreasing; band-internal value constant
+    assert T.layout_creepage(mode="ipc2221", v_v=-100.0)[
+        "min_spacing_mm"
+    ] == pytest.approx(0.1, rel=1e-12)
+    assert T.layout_creepage(mode="ipc2221", v_v=20.0)[
+        "min_spacing_mm"
+    ] == pytest.approx(0.05, rel=1e-12)
+    assert T.layout_creepage(mode="ipc2221", v_v=40.0)[
+        "min_spacing_mm"
+    ] == pytest.approx(0.1, rel=1e-12)
+    assert (
+        T.layout_creepage(mode="ipc2221", v_v=501.0)["min_spacing_mm"]
+        >= T.layout_creepage(mode="ipc2221", v_v=500.0)["min_spacing_mm"]
+    )
+
+
+def test_layout_creepage_check_geometry():
+    # box check: hand-computed 2-D gaps. Solid A at x 0..1, y 0..1; B at x 2..3
+    # (1 mm edge clearance), C at x 1.2..2.2 (0.2 mm), D overlapping A.
+    base = {
+        "mode": "check",
+        "layers": {"top": (0.0, 1.0)},
+        "outer": [],
+        "volts": [{"net_a": "n1", "net_b": "n2", "v": 400.0}],
+    }
+    solid = lambda name, x0, x1, y0=0.0, y1=1.0, z0=0.0, z1=1.0, net="n1": {
+        "name": name,
+        "x0": x0,
+        "y0": y0,
+        "x1": x1,
+        "y1": y1,
+        "z0": z0,
+        "z1": z1,
+        "net": net,
+    }
+    # 1 mm gap, rule 0.5 -> pass; rule 1.5 -> violation with exact gap reported
+    r_ok = T.layout_creepage(
+        **base,
+        solids=[solid("a", 0.0, 1.0), solid("b", 2.0, 3.0, net="n2")],
+        rules={"outer": 0.5, "inner": 0.5},
+    )
+    assert r_ok["ok"] is True and r_ok["passed"] is True and r_ok["violations"] == []
+    r_viol = T.layout_creepage(
+        **base,
+        solids=[solid("a", 0.0, 1.0), solid("b", 2.0, 3.0, net="n2")],
+        rules={"outer": 1.5, "inner": 1.5},
+    )
+    assert r_viol["passed"] is False
+    (v,) = r_viol["violations"]
+    assert (
+        v["net_a"] == "n1"
+        and v["net_b"] == "n2"
+        and v["gap_mm"] == pytest.approx(1.0, rel=1e-9)
+    )
+    assert v["required_mm"] == pytest.approx(1.5, rel=1e-9)
+    # overlapping solids -> zero gap -> always a violation under any positive rule
+    r_over = T.layout_creepage(
+        **base,
+        solids=[solid("a", 0.0, 1.0), solid("d", 0.5, 1.5, net="n2")],
+        rules={"outer": 0.1, "inner": 0.1},
+    )
+    assert r_over["passed"] is False and r_over["violations"][0][
+        "gap_mm"
+    ] == pytest.approx(0.0, abs=1e-12)
+    # same net skipped; 0 V pair skipped via volts_default
+    r_same = T.layout_creepage(
+        **base,
+        solids=[solid("a", 0.0, 1.0), solid("b", 2.0, 3.0)],
+        rules={"outer": 0.1, "inner": 0.1},
+    )
+    assert r_same["passed"] is True
+    r_zero = T.layout_creepage(
+        **base,
+        solids=[solid("a", 0.0, 1.0), solid("b", 2.0, 3.0, net="n2")],
+        rules={"outer": 0.1, "inner": 0.1},
+        volts_default_v=0.0,
+    )
+    assert r_zero["passed"] is True
+
+
+@pytest.mark.parametrize(
+    "label,kwargs",
+    [
+        ("bad cls", {"mode": "ipc2221", "v_v": 100.0, "cls": "B9"}),
+        ("nonfinite v", {"mode": "ipc2221", "v_v": float("nan")}),
+        (
+            "empty solids",
+            {
+                "mode": "check",
+                "solids": [],
+                "layers": {"top": (0.0, 1.0)},
+                "outer": [],
+                "volts": [],
+                "rules": {"outer": 0.5, "inner": 0.5},
+            },
+        ),
+        (
+            "missing net",
+            {
+                "mode": "check",
+                "solids": [
+                    {
+                        "name": "a",
+                        "x0": 0.0,
+                        "y0": 0.0,
+                        "x1": 1.0,
+                        "y1": 1.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                    }
+                ],
+                "layers": {"top": (0.0, 1.0)},
+                "outer": [],
+                "volts": [],
+                "rules": {"outer": 0.5, "inner": 0.5},
+            },
+        ),
+        (
+            "bad outer name",
+            {
+                "mode": "check",
+                "solids": [
+                    {
+                        "name": "a",
+                        "x0": 0.0,
+                        "y0": 0.0,
+                        "x1": 1.0,
+                        "y1": 1.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                        "net": "n1",
+                    }
+                ],
+                "layers": {"top": (0.0, 1.0)},
+                "outer": ["bot"],
+                "volts": [],
+                "rules": {"outer": 0.5, "inner": 0.5},
+            },
+        ),
+        (
+            "nonnumeric rule",
+            {
+                "mode": "check",
+                "solids": [
+                    {
+                        "name": "a",
+                        "x0": 0.0,
+                        "y0": 0.0,
+                        "x1": 1.0,
+                        "y1": 1.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                        "net": "n1",
+                    }
+                ],
+                "layers": {"top": (0.0, 1.0)},
+                "outer": [],
+                "volts": [],
+                "rules": {"outer": "big", "inner": 0.5},
+            },
+        ),
+        (
+            "missing rule key",
+            {
+                "mode": "check",
+                "solids": [
+                    {
+                        "name": "a",
+                        "x0": 0.0,
+                        "y0": 0.0,
+                        "x1": 1.0,
+                        "y1": 1.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                        "net": "n1",
+                    }
+                ],
+                "layers": {"top": (0.0, 1.0)},
+                "outer": [],
+                "volts": [],
+                "rules": {"outer": 0.5},
+            },
+        ),
+        (
+            "bad volts entry",
+            {
+                "mode": "check",
+                "solids": [
+                    {
+                        "name": "a",
+                        "x0": 0.0,
+                        "y0": 0.0,
+                        "x1": 1.0,
+                        "y1": 1.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                        "net": "n1",
+                    }
+                ],
+                "layers": {"top": (0.0, 1.0)},
+                "outer": [],
+                "volts": [{"net_a": "n1", "v": 400.0}],
+                "rules": {"outer": 0.5, "inner": 0.5},
+            },
+        ),
+    ],
+)
+def test_layout_creepage_rejects_invalid_inputs(label, kwargs):
+    with pytest.raises(RunnerError):
+        T.layout_creepage(**kwargs)
+
+
 def test_elmer_magnetics_persists_outdir(tmp_path):
     # axisym run with out_dir: the mesh + summaries are written OUTSIDE the KB
     out = tmp_path / "run"

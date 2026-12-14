@@ -1671,6 +1671,128 @@ class Tools:
         }
 
     @_logged
+    def layout_creepage(
+        self,
+        mode: str = "ipc2221",
+        v_v: float | None = None,
+        cls: str = "B1",
+        solids: list | None = None,
+        layers: dict | None = None,
+        outer: list | None = None,
+        volts: list | None = None,
+        volts_default_v: float | None = None,
+        rules: dict | None = None,
+    ):
+        """PCB electrical spacing via lepy.layout.spacing (IPC-2221 Table 6-1, cards layout-creepage, switchcell design rules).
+
+        mode 'ipc2221': min spacing in mm for peak working voltage v_v (V; abs applied) and
+        IPC-2221 class cls (only 'B1' = internal conductors implemented - B2/B4/A6 need a primary
+        copy of Table 6-1). Above 500 V the 500 V value plus 0.0025 mm/V.
+        mode 'check': rule check on box geometry - solids [{name, x0..z1, net}] (mm, axis-aligned,
+        net mandatory), layers {name: (z0, z1)}, outer: names of outer layers, volts: [{net_a,
+        net_b, v}] peak voltages (pairs resolve both orders; a pair with v == 0 is skipped),
+        volts_default_v: value for pairs not listed (default 0 = skipped), rules {outer: mm, inner:
+        mm} NUMERIC only - lepy's callable form exists for user-licensed normative IEC tables
+        (IEC 60664-1/61800-5-1/62477-1), which cannot cross MCP. Returns violations
+        [{layer, net_a, net_b, gap_mm, required_mm, name_a, name_b}]."""
+        from lepy.layout.spacing import check as spacing_check
+        from lepy.layout.spacing import ipc2221
+
+        def _num(v, what):
+            try:
+                f = float(v)
+            except (TypeError, ValueError) as e:
+                raise RunnerError(f"{what} must be a number, got {v!r}") from e
+            if not np.isfinite(f):
+                raise RunnerError(f"{what} must be finite, got {v!r}")
+            return f
+
+        if mode == "ipc2221":
+            if cls not in ("B1",):
+                raise RunnerError(
+                    f"cls must be 'B1' (only internal conductors implemented), got {cls!r}"
+                )
+            if v_v is None:
+                raise RunnerError("v_v is required in ipc2221 mode")
+            return {"ok": True, "min_spacing_mm": float(ipc2221(_num(v_v, "v_v"), cls))}
+        if mode != "check":
+            raise RunnerError(f"mode must be 'ipc2221' or 'check', got {mode!r}")
+        if not solids:
+            raise RunnerError("solids must be a non-empty list")
+        if not layers:
+            raise RunnerError("layers must be a non-empty dict of {name: (z0, z1)}")
+        lay = {}
+        for nm, zz in layers.items():
+            z0, z1 = _num(zz[0], f"layer {nm} z0"), _num(zz[1], f"layer {nm} z1")
+            if z1 <= z0:
+                raise RunnerError(f"layer {nm!r}: z1 must be > z0")
+            lay[nm] = (z0, z1)
+        outer_set = set(outer or [])
+        unknown_outer = outer_set - set(lay)
+        if unknown_outer:
+            raise RunnerError(f"outer names {sorted(unknown_outer)} not in layers")
+        if not rules or "inner" not in rules or "outer" not in rules:
+            raise RunnerError(
+                "rules must contain numeric 'inner' and 'outer' spacings (mm)"
+            )
+        nrules = {}
+        for k in ("inner", "outer"):
+            nrules[k] = _num(rules[k], f"rules.{k}")
+            if nrules[k] < 0:
+                raise RunnerError(f"rules.{k} must be >= 0")
+        vdict = {}
+        for i, e in enumerate(volts or []):
+            if "net_a" not in e or "net_b" not in e or "v" not in e:
+                raise RunnerError(f"volts {i}: each entry needs net_a, net_b, v")
+            vdict[(str(e["net_a"]), str(e["net_b"]))] = _num(e["v"], f"volts {i} v")
+        if volts_default_v is not None:
+            vdict["*"] = _num(volts_default_v, "volts_default_v")
+
+        class _Solid:
+            __slots__ = ("name", "net", "x0", "x1", "y0", "y1", "z0", "z1")
+
+            def __init__(self, d):
+                for q in ("name", "x0", "y0", "z0", "x1", "y1", "z1", "net"):
+                    setattr(self, q, d[q])
+
+        sl = []
+        for i, s in enumerate(solids):
+            for q in ("name", "x0", "y0", "z0", "x1", "y1", "z1", "net"):
+                if q not in s:
+                    raise RunnerError(f"solid {i}: missing {q!r}")
+            net = str(s["net"])
+            if not net:
+                raise RunnerError(f"solid {i}: net must be a non-empty name")
+            vals = {
+                q: _num(s[q], f"solid {i} {q}")
+                for q in ("x0", "y0", "z0", "x1", "y1", "z1")
+            }
+            if (
+                vals["x1"] <= vals["x0"]
+                or vals["y1"] <= vals["y0"]
+                or vals["z1"] <= vals["z0"]
+            ):
+                raise RunnerError(f"solid {i}: x1/x0, y1/y0, z1/z0 must be increasing")
+            sl.append(_Solid({**s, "net": net, **vals}))
+        viol = spacing_check(sl, lay, outer_set, vdict, nrules)
+        return {
+            "ok": True,
+            "passed": len(viol) == 0,
+            "violations": [
+                {
+                    "layer": v[0],
+                    "net_a": v[1],
+                    "net_b": v[2],
+                    "gap_mm": float(v[3]),
+                    "required_mm": float(v[4]),
+                    "name_a": v[5],
+                    "name_b": v[6],
+                }
+                for v in viol
+            ],
+        }
+
+    @_logged
     def litz_winding_loss(
         self,
         n_strands: int,
@@ -3480,6 +3602,33 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         params stay at nominal in the tornado."""
         try:
             return t.thermal_uncertainty(params, model, n, seed, q, output_name)
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def layout_creepage(
+        mode: str = "ipc2221",
+        v_v: float | None = None,
+        cls: str = "B1",
+        solids: list | None = None,
+        layers: dict | None = None,
+        outer: list | None = None,
+        volts: list | None = None,
+        volts_default_v: float | None = None,
+        rules: dict | None = None,
+    ) -> dict[str, Any]:
+        """PCB electrical spacing via lepy.layout.spacing (IPC-2221 Table 6-1, cards layout-creepage).
+
+        mode 'ipc2221': min spacing in mm for peak working voltage v_v (V, abs applied), cls 'B1'
+        (only internal conductors implemented). Above 500 V: +0.0025 mm/V. mode 'check': box-geometry
+        rule check - solids [{name, x0..z1, net}] mm, layers {name: (z0, z1)}, outer layer names,
+        volts [{net_a, net_b, v}] + optional volts_default_v (0 = skip), rules {outer: mm, inner: mm}
+        NUMERIC (lepy's callable form is for user-licensed IEC tables and cannot cross MCP). Returns
+        violations [{layer, net_a, net_b, gap_mm, required_mm, name_a, name_b}]."""
+        try:
+            return t.layout_creepage(
+                mode, v_v, cls, solids, layers, outer, volts, volts_default_v, rules
+            )
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
 
