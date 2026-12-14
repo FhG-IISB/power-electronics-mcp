@@ -628,6 +628,228 @@ class Tools:
         }
 
     @_logged
+    def fastcap_capacitance(
+        self,
+        conductors: list[dict],
+        dielectrics: list[dict] | None = None,
+        order: int = 2,
+        tol: float = 1e-3,
+    ):
+        """Capacitance matrix via lepy.layout.fastcap (FastCap2 boundary elements, card tool.fastcap).
+
+        conductors: [{name, shape, ...}] in METRES - shape 'sphere' (radius_m, level), 'disk'
+        (radius_m, z_m), 'box' (x0,y0,z0, dx,dy,dz) - each becomes one conductor of the C matrix.
+        dielectrics: optional [{name, panels?, eps_ref, eps_other, ref}] - leave empty for free space
+        (piecewise-constant dielectrics are the card's slow-converging case; thin PCB dielectrics are
+        better served by elmer electrostatics). Returns the Maxwell capacitance matrix C in farad
+        (rows/cols = conductor names); the two-terminal C of an isolated pair is
+        (C11*C22 - C12^2)/(C11 + C22 + 2*C12)."""
+        import re as _re
+        import shutil as _shutil
+        import tempfile as _tempfile
+
+        from lepy.layout.fastcap import Problem, box, disk, icosphere
+
+        _ident = _re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+        def _num(v, what):
+            try:
+                f = float(v)
+            except (TypeError, ValueError) as e:
+                raise RunnerError(f"{what} must be a number, got {v!r}") from e
+            if not np.isfinite(f):
+                raise RunnerError(f"{what} must be finite, got {v!r}")
+            return f
+
+        if not conductors:
+            raise RunnerError("conductors must be a non-empty list")
+        if order < 1:
+            raise RunnerError("order must be >= 1")
+        if tol <= 0:
+            raise RunnerError("tol must be > 0")
+        if _shutil.which("fastcap") is None:
+            return {
+                "ok": False,
+                "error": "fastcap binary not on PATH (build per kb/tools/fastcap/build.sh)",
+            }
+        names = []
+        p = Problem()
+        for c in conductors:
+            name = c.get("name")
+            if not _ident.fullmatch(str(name)):
+                raise RunnerError(
+                    f"bad conductor name {name!r} (must match [A-Za-z_][A-Za-z0-9_]*)"
+                )
+            shape = c.get("shape")
+            if shape == "sphere":
+                rad = _num(c.get("radius_m"), "radius_m")
+                lv = int(_num(c.get("level", 3), "level"))
+                if rad <= 0:
+                    raise RunnerError(f"conductor {c!r}: radius_m must be > 0")
+                if lv < 1 or lv > 5:
+                    raise RunnerError(f"conductor {c!r}: level must be in 1..5")
+                pan = icosphere(rad, level=lv)
+            elif shape == "disk":
+                rad = _num(c.get("radius_m"), "radius_m")
+                if rad <= 0:
+                    raise RunnerError(f"conductor {c!r}: radius_m must be > 0")
+                pan = disk(rad, _num(c.get("z_m"), "z_m"))
+            elif shape == "box":
+                dx = _num(c.get("dx"), "dx")
+                dy = _num(c.get("dy"), "dy")
+                dz = _num(c.get("dz"), "dz")
+                if not (dx > 0 and dy > 0 and dz > 0):
+                    raise RunnerError(f"conductor {c!r}: dx, dy, dz must all be > 0")
+                pan = box(
+                    _num(c.get("x0"), "x0"),
+                    _num(c.get("y0"), "y0"),
+                    _num(c.get("z0"), "z0"),
+                    dx,
+                    dy,
+                    dz,
+                )
+            else:
+                raise RunnerError(
+                    f"conductor {c!r}: shape must be 'sphere', 'disk' or 'box'"
+                )
+            if not np.all(np.isfinite(pan)):
+                raise RunnerError(f"conductor {c!r}: panels not finite")
+            p.conductor(str(name), pan)
+            names.append(str(name))
+        for d in dielectrics or []:
+            name = d.get("name")
+            if not _ident.fullmatch(str(name)):
+                raise RunnerError(f"bad dielectric name {name!r}")
+            ref = d.get("ref")
+            if not isinstance(ref, (list, tuple)) or len(ref) != 3:
+                raise RunnerError(
+                    f"dielectric {name!r}: ref must be [x, y, z] (interior point)"
+                )
+            p.dielectric(
+                str(name),
+                np.asarray(d.get("panels"), float),
+                _num(d.get("eps_ref"), "eps_ref"),
+                _num(d.get("eps_other"), "eps_other"),
+                tuple(float(x) for x in ref),
+            )
+        with _tempfile.TemporaryDirectory() as td:
+            try:
+                C = p.run(Path(td), exe="fastcap", order=order, tol=tol, timeout=300)
+            except (RuntimeError, OSError) as e:
+                return {"ok": False, "error": f"fastcap failed: {e}"}
+        return {
+            "ok": True,
+            "C_farad": {
+                a: {b: float(C[i, j]) for j, b in enumerate(names)}
+                for i, a in enumerate(names)
+            },
+        }
+
+    @_logged
+    def fasthenry_parasitics(
+        self,
+        sigma: float,
+        freqs_hz: list[float],
+        segments: list[dict],
+        nodes: list[dict] | None = None,
+        ports: list[dict] | None = None,
+        timeout_s: float = 300.0,
+    ):
+        """Loop R/L via lepy.layout.fasthenry (FastHenry 3.0.1 filaments, card tool.fasthenry).
+
+        sigma: conductivity S/m (SI, lepy converts for the .units mm file). freqs_hz: one or more
+        frequencies (lepy writes a single .freq line - FastHenry silently drops all but the last
+        otherwise). segments: [{n1, n2, w_m, h_m, nw?, nh?}] in METRES between node names; nodes:
+        [{name, x, y, z}] in METRES (defaults are the segment endpoints); ports: [{n1, n2}] define
+        the measured terminals. Returns per-frequency R_ohm and L_H for the first port."""
+        import re as _re
+        import shutil as _shutil
+        import tempfile as _tempfile
+
+        from lepy.layout.fasthenry import Model
+
+        _ident = _re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+        def _num(v, what):
+            try:
+                f = float(v)
+            except (TypeError, ValueError) as e:
+                raise RunnerError(f"{what} must be a number, got {v!r}") from e
+            if not np.isfinite(f):
+                raise RunnerError(f"{what} must be finite, got {v!r}")
+            return f
+
+        if not segments:
+            raise RunnerError("segments must be a non-empty list")
+        if not freqs_hz:
+            raise RunnerError("freqs_hz must be a non-empty list")
+        if sigma <= 0:
+            raise RunnerError("sigma must be > 0")
+        fs = np.array([_num(f, "freq_hz") for f in freqs_hz], float)
+        if np.any(fs <= 0):
+            raise RunnerError("freqs_hz must all be > 0")
+        if _shutil.which("fasthenry") is None:
+            return {
+                "ok": False,
+                "error": "fasthenry binary not on PATH (build per kb/tools/fasthenry/card.md)",
+            }
+        m = Model(sigma=float(sigma))
+        seen_nodes: set[str] = set()
+        if nodes:
+            for n in nodes:
+                name = n.get("name")
+                if not _ident.fullmatch(str(name)):
+                    raise RunnerError(f"bad node name {name!r}")
+                m.node(
+                    str(name),
+                    _num(n.get("x"), "x"),
+                    _num(n.get("y"), "y"),
+                    _num(n.get("z"), "z"),
+                )
+                seen_nodes.add(str(name))
+        for s in segments:
+            n1, n2 = str(s.get("n1")), str(s.get("n2"))
+            for n in (n1, n2):
+                if not _ident.fullmatch(n):
+                    raise RunnerError(f"bad node name {n!r} in segment {s!r}")
+            w = _num(s.get("w_m"), "w_m")
+            h = _num(s.get("h_m"), "h_m")
+            if not (w > 0 and h > 0):
+                raise RunnerError(f"segment {s!r}: w_m and h_m must be > 0")
+            for n in (n1, n2):
+                if n not in seen_nodes:
+                    raise RunnerError(f"segment {s!r}: node {n!r} not defined in nodes")
+            m.seg(
+                n1,
+                n2,
+                w,
+                h,
+                nw=int(_num(s.get("nw", 1), "nw")),
+                nh=int(_num(s.get("nh", 1), "nh")),
+            )
+        ports_l = ports or [{"n1": segments[0]["n1"], "n2": segments[0]["n2"]}]
+        for p in ports_l:
+            a, b = str(p.get("n1")), str(p.get("n2"))
+            for n in (a, b):
+                if n not in seen_nodes:
+                    raise RunnerError(f"port {p!r}: node {n!r} not defined in nodes")
+            m.port(a, b)
+        with _tempfile.TemporaryDirectory() as td:
+            try:
+                fz, Z = m.run(Path(td), fs.tolist(), exe="fasthenry", timeout=timeout_s)
+            except (RuntimeError, OSError) as e:
+                return {"ok": False, "error": f"fasthenry failed: {e}"}
+        from lepy.layout.fasthenry import rl
+
+        R, L = rl(fz, Z, 0, 0)
+        return {
+            "ok": True,
+            "freqs_hz": [float(x) for x in fz],
+            "R_ohm": [float(x) for x in R],
+            "L_H": [float(x) for x in L],
+        }
+
+    @_logged
     def elmer_thermal(
         self,
         bodies: list[dict],
@@ -1672,6 +1894,52 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         try:
             return t.peec_parasitics(
                 boxes, f_hz, h_mm, dz_max_mm, port_gap, port_axis, timeout_s
+            )
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def fastcap_capacitance(
+        conductors: list[dict],
+        dielectrics: list[dict] | None = None,
+        order: int = 2,
+        tol: float = 1e-3,
+    ) -> dict[str, Any]:
+        """Capacitance matrix via FastCap2 boundary elements (lepy.layout.fastcap, card tool.fastcap).
+
+        conductors: [{name, shape, ...}] in METRES - shape 'sphere' (radius_m, level 2-4), 'disk'
+        (radius_m, z_m) or 'box' (x0, y0, z0, dx, dy, dz); each name becomes a row/column of the
+        returned Maxwell capacitance matrix C_farad (F). dielectrics: optional piecewise-constant
+        regions [{name, panels, eps_ref, eps_other, ref}] - leave empty for free space. The
+        two-terminal C of an isolated pair is (C11*C22 - C12^2)/(C11 + C22 + 2*C12). Requires the
+        fastcap binary on PATH (build per kb/tools/fastcap/build.sh) - otherwise a clear error,
+        never a fake C. Verified reference (card): isolated sphere C = 4*pi*eps0*a within ~1 %."""
+        try:
+            return t.fastcap_capacitance(conductors, dielectrics, order, tol)
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def fasthenry_parasitics(
+        sigma: float,
+        freqs_hz: list[float],
+        segments: list[dict],
+        nodes: list[dict] | None = None,
+        ports: list[dict] | None = None,
+        timeout_s: float = 300.0,
+    ) -> dict[str, Any]:
+        """Loop R/L of conductor filaments via FastHenry 3.0.1 (lepy.layout.fasthenry, card tool.fasthenry).
+
+        sigma in S/m; freqs_hz one or more frequencies (lepy writes ONE .freq line - FastHenry
+        silently keeps only the last of several). segments: [{n1, n2, w_m, h_m}] in METRES between
+        node names; nodes: [{name, x, y, z}] in METRES define the segment endpoints; ports:
+        [{n1, n2}] the measured terminals (default: the first segment). Returns per-frequency
+        R_ohm and L_H. Requires the fasthenry binary on PATH (build per kb/tools/fasthenry/card.md)
+        - otherwise a clear error, never a fake R/L. Verified (card): straight bar R tracks DC;
+        L within a few % of the Grover-class estimate."""
+        try:
+            return t.fasthenry_parasitics(
+                sigma, freqs_hz, segments, nodes, ports, timeout_s
             )
         except RunnerError as e:
             return {"ok": False, "error": str(e)}

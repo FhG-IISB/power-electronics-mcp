@@ -591,6 +591,146 @@ def test_elmer_magnetics_3d_solves_known_answer(tmp_path):
     assert r["gates"] is not None
 
 
+@pytest.mark.skipif(
+    shutil.which("fastcap") is None,
+    reason="fastcap binary not built (see kb/tools/fastcap/build.sh)",
+)
+def test_fastcap_capacitance_isolated_sphere(tmp_path):
+    # Isolated conducting sphere radius 1 mm in free space: C = 4*pi*eps0*a
+    # (independent analytic; the KB card verifies sphere error -0.04 % at 20k panels).
+    r = T.fastcap_capacitance(
+        [{"name": "s", "shape": "sphere", "radius_m": 1e-3, "level": 3}],
+        dielectrics=[],
+    )
+    assert r["ok"] is True
+    c = r["C_farad"]["s"]["s"]
+    analytic = 4 * math.pi * 8.8541878128e-12 * 1e-3
+    assert c == pytest.approx(analytic, rel=0.03)
+
+
+@pytest.mark.skipif(
+    shutil.which("fastcap") is None,
+    reason="fastcap binary not built (see kb/tools/fastcap/build.sh)",
+)
+def test_fastcap_capacitance_two_disk_pair(tmp_path):
+    # Two parallel thin disks: C12 < 0 and C matrix is symmetric, C11 > 0
+    r = T.fastcap_capacitance(
+        [
+            {"name": "a", "shape": "disk", "radius_m": 5e-3, "z_m": 0.0},
+            {"name": "b", "shape": "disk", "radius_m": 5e-3, "z_m": 1e-3},
+        ],
+        dielectrics=[],
+    )
+    assert r["ok"] is True
+    c = r["C_farad"]
+    assert c["a"]["a"] > 0 and c["b"]["b"] > 0
+    assert c["a"]["b"] < 0
+    assert c["a"]["b"] == pytest.approx(c["b"]["a"])
+
+
+def test_fastcap_capacitance_rejects_bad_inputs():
+    with pytest.raises(RunnerError):
+        T.fastcap_capacitance([])  # empty conductors
+    with pytest.raises(RunnerError):
+        T.fastcap_capacitance(
+            [{"name": "s", "shape": "hexagon", "radius_m": 1e-3}]
+        )  # unknown shape
+    with pytest.raises(RunnerError):
+        T.fastcap_capacitance(
+            [{"name": "s", "shape": "sphere", "radius_m": -1e-3}]
+        )  # negative radius
+    with pytest.raises(RunnerError):
+        T.fastcap_capacitance(
+            [{"name": "s", "shape": "sphere", "radius_m": 1e-3}], order=0
+        )
+
+
+def test_fastcap_capacitance_degrades_without_binary():
+    if shutil.which("fastcap") is not None:
+        pytest.skip("fastcap present on this machine")
+    r = T.fastcap_capacitance(
+        [{"name": "s", "shape": "sphere", "radius_m": 1e-3, "level": 2}],
+        dielectrics=[],
+    )
+    assert r["ok"] is False
+    assert "fastcap" in r["error"].lower()
+
+
+@pytest.mark.skipif(
+    shutil.which("fasthenry") is None,
+    reason="fasthenry binary not built (see kb/tools/fasthenry/card.md)",
+)
+def test_fasthenry_parasitics_straight_bar(tmp_path):
+    # 10 mm copper bar, 1x1 mm cross-section: R must track the DC resistance
+    # (L/(sigma*A)); L ~ 5-8 nH for the thin bar (independent: Grover-class estimate).
+    r = T.fasthenry_parasitics(
+        sigma=5.8e7,
+        freqs_hz=[1e3],
+        segments=[
+            {"n1": "a", "n2": "b", "w_m": 1e-3, "h_m": 1e-3},
+            {"n1": "b", "n2": "c", "w_m": 1e-3, "h_m": 1e-3},
+        ],
+        nodes=[
+            {"name": "a", "x": 0.0, "y": 0.0, "z": 0.0},
+            {"name": "b", "x": 0.0, "y": 0.0, "z": 5e-3},
+            {"name": "c", "x": 0.0, "y": 0.0, "z": 10e-3},
+        ],
+        ports=[{"n1": "a", "n2": "c"}],
+    )
+    assert r["ok"] is True
+    rdc = 10e-3 / (5.8e7 * 1e-6)
+    assert r["R_ohm"][0] == pytest.approx(rdc, rel=0.05)
+    assert 4e-9 < r["L_H"][0] < 9e-9
+
+
+def test_fasthenry_parasitics_rejects_bad_inputs():
+    with pytest.raises(RunnerError):
+        T.fasthenry_parasitics(
+            5.8e7, [], [{"n1": "a", "n2": "b", "w_m": 1e-3, "h_m": 1e-3}], []
+        )
+    with pytest.raises(RunnerError):
+        T.fasthenry_parasitics(
+            5.8e7, [1e3], [{"n1": "a", "n2": "b", "w_m": 0.0, "h_m": 1e-3}], []
+        )
+    with pytest.raises(RunnerError):
+        T.fasthenry_parasitics(5.8e7, [1e3], [], [{"n1": "a", "n2": "b"}])  # no nodes
+    with pytest.raises(RunnerError):
+        T.fasthenry_parasitics(
+            -5.8e7, [1e3], [{"n1": "a", "n2": "b", "w_m": 1e-3, "h_m": 1e-3}], []
+        )
+    with pytest.raises(RunnerError):
+        T.fasthenry_parasitics(
+            5.8e7, [0.0], [{"n1": "a", "n2": "b", "w_m": 1e-3, "h_m": 1e-3}], []
+        )
+
+
+def test_fasthenry_parasitics_degrades_without_binary():
+    if shutil.which("fasthenry") is not None:
+        pytest.skip("fasthenry present on this machine")
+    r = T.fasthenry_parasitics(
+        5.8e7,
+        [1e3],
+        [{"n1": "a", "n2": "b", "w_m": 1e-3, "h_m": 1e-3}],
+        [{"n1": "a", "n2": "b"}],
+    )
+    assert r["ok"] is False
+    assert "fasthenry" in r["error"].lower()
+
+    # 3D PQ40/40 revolve at the recipe's verified settings (fine 3, nphi 30):
+    # the 8-turn winding energy must match the potcore chain magnitude (L ~ 4 uH).
+    # Slow (~150 s) - the axisym linearity test is the fast default gate.
+    conductors = [
+        {"winding": "p", "shape": "disk", "r": r, "z": 0.0, "radius": 0.2e-3}
+        for r in (10e-3, 11e-3, 12e-3, 13e-3, 14e-3, 15e-3, 16e-3, 17e-3)
+    ]
+    r = T.elmer_magnetics(
+        "pq40_40_tdk", 1500.0, conductors, {"sc": {"p": 8.0}}, axisym=False
+    )
+    assert r["ok"] is True
+    assert r["cases"]["sc"]["L_H"] == pytest.approx(4.0e-6, rel=0.5)
+    assert r["gates"] is not None
+
+
 def test_elmer_thermal_rejects_bad_bodies():
     with pytest.raises(RunnerError):
         T.elmer_thermal(
