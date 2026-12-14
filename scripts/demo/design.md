@@ -30,9 +30,9 @@ tools.
    Tp*(1-D0)/2, plateaus of Tp*D0/2, t_c 50 C, f_hz 100e3): report P_v in W/m3.
 
 ## Phase C — winding loss
-7. `litz_winding_loss` for 800 strands of 0.1 mm diameter in a 2 mm bundle,
-   2 m winding length, 150 kHz, h2_int = 1e-4: report R_dc_per_m, R_prox_ohm,
-   R_ac_ohm and R_ac/R_dc.
+7. `litz_winding_loss` for 800 strands of 0.1 mm diameter (d_strand_um = 100,
+   in MICROMETRES) in a 2 mm bundle, 2 m winding length, 150 kHz, h2_int =
+   1e-4: report R_dc_per_m, R_prox_ohm, R_ac_ohm and R_ac/R_dc.
 8. `magnetics_foil_loss` for two foil layers P/S (z 0 and 0.3 mm, copper
    thickness 70 um), 10 A primary, 1 Hz, l 0.1 m, b 10 mm, rho 1.7e-8:
    report P_pri and P_sec (they approach the DC value 0.5*rho*l/(b*t)*I^2).
@@ -80,9 +80,9 @@ tools.
 20. `thermal_grid` for the same plate (boxes: al 0..40 x 0..30 x 0..4 mm, src
     9..19 x 8..16 x 3.95..4 mm, k 200, h_max 0.5, flux 1 W on src zmax with
     the flux UNNAMED so its face key defaults to "flux:src", robin h 1500 on
-    al zmin named "bot", domain 0..40 x 0..30 x 0..4 mm): report the
-    heated-face mean temperature (key "flux:src") and compare it to step 19's
-    R (they should agree to ~3 %).
+    al zmin at t_ext_c 0 named "bot", domain 0..40 x 0..30 x 0..4 mm): report
+    the heated-face mean temperature (key "flux:src") and compare it to step
+    19's R (they should agree to ~3 %).
 21. `thermal_electrothermal` node model: r_th 0.5 K/W, p_fixed 10 W, k_per_k
     0.01 W/K, t_ref 25 C, t_amb 25 C, starting 25 C: report the fixed-point
     temperatures.

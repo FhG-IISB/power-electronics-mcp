@@ -96,6 +96,16 @@ def test_num_in_table_header_unit_scale():
     assert checker._num_in("P_v = 42.31", 41500, 43100) is False
 
 
+def test_num_in_scientific_with_times():
+    # "4.231×10⁴ W/m3" - scientific-with-times is parsed as 42310
+    text = "P_v = **4.231×10⁴ W/m³** and **5.816×10⁴ W/m³**"
+    assert checker._num_in(text, 41500, 43100) is True
+    assert checker._num_in(text, 56000, 60000) is True
+    assert 4.231e4 in checker.extract_numbers(
+        text
+    ) and 5.816e4 in checker.extract_numbers(text)
+
+
 def test_call_matches_complete_spec():
     call = {"args": {"material": "N97", "waveform": "sin", "f_hz": 100000}}
     exp_good = {

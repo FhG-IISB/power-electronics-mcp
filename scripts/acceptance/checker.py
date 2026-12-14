@@ -24,6 +24,10 @@ from pathlib import Path
 
 NUMBER_RE = re.compile(r"-?\d[\d,]*(?:\.\d+)?(?:[eE][+-]?\d+)?")
 PCT_RE = re.compile(r"-?\d[\d,]*(?:\.\d+)?\s*%")
+_SCI_RE = re.compile(
+    r"(-?\d[\d,]*(?:\.\d+)?)\s*[×x·]\s*10\s*(?:[eE]\s*)?([+-]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+|[+-]?\d+)"
+)
+_SUP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
 
 # Derive from the Tools methods (the @tool wrappers call t.<name>) so the
 # list can never drift again - it silently dropped new tools, hiding real
@@ -38,7 +42,13 @@ TOOL_NAMES = {
 
 
 def extract_numbers(text: str) -> list[float]:
-    return [float(n.replace(",", "")) for n in NUMBER_RE.findall(text)]
+    out = [float(n.replace(",", "")) for n in NUMBER_RE.findall(text)]
+    # "4.231×10⁴" / "7.21·10^-3" scientific-with-times forms
+    for m in _SCI_RE.finditer(text):
+        mant = float(m.group(1).replace(",", ""))
+        exp = int(m.group(2).translate(_SUP))
+        out.append(mant * 10.0**exp)
+    return out
 
 
 _UNIT_PREFIX = {
