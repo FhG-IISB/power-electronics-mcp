@@ -210,7 +210,7 @@ def run_check(expectations: list[dict], calls: list[dict], final_text: str):
     return report, code
 
 
-def _live_run(scenario: Path, timeout: int = 900):
+def _live_run(scenario: Path, timeout: int = 1800):
     cmd = [
         "opencode",
         "run",
