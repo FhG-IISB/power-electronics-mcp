@@ -1476,6 +1476,118 @@ class Tools:
         return out
 
     @_logged
+    def thermal_uncertainty(
+        self,
+        params: list[dict],
+        model: str,
+        n: int = 1000,
+        seed: int = 1,
+        q: list | tuple = (5, 50, 95),
+        output_name: str = "y",
+    ):
+        """LHS uncertainty propagation via lepy.thermal.uncertainty (cards thermal-uncertainty, uncertainty).
+
+        params: [{name, nominal, dist ('fixed'/'normal'/'lognormal'/'uniform'/'triangular'), spread,
+        lo?, hi?}] - 'spread' is the relative sigma for normal (nominal*(1+spread*N)) and the factor
+        for lognormal; uniform/triangular use lo/hi. model: a LINEAR COMBINATION of the parameter
+        names, e.g. 'x + 10*y' (coefficients and +/- only - the lepy API needs a Python callable,
+        which cannot cross MCP; a whitelisted grammar is a future extension). The model's single
+        output is evaluated over n LHS samples at the given seed, returning the requested percentiles
+        and a one-at-a-time tornado (q=(0.05, 0.95) points, others nominal, sorted by |swing|).
+        Fixed params are held at nominal in the tornado."""
+        import re as _re
+
+        from lepy.thermal.uncertainty import Param, band, propagate, tornado
+
+        def _num(v, what):
+            try:
+                f = float(v)
+            except (TypeError, ValueError) as e:
+                raise RunnerError(f"{what} must be a number, got {v!r}") from e
+            if not np.isfinite(f):
+                raise RunnerError(f"{what} must be finite, got {v!r}")
+            return f
+
+        if not params:
+            raise RunnerError("params must be a non-empty list")
+        ps, seen = [], set()
+        for i, p in enumerate(params):
+            name = str(p.get("name", ""))
+            if not _re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+                raise RunnerError(
+                    f"param {i}: name must be an identifier, got {name!r}"
+                )
+            if name in seen:
+                raise RunnerError(f"param {i}: duplicate name {name!r}")
+            seen.add(name)
+            dist = str(p.get("dist", ""))
+            if dist not in ("fixed", "normal", "lognormal", "uniform", "triangular"):
+                raise RunnerError(f"param {name!r}: bad dist {dist!r}")
+            nominal = _num(p.get("nominal"), f"{name} nominal")
+            spread = _num(p.get("spread", 0.0), f"{name} spread")
+            lo = None if p.get("lo") is None else _num(p.get("lo"), f"{name} lo")
+            hi = None if p.get("hi") is None else _num(p.get("hi"), f"{name} hi")
+            if spread < 0:
+                raise RunnerError(f"param {name!r}: spread must be >= 0")
+            if dist in ("uniform", "triangular"):
+                if lo is None or hi is None or hi <= lo:
+                    raise RunnerError(f"param {name!r}: {dist} needs lo < hi")
+                if nominal < lo or nominal > hi:
+                    raise RunnerError(f"param {name!r}: nominal must lie in [lo, hi]")
+            ps.append(Param(name, nominal, dist, spread, lo, hi))
+        if not isinstance(model, str) or not model.strip():
+            raise RunnerError("model must be a non-empty linear-combination string")
+        term = _re.compile(
+            r"([+-]?)\s*([0-9]*\.?[0-9]*)\s*(?:\*\s*)?([A-Za-z_][A-Za-z0-9_]*)"
+        )
+        coeffs, pos = {}, 0
+        for m in term.finditer(model):
+            if model[pos : m.start()].strip():
+                raise RunnerError(
+                    f"model {model!r}: unexpected text {model[pos : m.start()]!r}"
+                )
+            sign, coef, name = m.group(1), m.group(2), m.group(3)
+            if name not in seen:
+                raise RunnerError(f"model {model!r}: unknown parameter {name!r}")
+            c = 1.0 if coef in ("", ".") else float(coef)
+            coeffs[name] = coeffs.get(name, 0.0) + (-c if sign == "-" else c)
+            pos = m.end()
+        if not coeffs or model[pos:].strip():
+            raise RunnerError(
+                f"model {model!r} must be a linear combination like 'x + 10*y'"
+            )
+        n_i = int(_num(n, "n"))
+        if n_i < 2:
+            raise RunnerError("n must be >= 2")
+        seed_i = int(seed)
+        qq = [_num(x, "q") for x in q]
+        if not qq or any(x <= 0 or x >= 100 for x in qq):
+            raise RunnerError("q must contain values in (0, 100)")
+        out_name = str(output_name)
+
+        def _model(s):
+            return {out_name: sum(c * s[name] for name, c in coeffs.items())}
+
+        S = propagate(_model, ps, n=n_i, seed=seed_i)
+        vals = S[out_name]
+        if len(vals) != n_i:
+            raise RunnerError("model produced fewer samples than n")
+        return {
+            "ok": True,
+            "lhs_n": n_i,
+            "band": {f"q{x:g}": float(v) for x, v in zip(qq, band(vals, tuple(qq)))},
+            "tornado": [
+                {
+                    "name": nm,
+                    "out_at_lo": float(lo_),
+                    "out_at_hi": float(hi_),
+                    "swing": float(sw),
+                }
+                for nm, lo_, hi_, sw in tornado(_model, ps, out_name)
+            ],
+        }
+
+    @_logged
     def litz_winding_loss(
         self,
         n_strands: int,
@@ -3260,6 +3372,28 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         (C_oss * v_res^2). Plus a worst-case summary with P_on_cap over the window."""
         try:
             return t.devices_zvs(t_s, switches, v_bus, guard_s, tol, t_from, c_oss_f)
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def thermal_uncertainty(
+        params: list[dict],
+        model: str,
+        n: int = 1000,
+        seed: int = 1,
+        q: list | tuple = (5, 50, 95),
+        output_name: str = "y",
+    ) -> dict[str, Any]:
+        """LHS uncertainty propagation via lepy.thermal.uncertainty (cards thermal-uncertainty).
+
+        params: [{name, nominal, dist ('fixed'/'normal'/'lognormal'/'uniform'/'triangular'), spread,
+        lo?, hi?}]. model: a LINEAR COMBINATION of the parameter names, e.g. 'x + 10*y' (the lepy
+        API needs a Python callable which cannot cross MCP; coefficients and +/- only). Evaluates the
+        model over n LHS samples at the given seed and returns the requested percentiles plus a
+        one-at-a-time tornado (q=0.05/0.95 points, others at nominal, sorted by |swing|); fixed
+        params stay at nominal in the tornado."""
+        try:
+            return t.thermal_uncertainty(params, model, n, seed, q, output_name)
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
 

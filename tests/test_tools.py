@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from scipy import stats
 
 from pe_design_mcp.runner import RunnerError
 from pe_design_mcp.server import Tools
@@ -1003,6 +1004,82 @@ def test_devices_zvs_rejects_invalid_inputs(label, kwargs):
     base.update(kwargs)
     with pytest.raises(RunnerError):
         T.devices_zvs(**base)
+
+
+def test_thermal_uncertainty_reproducible_and_band():
+    # normal x: band must reproduce the 2*1.645*spread*|nominal| 95 % width and
+    # the nominal median - independent of the LHS implementation (KB test).
+    params = [{"name": "x", "nominal": 1.0, "dist": "normal", "spread": 0.1}]
+    r1 = T.thermal_uncertainty(params, "x", n=4000, seed=3)
+    r2 = T.thermal_uncertainty(params, "x", n=4000, seed=3)
+    assert r1["ok"] is True
+    assert r1["band"] == r2["band"]  # deterministic per seed
+    b = r1["band"]
+    assert b["q50"] == pytest.approx(1.0, abs=0.01)
+    assert b["q95"] - b["q5"] == pytest.approx(2 * 1.645 * 0.1, rel=0.05)
+    # LHS samples are uniform in [0,1] pre-transform, so n >= 2 asserted
+    assert r1["lhs_n"] == 4000
+
+
+def test_thermal_uncertainty_tornado_ranking():
+    # y dominates 10:1 in x + 10*y, so the tornado must rank y first; swing of
+    # y = 10*(hi-lo) at the q=0.05/0.95 points (independent of the solver).
+    params = [
+        {"name": "x", "nominal": 1.0, "dist": "normal", "spread": 0.1},
+        {"name": "y", "nominal": 2.0, "dist": "uniform", "lo": 1.0, "hi": 3.0},
+    ]
+    r = T.thermal_uncertainty(params, "x + 10*y", n=2000, seed=1)
+    assert r["ok"] is True
+    assert r["tornado"][0]["name"] == "y"
+    # y at q=0.05/0.95 of uniform(1,3): 1+0.1*2 .. 1+0.9*2, swing = 10*(2.9-1.1)
+    assert r["tornado"][0]["swing"] == pytest.approx(10.0 * (2.9 - 1.1), rel=1e-9)
+    # swing of x = nominal * 2 * norm.ppf(0.95) * spread
+    assert r["tornado"][1]["name"] == "x"
+    assert r["tornado"][1]["swing"] == pytest.approx(
+        2 * stats.norm.ppf(0.95) * 0.1, rel=1e-9
+    )
+
+
+@pytest.mark.parametrize(
+    "label,kwargs",
+    [
+        ("empty params", {"params": []}),
+        (
+            "duplicate names",
+            {
+                "params": [
+                    {"name": "x", "nominal": 1.0, "dist": "normal", "spread": 0.1},
+                    {"name": "x", "nominal": 2.0, "dist": "fixed"},
+                ]
+            },
+        ),
+        (
+            "bad dist",
+            {"params": [{"name": "x", "nominal": 1.0, "dist": "gauss", "spread": 0.1}]},
+        ),
+        (
+            "negative spread",
+            {
+                "params": [
+                    {"name": "x", "nominal": 1.0, "dist": "normal", "spread": -0.1}
+                ]
+            },
+        ),
+        ("unknown name in model", {"model": "x + 99*z"}),
+        ("malformed model", {"model": "x +"}),
+        ("bad coefficient", {"model": "x*2"}),
+        ("n too small", {"n": 1}),
+        ("q out of range", {"q": [5, 50, 105]}),
+    ],
+)
+def test_thermal_uncertainty_rejects_invalid_inputs(label, kwargs):
+    base = {
+        "params": [{"name": "x", "nominal": 1.0, "dist": "normal", "spread": 0.1}],
+        "model": "x",
+    }
+    base.update(kwargs)
+    with pytest.raises(RunnerError):
+        T.thermal_uncertainty(**base)
 
 
 def test_elmer_magnetics_persists_outdir(tmp_path):
