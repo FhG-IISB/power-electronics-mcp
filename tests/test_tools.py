@@ -2049,6 +2049,94 @@ def test_capacitance_reference_rejects_invalid_inputs(label, kwargs):
         T.capacitance_reference(**kwargs)
 
 
+def test_core_loss_pwl_igse_matches_steinmetz_and_closed_form():
+    # material 3c97 (well-conditioned 48-point fit). Independent checks from the
+    # STANDARD iGSE/Steinmetz definitions:
+    # - on a sine flux the iGSE reduces to k*f^alpha*Bpk^beta*temp(T) (by
+    #   construction of ki) - pins the fit -> ki -> integration chain
+    # - on the exact 3-level flux the numeric iGSE equals the closed form
+    #   ki*(1/Tp)*sum(|dB/dt|^alpha*dt)*dB^(beta-alpha)*temp(T)
+    f, Bpk, tc = 100e3, 0.1, 50.0
+    t = np.linspace(0.0, 1 / f, 4001).tolist()
+    b = (Bpk * np.sin(2 * np.pi * f * np.asarray(t))).tolist()
+    r = T.core_loss_pwl("3c97", t, b, t_c=tc)
+    assert r["ok"] is True
+    c0, c1, c2 = r["ct"]
+    temp = c0 - c1 * tc + c2 * tc * tc
+    assert r["P_v_w_per_m3"] == pytest.approx(
+        r["k"] * f ** r["alpha"] * Bpk ** r["beta"] * temp, rel=1e-4
+    )
+    # 3-level flux: ramps of duration tr = Tp(1-D0)/2, plateaus D0/2 each
+    D0 = 0.5
+    Tp = 1 / f
+    tr, tp = Tp * (1 - D0) / 2, Tp * D0 / 2
+    ts = [0.0, tr, tr + tp, 2 * tr + tp, 2 * tr + 2 * tp]
+    bs = [-Bpk, Bpk, Bpk, -Bpk, -Bpk]
+    r3 = T.core_loss_pwl("3c97", ts, bs, t_c=tc, f_hz=f)
+    assert r3["ok"] is True
+    db = 2 * Bpk
+    pwl_sum = 2 * (db / tr) ** r3["alpha"] * tr  # two ramps, |dB/dt| = db/tr
+    expect = r3["ki"] * (1 / Tp) * pwl_sum * db ** (r3["beta"] - r3["alpha"]) * temp
+    assert r3["P_v_w_per_m3"] == pytest.approx(expect, rel=1e-9)
+    # monotone: higher Bpk -> higher loss
+    r_up = T.core_loss_pwl("3c97", ts, [2 * x for x in bs], t_c=tc, f_hz=f)
+    assert r_up["P_v_w_per_m3"] > r3["P_v_w_per_m3"]
+
+
+@pytest.mark.parametrize(
+    "label,kwargs",
+    [
+        ("unknown material", {"material": "nope"}),
+        ("empty t", {"material": "n97", "t_s": [], "b_s": [], "t_c": 100.0}),
+        (
+            "length mismatch",
+            {"material": "n97", "t_s": [0.0, 1e-6], "b_s": [0.1], "t_c": 100.0},
+        ),
+        (
+            "non-monotone t",
+            {
+                "material": "n97",
+                "t_s": [0.0, 1e-6, 0.5e-6],
+                "b_s": [0.0, 0.1, 0.2],
+                "t_c": 100.0,
+            },
+        ),
+        (
+            "b out of range",
+            {"material": "n97", "t_s": [0.0, 1e-5], "b_s": [0.0, 0.5], "t_c": 100.0},
+        ),
+        (
+            "t_c out of range",
+            {"material": "n97", "t_s": [0.0, 1e-5], "b_s": [0.0, 0.1], "t_c": 150.0},
+        ),
+        (
+            "f out of range",
+            {
+                "material": "n97",
+                "t_s": [0.0, 1e-4],
+                "b_s": [0.0, 0.1],
+                "t_c": 100.0,
+                "f_hz": 1e6,
+            },
+        ),
+        (
+            "nonfinite b",
+            {
+                "material": "n97",
+                "t_s": [0.0, 1e-5],
+                "b_s": [0.0, float("nan")],
+                "t_c": 100.0,
+            },
+        ),
+    ],
+)
+def test_core_loss_pwl_rejects_invalid_inputs(label, kwargs):
+    base = {"material": "n97", "t_s": [0.0, 1e-5], "b_s": [0.0, 0.1], "t_c": 100.0}
+    base.update(kwargs)
+    with pytest.raises(RunnerError):
+        T.core_loss_pwl(**base)
+
+
 def test_elmer_magnetics_persists_outdir(tmp_path):
     # axisym run with out_dir: the mesh + summaries are written OUTSIDE the KB
     out = tmp_path / "run"

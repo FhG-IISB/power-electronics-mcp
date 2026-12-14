@@ -2204,6 +2204,82 @@ class Tools:
         )
 
     @_logged
+    def core_loss_pwl(
+        self,
+        material: str,
+        t_s: list,
+        b_s: list,
+        t_c: float,
+        f_hz: float | None = None,
+    ):
+        """iGSE core loss from an arbitrary piecewise-linear flux waveform via lepy.magnetics.coreloss (card coreloss-igse).
+
+        material: the KB material (fitted to a Steinmetz model - k, alpha, beta plus the quadratic
+        temperature factor ct). t_s/b_s: one period of the flux waveform (s / T, strictly increasing
+        t, signed B - peak is max|B|); f_hz: optional (default inferred from the period). Returns
+        P_v (W/m3) and the fitted model parameters (k, alpha, beta, ct, ki) plus the valid
+        f/B/T ranges - queries outside them raise (the fit extrapolates, never silently). The iGSE
+        reduces to the Steinmetz value on a sine flux and to the closed-form 3-level expression on
+        a trapezoid flux (both standard identities, verified in the tests)."""
+        from lepy.magnetics.coreloss import fit
+
+        def _num(v, what):
+            try:
+                f = float(v)
+            except (TypeError, ValueError) as e:
+                raise RunnerError(f"{what} must be a number, got {v!r}") from e
+            if not np.isfinite(f):
+                raise RunnerError(f"{what} must be finite, got {v!r}")
+            return f
+
+        try:
+            s, _ = fit(material)
+        except (FileNotFoundError, KeyError, OSError) as e:
+            raise RunnerError(
+                f"unknown material {material!r} or missing datasheet data"
+            ) from e
+        t = np.asarray([_num(x, "t_s") for x in t_s], float)
+        b = np.asarray([_num(x, "b_s") for x in b_s], float)
+        if t.size == 0 or b.size == 0:
+            raise RunnerError("t_s and b_s must be non-empty")
+        if t.size != b.size:
+            raise RunnerError("t_s and b_s must have the same length")
+        if np.any(np.diff(t) <= 0):
+            raise RunnerError("t_s must be strictly increasing")
+        if t.size < 2:
+            raise RunnerError("t_s needs at least two samples")
+        tc = _num(t_c, "t_c")
+        if not (s.T_range[0] <= tc <= s.T_range[1]):
+            raise RunnerError(f"t_c {tc:g} C outside the fitted T range {s.T_range}")
+        bpk = float(np.max(np.abs(b)))
+        if not (s.B_range[0] <= bpk <= s.B_range[1]):
+            raise RunnerError(
+                f"peak |B| {bpk:g} T outside the fitted B range {s.B_range}"
+            )
+        f = 1.0 / float(t[-1] - t[0]) if f_hz is None else _num(f_hz, "f_hz")
+        if f <= 0:
+            raise RunnerError("period must be positive (f_hz or t_s span)")
+        lo, hi = s.f_range
+        if not (f >= lo * (1 - 1e-9) and f <= hi * (1 + 1e-9)):
+            raise RunnerError(f"f {f:g} Hz outside the fitted f range {s.f_range}")
+        pv = float(s.pv_pwl(t, b, tc))
+        if not np.isfinite(pv):
+            raise RunnerError("iGSE produced a non-finite loss")
+        return {
+            "ok": True,
+            "P_v_w_per_m3": pv,
+            "k": float(s.k),
+            "alpha": float(s.alpha),
+            "beta": float(s.beta),
+            "ct": [float(x) for x in s.ct],
+            "ki": float(s.ki()),
+            "f_hz": float(f),
+            "b_range": [float(x) for x in s.B_range],
+            "f_range": [float(x) for x in s.f_range],
+            "t_range": [float(x) for x in s.T_range],
+        }
+
+    @_logged
     def litz_winding_loss(
         self,
         n_strands: int,
@@ -4145,6 +4221,27 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
             return t.capacitance_reference(
                 kind, a_m, b_m, eps_r, r_m, d_m, n, area_m2, layers
             )
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def core_loss_pwl(
+        material: str,
+        t_s: list,
+        b_s: list,
+        t_c: float,
+        f_hz: float | None = None,
+    ) -> dict[str, Any]:
+        """iGSE core loss from an arbitrary piecewise-linear flux waveform via lepy.magnetics.coreloss (card coreloss-igse).
+
+        material: KB material fitted to a Steinmetz model; t_s/b_s: one period of the flux
+        waveform (s / T, strictly increasing t, signed B - peak is max|B|); f_hz optional
+        (default from the period). Returns P_v (W/m3) and the fitted model parameters (k, alpha,
+        beta, ct, ki) plus the valid f/B/T ranges - queries outside them raise (never silent
+        extrapolation). The iGSE reduces to the Steinmetz value on a sine and to the closed-form
+        3-level value on a trapezoid flux (standard identities, verified in tests)."""
+        try:
+            return t.core_loss_pwl(material, t_s, b_s, t_c, f_hz)
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
 
