@@ -2477,6 +2477,67 @@ def test_thermal_grid_probes_and_face_means():
     assert r["mean_t_c"]["bot"] < r["mean_t_c"]["top"]
 
 
+def test_thermal_grid_converged_flag_is_honest():
+    # maxit=1: the Picard loop can never exit early on tol -> converged False
+    r = T.thermal_grid(
+        boxes=[
+            {
+                "name": "al",
+                "x0": 0.0,
+                "x1": 10.0,
+                "y0": 0.0,
+                "y1": 10.0,
+                "z0": 0.0,
+                "z1": 1.0,
+            }
+        ],
+        domain=(0.0, 10.0, 0.0, 10.0, 0.0, 1.0),
+        k={"al": 200.0},
+        h_max_mm=2.0,
+        flux=[{"body": "al", "side": "zmax", "p_w": 1.0}],
+        robin=[
+            {
+                "bodies": ["al"],
+                "sides": ["zmin"],
+                "h": 100.0,
+                "t_ext_c": 0.0,
+                "name": "bot",
+            }
+        ],
+        maxit=1,
+    )
+    assert r["ok"] is True
+    assert r["iterations"] == 1 and r["converged"] is False
+    # default maxit: converges in a few Picard iterations
+    r2 = T.thermal_grid(
+        boxes=[
+            {
+                "name": "al",
+                "x0": 0.0,
+                "x1": 10.0,
+                "y0": 0.0,
+                "y1": 10.0,
+                "z0": 0.0,
+                "z1": 1.0,
+            }
+        ],
+        domain=(0.0, 10.0, 0.0, 10.0, 0.0, 1.0),
+        k={"al": 200.0},
+        h_max_mm=2.0,
+        flux=[{"body": "al", "side": "zmax", "p_w": 1.0}],
+        robin=[
+            {
+                "bodies": ["al"],
+                "sides": ["zmin"],
+                "h": 100.0,
+                "t_ext_c": 0.0,
+                "name": "bot",
+            }
+        ],
+    )
+    assert r2["converged"] is True and r2["iterations"] < 60
+
+
 @pytest.mark.parametrize(
     "label,kwargs",
     [
@@ -2665,6 +2726,33 @@ def test_thermal_grid_probes_and_face_means():
                         "bodies": ["al"],
                         "sides": ["zmin"],
                         "h": 0.0,
+                        "t_ext_c": 0.0,
+                        "name": "bot",
+                    }
+                ],
+            },
+        ),
+        (
+            "flat h table",
+            {
+                "boxes": [
+                    {
+                        "name": "al",
+                        "x0": 0.0,
+                        "x1": 10.0,
+                        "y0": 0.0,
+                        "y1": 10.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                    }
+                ],
+                "domain": (0.0, 10.0, 0.0, 10.0, 0.0, 1.0),
+                "k": {"al": 200.0},
+                "robin": [
+                    {
+                        "bodies": ["al"],
+                        "sides": ["zmin"],
+                        "h": [20.0, 100.0],
                         "t_ext_c": 0.0,
                         "name": "bot",
                     }

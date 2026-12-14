@@ -2501,10 +2501,14 @@ class Tools:
                 rnames.add(nm)
                 hh = rb.get("h")
                 if isinstance(hh, (list, tuple)):
-                    if not hh or any(_num(x[1], f"robin {i} h") <= 0 for x in hh):
+                    if not hh or any(
+                        not isinstance(x, (list, tuple)) or len(x) != 2 for x in hh
+                    ):
                         raise RunnerError(
-                            f"robin {i}: h table entries must be [t_c, h] with h > 0"
+                            f"robin {i}: h table must be a list of [t_c, h] pairs"
                         )
+                    if any(_num(x[1], f"robin {i} h") <= 0 for x in hh):
+                        raise RunnerError(f"robin {i}: h table entries must have h > 0")
                     hh = [
                         [
                             _num(x[0], f"robin {i} h table t"),
@@ -2556,7 +2560,7 @@ class Tools:
             "probes_c": probes_c,
             "nodes": int(g.n),
             "iterations": int(r.iters),
-            "converged": bool(r.iters <= mi),
+            "converged": bool(r.iters < mi),
         }
 
     @_logged
