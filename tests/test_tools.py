@@ -224,6 +224,169 @@ def test_vischeck_rejects_invalid_inputs(label, kwargs):
         T.vischeck(**kwargs)
 
 
+def test_gatedrive_victim_rc_divider():
+    # slow dV/dt with R_off huge: v_gs settles to the capacitive divider
+    # V*C_gd/(C_gs+C_gd) (lepy closed form, card gate-drive). C_gs 2026.5 pF,
+    # C_gd 11.5 pF, 400 V edge -> 2.26 V victim peak.
+    r = T.gatedrive_victim(
+        c_gs_f=2026.5e-12,
+        c_gd_f=11.5e-12,
+        r_off_ohm=1e6,
+        partner_dvdt_vps=100e9,
+        partner_v_swing_v=400.0,
+    )
+    assert r["ok"] is True
+    ref = 400.0 * 11.5e-12 / (11.5e-12 + 2026.5e-12)
+    assert r["peak_v_gs"] == pytest.approx(ref, rel=0.05)
+    assert r["valley_v_gs"] <= 0.0
+
+
+def test_gatedrive_victim_clamp_lowers_peak():
+    # a Miller clamp must reduce the victim v_gs peak vs no clamp (same edge)
+    base = {
+        "c_gs_f": 2026.5e-12,
+        "c_gd_f": 11.5e-12,
+        "r_gint_ohm": 2.5,
+        "r_off_ohm": 10.0,
+        "l_g_h": 5e-9,
+        "partner_dvdt_vps": 100e9,
+        "partner_v_swing_v": 400.0,
+    }
+    r0 = T.gatedrive_victim(**base)
+    r1 = T.gatedrive_victim(**base, r_clamp_ohm=0.5, i_clamp_a=2.0)
+    assert r0["ok"] is True and r1["ok"] is True
+    assert r1["peak_v_gs"] < r0["peak_v_gs"]
+
+
+def test_gatedrive_victim_degrades_without_elmer():
+    # victim model is pure Python (no Elmer) - always available
+    r = T.gatedrive_victim(
+        c_gs_f=2026.5e-12,
+        c_gd_f=11.5e-12,
+        partner_dvdt_vps=1e9,
+        partner_v_swing_v=100.0,
+    )
+    assert r["ok"] is True
+
+
+@pytest.mark.parametrize(
+    "label,kwargs",
+    [
+        ("zero cgs", {"c_gs_f": 0.0}),
+        ("negative cgd", {"c_gs_f": 1e-9, "c_gd_f": -1e-12}),
+        ("negative dvdt", {"c_gs_f": 1e-9, "c_gd_f": 1e-12, "partner_dvdt_vps": -1e9}),
+        ("zero swing", {"c_gs_f": 1e-9, "c_gd_f": 1e-12, "partner_v_swing_v": 0.0}),
+    ],
+)
+def test_gatedrive_victim_rejects_invalid_inputs(label, kwargs):
+    base = {
+        "c_gs_f": 1e-9,
+        "c_gd_f": 1e-12,
+        "partner_dvdt_vps": 10e9,
+        "partner_v_swing_v": 100.0,
+    }
+    base.update(kwargs)
+    with pytest.raises(RunnerError):
+        T.gatedrive_victim(**base)
+
+
+def test_thermal_electrothermal_fixed_point():
+    # one node: T = T_amb + R_th*P with P = P_fixed + k*(T - T_ref).
+    # T = 25 + 1.0*(100 + 0.5*(T-25)) -> (T-25) = 100 + 0.5(T-25) -> T = 225 C.
+    r = T.thermal_electrothermal(
+        r_th_kw={"dut": 1.0},
+        p_fixed_w={"dut": 100.0},
+        k_per_k={"dut": 0.5},
+        t_ref_c={"dut": 25.0},
+        t_amb_c=25.0,
+        t0_c={"dut": 80.0},
+    )
+    assert r["ok"] is True
+    assert r["converged"] is True
+    assert r["T"]["dut"] == pytest.approx(225.0, rel=0.01)
+    assert r["P"]["dut"] == pytest.approx(200.0, rel=0.01)  # 100 + 0.5*(225-25)
+
+
+def test_thermal_electrothermal_runaway():
+    # k such that the fixed point diverges (R_th*k >= 1): runaway must be a
+    # RESULT (converged False with a reason), never an error.
+    r = T.thermal_electrothermal(
+        r_th_kw={"dut": 1.5},
+        p_fixed_w={"dut": 100.0},
+        k_per_k={"dut": 1.0},
+        t_ref_c={"dut": 25.0},
+        t_amb_c=25.0,
+        t0_c={"dut": 80.0},
+        t_abort_c=400.0,
+    )
+    assert r["ok"] is True
+    assert r["converged"] is False
+    assert "runaway" in r["reason"].lower() or "not shrinking" in r["reason"].lower()
+
+
+def test_thermal_electrothermal_two_nodes():
+    # two independent nodes must both reach their fixed points
+    r = T.thermal_electrothermal(
+        r_th_kw={"a": 0.5, "b": 2.0},
+        p_fixed_w={"a": 50.0, "b": 10.0},
+        k_per_k={"a": 0.0, "b": 0.0},
+        t_ref_c={"a": 25.0, "b": 25.0},
+        t_amb_c=25.0,
+        t0_c={"a": 25.0, "b": 25.0},
+    )
+    assert r["ok"] is True and r["converged"] is True
+    assert r["T"]["a"] == pytest.approx(25.0 + 0.5 * 50.0, rel=0.01)
+    assert r["T"]["b"] == pytest.approx(25.0 + 2.0 * 10.0, rel=0.01)
+
+
+@pytest.mark.parametrize(
+    "label,kwargs",
+    [
+        ("empty nodes", {"r_th_kw": {}, "p_fixed_w": {}, "k_per_k": {}, "t_ref_c": {}}),
+        (
+            "missing node",
+            {
+                "r_th_kw": {"a": 1.0},
+                "p_fixed_w": {"b": 10.0},
+                "k_per_k": {"a": 0.0},
+                "t_ref_c": {"a": 25.0},
+            },
+        ),
+        (
+            "negative rth",
+            {
+                "r_th_kw": {"a": -1.0},
+                "p_fixed_w": {"a": 10.0},
+                "k_per_k": {"a": 0.0},
+                "t_ref_c": {"a": 25.0},
+            },
+        ),
+        (
+            "zero tol",
+            {
+                "r_th_kw": {"a": 1.0},
+                "p_fixed_w": {"a": 10.0},
+                "k_per_k": {"a": 0.0},
+                "t_ref_c": {"a": 25.0},
+                "tol": 0.0,
+            },
+        ),
+    ],
+)
+def test_thermal_electrothermal_rejects_invalid_inputs(label, kwargs):
+    base = {
+        "r_th_kw": {"a": 1.0},
+        "p_fixed_w": {"a": 10.0},
+        "k_per_k": {"a": 0.0},
+        "t_ref_c": {"a": 25.0},
+        "t_amb_c": 25.0,
+        "t0_c": {"a": 25.0},
+    }
+    base.update(kwargs)
+    with pytest.raises(RunnerError):
+        T.thermal_electrothermal(**base)
+
+
 def test_elmer_magnetics_persists_outdir(tmp_path):
     # axisym run with out_dir: the mesh + summaries are written OUTSIDE the KB
     out = tmp_path / "run"

@@ -702,6 +702,206 @@ class Tools:
         return {"ok": True, "files": files, "out_dir": str(dest)}
 
     @_logged
+    def gatedrive_victim(
+        self,
+        c_gs_f: float,
+        c_gd_f: float,
+        partner_dvdt_vps: float,
+        partner_v_swing_v: float,
+        r_gint_ohm: float = 0.0,
+        r_off_ohm: float = 1.0,
+        l_g_h: float = 0.0,
+        l_cs_h: float = 0.0,
+        v_off_v: float = 0.0,
+        r_clamp_ohm: float | None = None,
+        i_clamp_a: float | None = None,
+        t_after_s: float | None = None,
+        partner_didt_a_per_s: float | None = None,
+        partner_current_a: float | None = None,
+        edge: str = "turn_on",
+        n_out: int = 4000,
+    ):
+        """Victim gate-loop crosstalk via lepy.gatedrive (card gate-drive, victim model).
+
+        Simulates the OFF gate of a half-bridge during the partner's switching edge:
+        partner_dvdt_vps / partner_v_swing_v define the drain swing (edge 'turn_on' = rising drain,
+        the classic victim re-turn-on crosstalk; 'turn_off' = falling), optional
+        partner_didt_a_per_s / partner_current_a add the common-source di/dt component.
+        GateLoop params: c_gs_f, c_gd_f (internal capacitances), r_gint_ohm, r_off_ohm (external R_G,off
+        + driver sink), l_g_h / l_cs_h (gate-loop and common-source inductance), v_off_v (driver low
+        level), r_clamp_ohm / i_clamp_a (Miller clamp). Returns peak/valley of the internal v_gs
+        (channel-relevant) and the trace; a clamp must lower the peak (verified)."""
+        from lepy.gatedrive.victim import GateLoop, simulate
+
+        def _num(v, what):
+            try:
+                f = float(v)
+            except (TypeError, ValueError) as e:
+                raise RunnerError(f"{what} must be a number, got {v!r}") from e
+            if not np.isfinite(f):
+                raise RunnerError(f"{what} must be finite, got {v!r}")
+            return f
+
+        cgs = _num(c_gs_f, "c_gs_f")
+        cgd = _num(c_gd_f, "c_gd_f")
+        dvdt = _num(partner_dvdt_vps, "partner_dvdt_vps")
+        swing = _num(partner_v_swing_v, "partner_v_swing_v")
+        if cgs <= 0 or cgd <= 0:
+            raise RunnerError("c_gs_f and c_gd_f must be > 0")
+        if dvdt <= 0 or swing <= 0:
+            raise RunnerError("partner_dvdt_vps and partner_v_swing_v must be > 0")
+        if edge not in ("turn_on", "turn_off"):
+            raise RunnerError(f"edge must be 'turn_on' or 'turn_off', got {edge!r}")
+        for name, v in (
+            ("r_gint_ohm", r_gint_ohm),
+            ("r_off_ohm", r_off_ohm),
+            ("l_g_h", l_g_h),
+            ("l_cs_h", l_cs_h),
+        ):
+            if _num(v, name) < 0:
+                raise RunnerError(f"{name} must be >= 0")
+        if r_clamp_ohm is not None and _num(r_clamp_ohm, "r_clamp_ohm") <= 0:
+            raise RunnerError("r_clamp_ohm must be > 0 when given")
+        i_clamp = float("inf") if i_clamp_a is None else _num(i_clamp_a, "i_clamp_a")
+        if i_clamp <= 0:
+            raise RunnerError("i_clamp_a must be > 0 when given")
+        g = GateLoop(
+            C_gs=cgs,
+            C_gd=cgd,
+            R_gint=_num(r_gint_ohm, "r_gint_ohm"),
+            R_off=_num(r_off_ohm, "r_off_ohm"),
+            L_g=_num(l_g_h, "l_g_h"),
+            L_cs=_num(l_cs_h, "l_cs_h"),
+            V_off=_num(v_off_v, "v_off_v"),
+            R_clamp=None if r_clamp_ohm is None else _num(r_clamp_ohm, "r_clamp_ohm"),
+            I_clamp=i_clamp,
+        )
+        from lepy.gatedrive.edges import partner_turn_off, partner_turn_on
+
+        I_p = (
+            _num(partner_current_a, "partner_current_a")
+            if partner_current_a is not None
+            else 1.0
+        )
+        didt = (
+            _num(partner_didt_a_per_s, "partner_didt_a_per_s")
+            if partner_didt_a_per_s is not None
+            else 1e12
+        )
+        if edge == "turn_on":
+            vds, ids = partner_turn_on(swing, I_p, dvdt, didt, t_after=t_after_s)
+        else:
+            vds, ids = partner_turn_off(swing, I_p, dvdt, didt, t_after=t_after_s)
+        res = simulate(g, vds, ids, n_out=n_out)
+        return {
+            "ok": True,
+            "peak_v_gs": res.peak,
+            "valley_v_gs": res.valley,
+            "n_points": len(res.t),
+        }
+
+    @_logged
+    def thermal_electrothermal(
+        self,
+        r_th_kw: dict,
+        p_fixed_w: dict,
+        k_per_k: dict,
+        t_ref_c: dict,
+        t_amb_c: float,
+        t0_c: dict,
+        tol: float = 0.2,
+        max_pass: int = 20,
+        relax: float = 1.0,
+        t_abort_c: float = 400.0,
+    ):
+        """Electro-thermal fixed point via lepy.thermal.electrothermal.loop (cell-thermal stage 5).
+
+        Node model: T = t_amb_c + r_th_kw*P and P = p_fixed_w + k_per_k*(T - t_ref_c) per node
+        (the linear T-dependent loss is how SiC R_DS(on) rising with temperature is captured).
+        t0_c: starting temperatures. The fixed point is solved by successive substitution with
+        under-relaxation (relax); thermal RUN-AWAY is a RESULT (converged False with a reason),
+        never an error - a node exceeding t_abort_c or non-shrinking increments reports runaway."""
+        from lepy.thermal.electrothermal import loop
+
+        def _num(v, what):
+            try:
+                f = float(v)
+            except (TypeError, ValueError) as e:
+                raise RunnerError(f"{what} must be a number, got {v!r}") from e
+            if not np.isfinite(f):
+                raise RunnerError(f"{what} must be finite, got {v!r}")
+            return f
+
+        keys = sorted(
+            set(r_th_kw) | set(p_fixed_w) | set(k_per_k) | set(t_ref_c) | set(t0_c)
+        )
+        if not keys:
+            raise RunnerError("at least one node is required")
+        for name, d in (
+            ("r_th_kw", r_th_kw),
+            ("p_fixed_w", p_fixed_w),
+            ("k_per_k", k_per_k),
+            ("t_ref_c", t_ref_c),
+            ("t0_c", t0_c),
+        ):
+            for k, v in d.items():
+                if not isinstance(k, str) or not k:
+                    raise RunnerError(f"{name} keys must be non-empty strings")
+                _num(v, f"{name}[{k}]")
+        for k in keys:
+            if (
+                k not in r_th_kw
+                or k not in p_fixed_w
+                or k not in k_per_k
+                or k not in t_ref_c
+                or k not in t0_c
+            ):
+                raise RunnerError(
+                    f"node {k!r} must appear in all of r_th_kw/p_fixed_w/k_per_k/t_ref_c/t0_c"
+                )
+            if _num(r_th_kw[k], f"r_th_kw[{k}]") <= 0:
+                raise RunnerError(f"r_th_kw[{k}] must be > 0")
+        ta = _num(t_amb_c, "t_amb_c")
+        if _num(tol, "tol") <= 0:
+            raise RunnerError("tol must be > 0")
+        if _num(max_pass, "max_pass") < 1:
+            raise RunnerError("max_pass must be >= 1")
+        if _num(relax, "relax") <= 0 or _num(relax, "relax") > 1.0:
+            raise RunnerError("relax must be in (0, 1]")
+        if _num(t_abort_c, "t_abort_c") <= 0:
+            raise RunnerError("t_abort_c must be > 0")
+
+        rth = {k: float(r_th_kw[k]) for k in keys}
+        pfix = {k: float(p_fixed_w[k]) for k in keys}
+        kk = {k: float(k_per_k[k]) for k in keys}
+        tref = {k: float(t_ref_c[k]) for k in keys}
+
+        def thermal(P: dict) -> dict:
+            return {k: ta + rth[k] * P.get(k, 0.0) for k in keys}
+
+        def losses(T: dict) -> dict:
+            return {k: pfix[k] + kk[k] * (T.get(k, tref[k]) - tref[k]) for k in keys}
+
+        T0 = {k: float(t0_c[k]) for k in keys}
+        res = loop(
+            thermal,
+            losses,
+            T0,
+            tol=tol,
+            max_pass=max_pass,
+            relax=relax,
+            T_abort=t_abort_c,
+        )
+        return {
+            "ok": True,
+            "converged": bool(res["converged"]),
+            "reason": res["reason"],
+            "T": {k: float(v) for k, v in res["T"].items()},
+            "P": {k: float(v) for k, v in res["P"].items()},
+            "passes": int(res["passes"]),
+        }
+
+    @_logged
     def litz_winding_loss(
         self,
         n_strands: int,
@@ -2243,6 +2443,92 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
                 core_body,
                 facts,
                 esb_tol,
+            )
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def gatedrive_victim(
+        c_gs_f: float,
+        c_gd_f: float,
+        partner_dvdt_vps: float,
+        partner_v_swing_v: float,
+        r_gint_ohm: float = 0.0,
+        r_off_ohm: float = 1.0,
+        l_g_h: float = 0.0,
+        l_cs_h: float = 0.0,
+        v_off_v: float = 0.0,
+        r_clamp_ohm: float | None = None,
+        i_clamp_a: float | None = None,
+        t_after_s: float | None = None,
+        partner_didt_a_per_s: float | None = None,
+        partner_current_a: float | None = None,
+        edge: str = "turn_on",
+        n_out: int = 4000,
+    ) -> dict[str, Any]:
+        """Victim gate-loop crosstalk via lepy.gatedrive (card gate-drive, victim model).
+
+        Simulates the OFF gate of a half-bridge during the partner's switching edge (dv/dt drain
+        swing via partner_dvdt_vps / partner_v_swing_v, optional di/dt component; edge 'turn_on' =
+        rising drain - the classic victim re-turn-on crosstalk, 'turn_off' = falling).
+        GateLoop params: c_gs_f, c_gd_f, r_gint_ohm, r_off_ohm, l_g_h / l_cs_h, v_off_v, and the
+        Miller clamp r_clamp_ohm / i_clamp_a (a clamp must lower the peak). Returns the internal
+        v_gs peak/valley (channel-relevant) - the crosstalk that can re-turn-on the victim.
+        Pure Python (no Elmer)."""
+        try:
+            return t.gatedrive_victim(
+                c_gs_f,
+                c_gd_f,
+                partner_dvdt_vps,
+                partner_v_swing_v,
+                r_gint_ohm,
+                r_off_ohm,
+                l_g_h,
+                l_cs_h,
+                v_off_v,
+                r_clamp_ohm,
+                i_clamp_a,
+                t_after_s,
+                partner_didt_a_per_s,
+                partner_current_a,
+                edge,
+                n_out,
+            )
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def thermal_electrothermal(
+        r_th_kw: dict,
+        p_fixed_w: dict,
+        k_per_k: dict,
+        t_ref_c: dict,
+        t_amb_c: float,
+        t0_c: dict,
+        tol: float = 0.2,
+        max_pass: int = 20,
+        relax: float = 1.0,
+        t_abort_c: float = 400.0,
+    ) -> dict[str, Any]:
+        """Electro-thermal fixed point via lepy.thermal.electrothermal.loop (cell-thermal stage 5).
+
+        Per-node model: T = t_amb_c + r_th_kw*P and P = p_fixed_w + k_per_k*(T - t_ref_c) - the
+        linear T-dependent loss captures SiC R_DS(on) rising with temperature. t0_c: starting
+        temperatures; tol/max_pass/relax control the successive-substitution convergence. Thermal
+        RUN-AWAY is a RESULT (converged False with a reason), never an error. Returns converged,
+        reason, final T and P per node, and pass count."""
+        try:
+            return t.thermal_electrothermal(
+                r_th_kw,
+                p_fixed_w,
+                k_per_k,
+                t_ref_c,
+                t_amb_c,
+                t0_c,
+                tol,
+                max_pass,
+                relax,
+                t_abort_c,
             )
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
