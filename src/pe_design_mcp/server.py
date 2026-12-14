@@ -1220,6 +1220,155 @@ class Tools:
         }
 
     @_logged
+    def thermal_spreading(
+        self,
+        a_m: float,
+        b_m: float,
+        h_bottom: float,
+        stack: list[dict],
+        sources: list[dict],
+        targets: list[dict] | None = None,
+        nterms: int = 200,
+        converged: bool = True,
+        rtol: float = 1e-3,
+        via_k: dict | None = None,
+    ):
+        """Layered-plate spreading resistance via lepy.thermal.spreading (cards thermal-stack, plate-spreading).
+
+        a_m/b_m: plate size (m); h_bottom: bottom film coefficient (W/(m2 K), > 0). stack: top ->
+        bottom, each entry one of {kind: layer, t_m, k, k_xy?}, {kind: contact, r_m2k_w},
+        {kind: solder, t_m?, void?}, {kind: tim, blt_m, k, r_contact_m2k_w?},
+        {kind: pcb, t_m, cu_fraction?, via?{pitch, d_drill, t_plate}, k_board?, k_board_xy?}.
+        sources/targets: [{xc, yc, c, d}] (m) uniform heat sources, targets default = sources.
+        Returns the R matrix (K/W, mean excess over target i per W over source j), the single-
+        source spreading breakdown (R_1d, R_s) when len(sources) == 1, and via_field_k (W/(m K))
+        when the via_k query is given. converged: term-doubling until relative change < rtol."""
+        from lepy.thermal.layers import pcb_layer, solder, tim, via_field_k
+        from lepy.thermal.spreading import (
+            Contact,
+            Layer,
+            Rect,
+            rmatrix,
+            rmatrix_converged,
+            spreading_resistance,
+        )
+
+        def _num(v, what):
+            try:
+                f = float(v)
+            except (TypeError, ValueError) as e:
+                raise RunnerError(f"{what} must be a number, got {v!r}") from e
+            if not np.isfinite(f):
+                raise RunnerError(f"{what} must be finite, got {v!r}")
+            return f
+
+        a, b = _num(a_m, "a_m"), _num(b_m, "b_m")
+        h = _num(h_bottom, "h_bottom")
+        if a <= 0 or b <= 0 or h <= 0:
+            raise RunnerError("a_m, b_m, h_bottom must all be > 0")
+        nt = int(_num(nterms, "nterms"))
+        if nt < 1:
+            raise RunnerError("nterms must be >= 1")
+        if _num(rtol, "rtol") <= 0:
+            raise RunnerError("rtol must be > 0")
+        if not stack:
+            raise RunnerError("stack must be a non-empty list")
+        st = []
+        for i, x in enumerate(stack):
+            kind = str(x.get("kind", ""))
+            name = str(x.get("name", ""))
+            if kind == "layer":
+                t = _num(x.get("t_m"), f"stack {i} t_m")
+                k = _num(x.get("k"), f"stack {i} k")
+                kxy = x.get("k_xy")
+                if (
+                    t <= 0
+                    or k <= 0
+                    or (kxy is not None and _num(kxy, f"stack {i} k_xy") <= 0)
+                ):
+                    raise RunnerError(f"stack {i}: t_m/k/k_xy must be > 0")
+                st.append(Layer(t, k, None if kxy is None else float(kxy), name))
+            elif kind == "contact":
+                r = _num(x.get("r_m2k_w"), f"stack {i} r_m2k_w")
+                if r <= 0:
+                    raise RunnerError(f"stack {i}: r_m2k_w must be > 0")
+                st.append(Contact(r, name))
+            elif kind == "solder":
+                t = _num(x.get("t_m", 100e-6), f"stack {i} t_m")
+                void = _num(x.get("void", 0.0), f"stack {i} void")
+                if t <= 0 or not (0.0 <= void < 1.0):
+                    raise RunnerError(f"stack {i}: solder t_m > 0 and 0 <= void < 1")
+                st.append(solder(t, void, name=name))
+            elif kind == "tim":
+                blt = _num(x.get("blt_m"), f"stack {i} blt_m")
+                k = _num(x.get("k"), f"stack {i} k")
+                rc = _num(x.get("r_contact_m2k_w", 0.0), f"stack {i} r_contact_m2k_w")
+                if blt <= 0 or k <= 0 or rc < 0:
+                    raise RunnerError(
+                        f"stack {i}: tim blt_m/k > 0, r_contact_m2k_w >= 0"
+                    )
+                st.extend(tim(blt, k, rc, name=name))
+            elif kind == "pcb":
+                t = _num(x.get("t_m"), f"stack {i} t_m")
+                cf = _num(x.get("cu_fraction", 0.0), f"stack {i} cu_fraction")
+                via = x.get("via")
+                if t <= 0 or not (0.0 <= cf <= 1.0):
+                    raise RunnerError(
+                        f"stack {i}: pcb t_m > 0 and 0 <= cu_fraction <= 1"
+                    )
+                if via is not None:
+                    vp = _num(via.get("pitch"), f"stack {i} via.pitch")
+                    vd = _num(via.get("d_drill"), f"stack {i} via.d_drill")
+                    vt = _num(via.get("t_plate"), f"stack {i} via.t_plate")
+                    if vp <= 0 or vd <= 0 or vt <= 0:
+                        raise RunnerError(
+                            f"stack {i}: via pitch/d_drill/t_plate must be > 0"
+                        )
+                    via = {"pitch": vp, "d_drill": vd, "t_plate": vt}
+                st.append(pcb_layer(t, cf, via, name=name))
+            else:
+                raise RunnerError(f"stack {i}: unknown kind {kind!r}")
+
+        def _rects(entries, what):
+            if not entries:
+                raise RunnerError(f"{what} must be a non-empty list")
+            out = []
+            for j, x in enumerate(entries):
+                xc, yc, c, d = (
+                    _num(x.get(q), f"{what} {j} {q}") for q in ("xc", "yc", "c", "d")
+                )
+                if c <= 0 or d <= 0:
+                    raise RunnerError(f"{what} {j}: c/d must be > 0")
+                if xc < 0 or xc > a or yc < 0 or yc > b:
+                    raise RunnerError(f"{what} {j}: source centre outside the plate")
+                out.append(Rect(xc, yc, c, d, str(x.get("name", ""))))
+            return out
+
+        src = _rects(sources, "sources")
+        tgt = None if targets is None else _rects(targets, "targets")
+        if converged:
+            R, n_used = rmatrix_converged(a, b, st, h, src, tgt, nterms=nt, rtol=rtol)
+        else:
+            R, n_used = rmatrix(a, b, st, h, src, tgt, nterms=nt), nt
+        out: dict = {
+            "ok": True,
+            "R_thermal_kpw": [[float(x) for x in row] for row in np.atleast_2d(R)],
+            "nterms_used": int(n_used),
+        }
+        if len(src) == 1:
+            _Rt, R1, Rs = spreading_resistance(a, b, st, h, src[0], nterms=nt)
+            out["R_1d_kpw"] = float(R1)
+            out["R_s_kpw"] = float(Rs)
+        if via_k is not None:
+            vp = _num(via_k.get("pitch"), "via_k.pitch")
+            vd = _num(via_k.get("d_drill"), "via_k.d_drill")
+            vt = _num(via_k.get("t_plate"), "via_k.t_plate")
+            if vp <= 0 or vd <= 0 or vt <= 0:
+                raise RunnerError("via_k pitch/d_drill/t_plate must be > 0")
+            out["via_field_k_w_per_m_k"] = float(via_field_k(vp, vd, vt))
+        return out
+
+    @_logged
     def litz_winding_loss(
         self,
         n_strands: int,
@@ -2943,6 +3092,43 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         try:
             return t.magnetics_foil_loss(
                 layers, i_p_a, f_hz, l_m, b_m, rho, n_turns_p, n_s, mode
+            )
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def thermal_spreading(
+        a_m: float,
+        b_m: float,
+        h_bottom: float,
+        stack: list[dict],
+        sources: list[dict],
+        targets: list[dict] | None = None,
+        nterms: int = 200,
+        converged: bool = True,
+        rtol: float = 1e-3,
+        via_k: dict | None = None,
+    ) -> dict[str, Any]:
+        """Layered-plate spreading resistance via lepy.thermal.spreading (cards thermal-stack, plate-spreading).
+
+        a_m/b_m plate size (m); h_bottom bottom film coefficient (W/(m2 K), > 0). stack top -> bottom:
+        {kind: layer, t_m, k, k_xy?}, {kind: contact, r_m2k_w}, {kind: solder, t_m?, void?},
+        {kind: tim, blt_m, k, r_contact_m2k_w?}, {kind: pcb, t_m, cu_fraction?, via?{pitch, d_drill,
+        t_plate}}. sources/targets [{xc, yc, c, d}] (m), targets default = sources. Returns the R
+        matrix (K/W) plus, for one source, the R_1d/R_s spreading breakdown; via_k query returns the
+        via-field effective k (W/(m K)). converged: term-doubling until relative change < rtol."""
+        try:
+            return t.thermal_spreading(
+                a_m,
+                b_m,
+                h_bottom,
+                stack,
+                sources,
+                targets,
+                nterms,
+                converged,
+                rtol,
+                via_k,
             )
         except RunnerError as e:
             return {"ok": False, "error": str(e)}

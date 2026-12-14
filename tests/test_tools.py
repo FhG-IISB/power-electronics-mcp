@@ -718,6 +718,174 @@ def test_magnetics_foil_loss_rejects_invalid_inputs(label, kwargs):
         T.magnetics_foil_loss(**base)
 
 
+def test_thermal_spreading_full_coverage_equals_1d():
+    # source covering the whole plate: the R matrix must reduce to the 1D sum
+    # (t1/k1 + r_contact + t2/k2 + 1/h) / (a*b) - independent of the eigenfunction
+    # series.
+    a, b = 0.04, 0.03
+    stack = [
+        {"kind": "layer", "t_m": 1e-3, "k": 385.0},
+        {"kind": "contact", "r_m2k_w": 1e-5},
+        {"kind": "layer", "t_m": 3e-3, "k": 200.0},
+    ]
+    r = T.thermal_spreading(
+        a, b, 1000.0, stack, [{"xc": a / 2, "yc": b / 2, "c": a, "d": b}]
+    )
+    assert r["ok"] is True
+    expect = (1e-3 / 385.0 + 1e-5 + 3e-3 / 200.0 + 1e-3) / (a * b)
+    assert r["R_thermal_kpw"][0][0] == pytest.approx(expect, rel=1e-9)
+    # spreading breakdown: R_1d is the Z(0)/(ab) term (incl. the 1/h sink), R_s the excess
+    assert r["R_1d_kpw"] == pytest.approx(expect, rel=1e-9)
+    assert r["R_s_kpw"] == pytest.approx(0.0, abs=1e-12)
+
+
+def test_thermal_spreading_muzychka_single_layer():
+    # closed-form series of Muzychka eq. 20/28 for one isotropic layer (independent
+    # of the solver's own eigenfunction sum).
+    a, b, t, k, h = 0.05, 0.04, 4e-3, 150.0, 800.0
+    Xc, Yc, c, d, Q = 0.018, 0.022, 0.012, 0.008, 1.0
+    lam = np.arange(1, 401) * np.pi / a
+    dl = np.arange(1, 401) * np.pi / b
+    phi = lambda z: (
+        (z * np.sinh(z * t) + h / k * np.cosh(z * t))
+        / (z * np.cosh(z * t) + h / k * np.sinh(z * t))
+    )
+    Am = (
+        2
+        * Q
+        * (np.sin((2 * Xc + c) / 2 * lam) - np.sin((2 * Xc - c) / 2 * lam))
+        / (a * b * c * k * lam**2 * phi(lam))
+    )
+    An = (
+        2
+        * Q
+        * (np.sin((2 * Yc + d) / 2 * dl) - np.sin((2 * Yc - d) / 2 * dl))
+        / (a * b * d * k * dl**2 * phi(dl))
+    )
+    L, D = np.meshgrid(lam, dl, indexing="ij")
+    B = np.sqrt(L**2 + D**2)
+    Amn = (
+        16
+        * Q
+        * np.cos(L * Xc)
+        * np.sin(L * c / 2)
+        * np.cos(D * Yc)
+        * np.sin(D * d / 2)
+        / (a * b * c * d * k * B * L * D * phi(B))
+    )
+    th = Q / (a * b) * (t / k + 1 / h)
+    th += 2 * np.sum(Am * np.cos(lam * Xc) * np.sin(lam * c / 2) / (lam * c))
+    th += 2 * np.sum(An * np.cos(dl * Yc) * np.sin(dl * d / 2) / (dl * d))
+    th += 4 * np.sum(
+        Amn
+        * np.cos(D * Yc)
+        * np.sin(D * d / 2)
+        * np.cos(L * Xc)
+        * np.sin(L * c / 2)
+        / (L * c * D * d)
+    )
+    r = T.thermal_spreading(
+        a,
+        b,
+        h,
+        [{"kind": "layer", "t_m": t, "k": k}],
+        [{"xc": Xc, "yc": Yc, "c": c, "d": d}],
+        nterms=400,
+        converged=False,
+    )
+    assert r["ok"] is True
+    assert r["R_thermal_kpw"][0][0] == pytest.approx(th, rel=1e-9)
+
+
+def test_thermal_spreading_orthotropic_and_convergence():
+    # orthotropic layer must equal the scaled isotropic one, and the converged run
+    # must be symmetric (reciprocity) with self > mutual > 0.
+    a, b = 0.05, 0.04
+    st = [
+        {"kind": "layer", "t_m": 70e-6, "k": 385.0},
+        {"kind": "layer", "t_m": 0.5e-3, "k": 3.0},
+        {"kind": "layer", "t_m": 5e-3, "k": 200.0},
+    ]
+    src = [
+        {"xc": 0.015, "yc": 0.02, "c": 0.01, "d": 0.01},
+        {"xc": 0.035, "yc": 0.018, "c": 0.01, "d": 0.012},
+    ]
+    R = np.asarray(
+        T.thermal_spreading(a, b, 1500.0, st, src, converged=True, rtol=1e-4)[
+            "R_thermal_kpw"
+        ]
+    )
+    assert np.allclose(R, R.T, rtol=1e-6)
+    assert R[0, 0] > R[0, 1] > 0
+    # orthotropic vs scaled-isotropic on the same query point
+    r1 = T.thermal_spreading(
+        a,
+        b,
+        500.0,
+        [{"kind": "layer", "t_m": 1.6e-3, "k": 0.3, "k_xy": 20.0}],
+        [{"xc": a / 2, "yc": b / 2, "c": a, "d": b}],
+    )
+    r2 = T.thermal_spreading(
+        a,
+        b,
+        500.0,
+        [
+            {
+                "kind": "layer",
+                "t_m": 1.6e-3 * math.sqrt(20.0 / 0.3),
+                "k": math.sqrt(0.3 * 20.0),
+            }
+        ],
+        [{"xc": a / 2, "yc": b / 2, "c": a, "d": b}],
+    )
+    assert r1["R_thermal_kpw"][0][0] == pytest.approx(
+        r2["R_thermal_kpw"][0][0], rel=1e-9
+    )
+
+
+def test_thermal_spreading_via_field_k():
+    r = T.thermal_spreading(
+        0.05,
+        0.04,
+        1000.0,
+        [{"kind": "layer", "t_m": 1e-3, "k": 385.0}],
+        [{"xc": 0.025, "yc": 0.02, "c": 0.02, "d": 0.02}],
+        via_k={"pitch": 1e-3, "d_drill": 0.3e-3, "t_plate": 25e-6},
+    )
+    assert r["ok"] is True
+    assert 9.0 < r["via_field_k_w_per_m_k"] < 12.0
+
+
+@pytest.mark.parametrize(
+    "label,kwargs",
+    [
+        ("empty stack", {"stack": []}),
+        ("bad kind", {"stack": [{"kind": "warp", "t_m": 1e-3, "k": 5.0}]}),
+        ("nonpositive plate", {"a_m": 0.0}),
+        ("nonpositive thickness", {"stack": [{"kind": "layer", "t_m": 0.0, "k": 5.0}]}),
+        (
+            "source outside plate",
+            {"sources": [{"xc": 1.0, "yc": 0.02, "c": 0.01, "d": 0.01}]},
+        ),
+        (
+            "bad via query",
+            {"via_k": {"pitch": -1e-3, "d_drill": 0.3e-3, "t_plate": 25e-6}},
+        ),
+    ],
+)
+def test_thermal_spreading_rejects_invalid_inputs(label, kwargs):
+    base = {
+        "a_m": 0.05,
+        "b_m": 0.04,
+        "h_bottom": 1000.0,
+        "stack": [{"kind": "layer", "t_m": 1e-3, "k": 385.0}],
+        "sources": [{"xc": 0.025, "yc": 0.02, "c": 0.02, "d": 0.02}],
+    }
+    base.update(kwargs)
+    with pytest.raises(RunnerError):
+        T.thermal_spreading(**base)
+
+
 def test_elmer_magnetics_persists_outdir(tmp_path):
     # axisym run with out_dir: the mesh + summaries are written OUTSIDE the KB
     out = tmp_path / "run"
