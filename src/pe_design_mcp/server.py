@@ -1887,6 +1887,247 @@ class Tools:
         )
 
     @_logged
+    def dab_modulation(
+        self,
+        mode: str,
+        v1_v: float,
+        v2_v: float,
+        n: float,
+        l_uh: float,
+        f_hz: float,
+        a1_deg: float | list | None = 0.0,
+        a2_deg: float | list | None = 0.0,
+        phi_rad: float | list | None = None,
+        q_a: float | None = None,
+        core_alpha: float = 1.4,
+        core_beta: float = 2.6,
+        full: bool = False,
+        nh: int = 50,
+        p_target_w: float | list | None = None,
+        family: str = "TPS",
+        objective: str = "Irms",
+    ):
+        """Level-1 DAB modulation analysis via lepy.dab.modulation (card dab-modulation).
+
+        All modes take the converter point (v1_v, v2_v, n, l_uh, f_hz; L_sigma primary-referred,
+        normalised d = n*V2/V1, P_b = V1^2/(8 f L), I_b = V1/(8 f L)).
+        mode 'evaluate': a1_deg/a2_deg/phi_rad (scalars or equal-length lists) -> physical metrics
+        (P_w, P2_w, Irms_a, Ipk_a, backflow per side, DC-side rms/avg, capacitor rms, per-edge ZVS
+        switching currents i_zvs_a, dlam_wb, dimensionless core_idx; zvs_n/zvs_all/zvs_min when
+        q_a is given; theta/i_a/v1_v/v2_v waveforms when full).
+        mode 'harmonics': odd current harmonics h = 1, 3, ... with amplitudes i_h_a (A).
+        mode 'sps_phi': p_target_w -> closed-form SPS phase (lower branch; raises beyond the SPS
+        maximum d*P_b). mode 'optimise': p_target_w (scalar or list), family (SPS/EPS1/EPS2/DPS/
+        TPS), objective (Irms/Ipk/back/back1/back2/Iin_rms/Iout_rms/Icin_rms/Icout/zvs) -> the
+        optimised angles and metrics at the target power (multi-start grid + SLSQP polish)."""
+        from lepy.dab import modulation as M
+
+        def _num(v, what):
+            try:
+                f = float(v)
+            except (TypeError, ValueError) as e:
+                raise RunnerError(f"{what} must be a number, got {v!r}") from e
+            if not np.isfinite(f):
+                raise RunnerError(f"{what} must be finite, got {v!r}")
+            return f
+
+        def _ang(v, what, allow_list=True):
+            if v is None:
+                raise RunnerError(f"{what} is required for mode {mode!r}")
+            if isinstance(v, (list, tuple)):
+                if not v:
+                    raise RunnerError(f"{what} must be a non-empty list or a scalar")
+                a = np.asarray([_num(x, what) for x in v], float)
+            else:
+                a = np.asarray([_num(v, what)], float)
+            return a
+
+        v1, v2, nn, ll, ff = (
+            _num(v1_v, "v1_v"),
+            _num(v2_v, "v2_v"),
+            _num(n, "n"),
+            _num(l_uh, "l_uh"),
+            _num(f_hz, "f_hz"),
+        )
+        if v1 <= 0 or v2 <= 0 or nn <= 0 or ll <= 0 or ff <= 0:
+            raise RunnerError("v1_v, v2_v, n, l_uh, f_hz must all be > 0")
+        d = nn * v2 / v1
+        p_b = v1 * v1 / (8 * ff * ll * 1e-6)
+        i_b = v1 / (8 * ff * ll * 1e-6)
+        omega = 2 * np.pi * ff
+
+        def _out(v, scale=1.0):
+            a = np.asarray(v, float)
+            vals = [float(x * scale) for x in a.reshape(-1)]
+            return vals[0] if len(vals) == 1 else vals
+
+        def _angles():
+            a1, a2, phi = (
+                _ang(a1_deg, "a1_deg"),
+                _ang(a2_deg, "a2_deg"),
+                _ang(phi_rad, "phi_rad"),
+            )
+            try:
+                np.broadcast_arrays(a1, a2, phi)
+            except ValueError as e:
+                raise RunnerError(
+                    f"a1_deg/a2_deg/phi_rad must broadcast together: {e}"
+                ) from e
+            if not (
+                np.all(a1 >= 0)
+                and np.all(a1 <= np.pi)
+                and np.all(a2 >= 0)
+                and np.all(a2 <= np.pi)
+                and np.all(phi >= 0)
+                and np.all(phi <= np.pi)
+            ):
+                raise RunnerError("a1/a2/phi must be within [0, pi]")
+            return a1, a2, phi
+
+        if mode == "evaluate":
+            a1, a2, phi = _angles()
+            q = None if q_a is None else _num(q_a, "q_a") / i_b
+            if q is not None and q < 0:
+                raise RunnerError("q_a must be >= 0")
+            r = M.evaluate(
+                d,
+                a1,
+                a2,
+                phi,
+                q=q,
+                core_alpha=_num(core_alpha, "core_alpha"),
+                core_beta=_num(core_beta, "core_beta"),
+                full=bool(full),
+            )
+            out = {
+                "ok": True,
+                "P_w": _out(r["P"], p_b),
+                "P2_w": _out(r["P2"], p_b),
+                "Irms_a": _out(r["Irms"], i_b),
+                "Ipk_a": _out(r["Ipk"], i_b),
+                "back1_w": _out(r["back1"], p_b),
+                "back2_w": _out(r["back2"], p_b),
+                "Iin_rms_a": _out(r["Iin_rms"], i_b),
+                "Iout_rms_a": _out(r["Iout_rms"], i_b),
+                "Iin_avg_a": _out(r["Iin_avg"], i_b),
+                "Iout_avg_a": _out(r["Iout_avg"], i_b),
+                "Icin_rms_a": _out(r["Icin_rms"], i_b),
+                "Icout_rms_a": _out(r["Icout_rms"], i_b),
+                "i_zvs_a": _out(r["i_zvs"], i_b),
+                "dlam_wb": _out(r["dlam"], v1 / omega),
+                "core_idx": _out(r["core_idx"]),
+            }
+            if q is not None:
+                out["zvs_n"] = _out(r["zvs_n"])
+                out["zvs_all"] = [bool(x) for x in np.asarray(r["zvs_all"]).reshape(-1)]
+                out["zvs_min_a"] = _out(r["zvs_min"], i_b)
+            if full:
+                out["theta"] = _out(r["theta"])
+                out["i_a"] = _out(r["i"], i_b)
+                out["v1_v"] = _out(r["v1"], v1)
+                out["v2_v"] = _out(r["v2"], v1)
+            return out
+        if mode == "harmonics":
+            a1, a2, phi = _angles()
+            if not (a1.size == 1 and a2.size == 1 and phi.size == 1):
+                raise RunnerError(
+                    "harmonics evaluates a single point - pass scalar angles"
+                )
+            if int(_num(nh, "nh")) < 1:
+                raise RunnerError("nh must be >= 1")
+            h, A = M.harmonics(
+                d, float(a1[0]), float(a2[0]), float(phi[0]), nh=int(_num(nh, "nh"))
+            )
+            return {
+                "ok": True,
+                "h": [int(x) for x in np.asarray(h).reshape(-1)],
+                "i_h_a": _out(A, i_b),
+            }
+        if mode == "sps_phi":
+            if p_target_w is None:
+                raise RunnerError("p_target_w is required for mode 'sps_phi'")
+            pt = (
+                [p_target_w]
+                if not isinstance(p_target_w, (list, tuple))
+                else p_target_w
+            )
+            if not pt:
+                raise RunnerError("p_target_w must be a non-empty list or a scalar")
+            pbase = [_num(x, "p_target_w") / p_b for x in pt]
+            for x in pbase:
+                if x > d:
+                    raise RunnerError(
+                        f"p_target_w {x * p_b:.1f} W exceeds the SPS maximum {d * p_b:.1f} W"
+                    )
+            phi = M.sps_phi(np.asarray(d), np.asarray(pbase))
+            phis = [float(x) for x in np.asarray(phi).reshape(-1)]
+            return {"ok": True, "phi_rad": phis[0] if len(phis) == 1 else phis}
+        if mode == "optimise":
+            if p_target_w is None:
+                raise RunnerError("p_target_w is required for mode 'optimise'")
+            pt = (
+                [p_target_w]
+                if not isinstance(p_target_w, (list, tuple))
+                else p_target_w
+            )
+            if not pt:
+                raise RunnerError("p_target_w must be a non-empty list or a scalar")
+            if family not in M.FAMILIES:
+                raise RunnerError(
+                    f"family must be one of {list(M.FAMILIES)}, got {family!r}"
+                )
+            valid_obj = {
+                "Irms",
+                "Ipk",
+                "back",
+                "back1",
+                "back2",
+                "Iin_rms",
+                "Iout_rms",
+                "Icin_rms",
+                "Icout",
+                "zvs",
+            }
+            if objective not in valid_obj:
+                raise RunnerError(
+                    f"objective must be one of {sorted(valid_obj)}, got {objective!r}"
+                )
+            pbase = np.asarray([_num(x, "p_target_w") / p_b for x in pt], float)
+            q = 0.0 if q_a is None else _num(q_a, "q_a") / i_b
+            if q < 0:
+                raise RunnerError("q_a must be >= 0")
+            o = M.optimise(d, pbase, family, objective=objective, q=q)
+            if not bool(np.all(o["ok"])):
+                raise RunnerError(
+                    "optimise did not find a feasible modulation for the target power"
+                )
+            T = len(pbase)
+            res = {
+                "ok": True,
+                "family": family,
+                "a1_deg": [
+                    float(np.rad2deg(x)) for x in np.asarray(o["a1"]).reshape(-1)
+                ],
+                "a2_deg": [
+                    float(np.rad2deg(x)) for x in np.asarray(o["a2"]).reshape(-1)
+                ],
+                "phi_rad": [float(x) for x in np.asarray(o["phi"]).reshape(-1)],
+                "P_w": _out(o["P"], p_b),
+                "Irms_a": _out(o["Irms"], i_b),
+                "Ipk_a": _out(o["Ipk"], i_b),
+                "Iin_rms_a": _out(o["Iin_rms"], i_b),
+                "Icout_rms_a": _out(o["Icout_rms"], i_b),
+                "core_idx": _out(o["core_idx"]),
+            }
+            if T == 1:
+                for k in ("a1_deg", "a2_deg", "phi_rad"):
+                    res[k] = res[k][0]
+            return res
+        raise RunnerError(
+            f"mode must be one of evaluate/harmonics/sps_phi/optimise, got {mode!r}"
+        )
+
+    @_logged
     def litz_winding_loss(
         self,
         n_strands: int,
@@ -3749,6 +3990,59 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         try:
             return t.magnetics_partial_l(
                 kind, bar, bar_a, bar_b, l_m, d_m, w_m, t_m, gap_m, stacked
+            )
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def dab_modulation(
+        mode: str,
+        v1_v: float,
+        v2_v: float,
+        n: float,
+        l_uh: float,
+        f_hz: float,
+        a1_deg: float | list | None = 0.0,
+        a2_deg: float | list | None = 0.0,
+        phi_rad: float | list | None = None,
+        q_a: float | None = None,
+        core_alpha: float = 1.4,
+        core_beta: float = 2.6,
+        full: bool = False,
+        nh: int = 50,
+        p_target_w: float | list | None = None,
+        family: str = "TPS",
+        objective: str = "Irms",
+    ) -> dict[str, Any]:
+        """Level-1 DAB modulation analysis via lepy.dab.modulation (card dab-modulation).
+
+        Converter point (v1_v, v2_v, n, l_uh, f_hz); normalised d = n*V2/V1, P_b = V1^2/(8 f L),
+        I_b = V1/(8 f L). mode 'evaluate': a1_deg/a2_deg/phi_rad (scalars or equal-length lists)
+        -> P_w, P2_w, Irms_a, Ipk_a, backflow, DC-side and capacitor rms, per-edge ZVS switching
+        currents, dlam_wb, core_idx (zvs_n/zvs_all/zvs_min_a with q_a; waveforms with full).
+        mode 'harmonics': odd current harmonics h and i_h_a. mode 'sps_phi': p_target_w -> SPS
+        phase (lower branch; raises beyond d*P_b). mode 'optimise': p_target_w, family (SPS/EPS1/
+        EPS2/DPS/TPS), objective (Irms/Ipk/back/back1/back2/Iin_rms/Iout_rms/Icin_rms/Icout/zvs)
+        -> optimised angles + metrics at the target power (multi-start grid + SLSQP polish)."""
+        try:
+            return t.dab_modulation(
+                mode,
+                v1_v,
+                v2_v,
+                n,
+                l_uh,
+                f_hz,
+                a1_deg,
+                a2_deg,
+                phi_rad,
+                q_a,
+                core_alpha,
+                core_beta,
+                full,
+                nh,
+                p_target_w,
+                family,
+                objective,
             )
         except RunnerError as e:
             return {"ok": False, "error": str(e)}

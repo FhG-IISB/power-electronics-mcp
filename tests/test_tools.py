@@ -1765,6 +1765,225 @@ def test_magnetics_partial_l_rejects_invalid_inputs(label, kwargs):
         T.magnetics_partial_l(**kwargs)
 
 
+def test_dab_modulation_sps_closed_form_and_roundtrip():
+    # level-1 SPS: P/P_b = 4 d phi(pi - phi)/pi^2 with P_b = V1^2/(8 f L). At
+    # V1=V2=400, n=1, L=30 uH, f=100 kHz: P_b = 6666.67 W, phi=pi/4 -> 0.75*P_b.
+    kw = {
+        "v1_v": 400.0,
+        "v2_v": 400.0,
+        "n": 1.0,
+        "l_uh": 30.0,
+        "f_hz": 100e3,
+        "a1_deg": 0.0,
+        "a2_deg": 0.0,
+    }
+    r = T.dab_modulation(mode="evaluate", **kw, phi_rad=np.pi / 4)
+    assert r["ok"] is True
+    p_b = 400.0**2 / (8 * 100e3 * 30e-6)
+    assert r["P_w"] == pytest.approx(0.75 * p_b, rel=1e-9)
+    # sps_phi inverse: requesting 3000 W must give a phi that reproduces it
+    rp = T.dab_modulation(mode="sps_phi", **kw, p_target_w=3000.0)
+    assert rp["ok"] is True
+    assert 0.3 < rp["phi_rad"] < 0.5
+    r2 = T.dab_modulation(mode="evaluate", **kw, phi_rad=rp["phi_rad"])
+    assert r2["P_w"] == pytest.approx(3000.0, rel=1e-9)
+
+
+def test_dab_modulation_mirror_symmetry():
+    # d <-> 1/d with a1 <-> a2: same physical P and Irms (the base rescales by
+    # d^2 / d respectively, cancelling the converter swap)
+    a = {"v1_v": 400.0, "v2_v": 280.0, "n": 1.0, "l_uh": 30.0, "f_hz": 100e3}
+    r = T.dab_modulation(mode="evaluate", **a, a1_deg=0.4, a2_deg=0.9, phi_rad=0.5)
+    m = T.dab_modulation(
+        mode="evaluate",
+        v1_v=280.0,
+        v2_v=400.0,
+        n=1.0,
+        l_uh=30.0,
+        f_hz=100e3,
+        a1_deg=0.9,
+        a2_deg=0.4,
+        phi_rad=0.5,
+    )
+    assert r["ok"] is True and m["ok"] is True
+    assert m["P_w"] == pytest.approx(r["P_w"], rel=1e-6)
+    assert m["Irms_a"] == pytest.approx(r["Irms_a"], rel=1e-6)
+
+
+def test_dab_modulation_optimise_tps_beats_sps():
+    # d = 1.6, p = 0.1 base: TPS optimised for min Irms must meet the power and
+    # beat SPS by >= 50 % Irms (lepy test_dab_modulation V3)
+    v1, v2, n, l, f = 400.0, 640.0, 1.0, 30.0, 100e3
+    p_b = v1**2 / (8 * f * l * 1e-6)
+    p_t = 0.1 * p_b
+    o = T.dab_modulation(
+        mode="optimise",
+        v1_v=v1,
+        v2_v=v2,
+        n=n,
+        l_uh=l,
+        f_hz=f,
+        p_target_w=p_t,
+        family="TPS",
+        objective="Irms",
+    )
+    assert o["ok"] is True
+    assert o["P_w"] == pytest.approx(p_t, rel=1e-3)
+    s = T.dab_modulation(
+        mode="sps_phi", v1_v=v1, v2_v=v2, n=n, l_uh=l, f_hz=f, p_target_w=p_t
+    )
+    s_ev = T.dab_modulation(
+        mode="evaluate",
+        v1_v=v1,
+        v2_v=v2,
+        n=n,
+        l_uh=l,
+        f_hz=f,
+        a1_deg=0.0,
+        a2_deg=0.0,
+        phi_rad=s["phi_rad"],
+    )
+    assert o["Irms_a"] < 0.5 * s_ev["Irms_a"]
+    # harmonics: odd orders only, positive amplitudes
+    h = T.dab_modulation(
+        mode="harmonics",
+        v1_v=v1,
+        v2_v=v2,
+        n=n,
+        l_uh=l,
+        f_hz=f,
+        a1_deg=0.0,
+        a2_deg=0.0,
+        phi_rad=0.5,
+        nh=5,
+    )
+    assert h["ok"] is True and h["h"] == [1, 3, 5, 7, 9]
+    assert all(x > 0 for x in h["i_h_a"])
+
+
+@pytest.mark.parametrize(
+    "label,kwargs",
+    [
+        ("bad mode", {"mode": "bogus", "v1_v": 400.0}),
+        (
+            "nonpositive v1",
+            {
+                "mode": "evaluate",
+                "v1_v": 0.0,
+                "v2_v": 400.0,
+                "n": 1.0,
+                "l_uh": 30.0,
+                "f_hz": 100e3,
+                "a1_deg": 0.0,
+                "a2_deg": 0.0,
+                "phi_rad": 0.5,
+            },
+        ),
+        (
+            "nonpositive l",
+            {
+                "mode": "evaluate",
+                "v1_v": 400.0,
+                "v2_v": 400.0,
+                "n": 1.0,
+                "l_uh": 0.0,
+                "f_hz": 100e3,
+                "a1_deg": 0.0,
+                "a2_deg": 0.0,
+                "phi_rad": 0.5,
+            },
+        ),
+        (
+            "bad n",
+            {
+                "mode": "evaluate",
+                "v1_v": 400.0,
+                "v2_v": 400.0,
+                "n": 0.0,
+                "l_uh": 30.0,
+                "f_hz": 100e3,
+                "a1_deg": 0.0,
+                "a2_deg": 0.0,
+                "phi_rad": 0.5,
+            },
+        ),
+        (
+            "phi out of range",
+            {
+                "mode": "evaluate",
+                "v1_v": 400.0,
+                "v2_v": 400.0,
+                "n": 1.0,
+                "l_uh": 30.0,
+                "f_hz": 100e3,
+                "a1_deg": 0.0,
+                "a2_deg": 0.0,
+                "phi_rad": 4.0,
+            },
+        ),
+        (
+            "mismatched lists",
+            {
+                "mode": "evaluate",
+                "v1_v": 400.0,
+                "v2_v": 400.0,
+                "n": 1.0,
+                "l_uh": 30.0,
+                "f_hz": 100e3,
+                "a1_deg": [0.0, 0.1, 0.2],
+                "a2_deg": [0.0, 0.2],
+                "phi_rad": 0.5,
+            },
+        ),
+        (
+            "sps beyond max",
+            {
+                "mode": "sps_phi",
+                "v1_v": 400.0,
+                "v2_v": 400.0,
+                "n": 1.0,
+                "l_uh": 30.0,
+                "f_hz": 100e3,
+                "p_target_w": 1.5 * 400.0**2 / (8 * 100e3 * 30e-6),
+            },
+        ),
+        (
+            "bad family",
+            {
+                "mode": "optimise",
+                "v1_v": 400.0,
+                "v2_v": 640.0,
+                "n": 1.0,
+                "l_uh": 30.0,
+                "f_hz": 100e3,
+                "p_target_w": 666.0,
+                "family": "XYZ",
+                "objective": "Irms",
+            },
+        ),
+        (
+            "bad objective",
+            {
+                "mode": "optimise",
+                "v1_v": 400.0,
+                "v2_v": 640.0,
+                "n": 1.0,
+                "l_uh": 30.0,
+                "f_hz": 100e3,
+                "p_target_w": 666.0,
+                "family": "TPS",
+                "objective": "bogus",
+            },
+        ),
+    ],
+)
+def test_dab_modulation_rejects_invalid_inputs(label, kwargs):
+    base = {"v1_v": 400.0, "v2_v": 400.0, "n": 1.0, "l_uh": 30.0, "f_hz": 100e3}
+    base.update(kwargs)
+    with pytest.raises(RunnerError):
+        T.dab_modulation(**base)
+
+
 def test_elmer_magnetics_persists_outdir(tmp_path):
     # axisym run with out_dir: the mesh + summaries are written OUTSIDE the KB
     out = tmp_path / "run"
