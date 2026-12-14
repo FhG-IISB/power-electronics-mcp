@@ -2328,6 +2328,238 @@ class Tools:
         }
 
     @_logged
+    def thermal_grid(
+        self,
+        boxes: list,
+        domain: list,
+        k: dict,
+        holes: list | None = None,
+        h_max_mm: float = 1.0,
+        dz_max_mm: float = 1.0,
+        flux: list | None = None,
+        source: list | None = None,
+        robin: list | None = None,
+        probes: list | None = None,
+        face_means: list | None = None,
+        solve_tol: float = 1e-4,
+        maxit: int = 60,
+    ):
+        """2.5D finite-volume thermal network via lepy.thermal.grid (card cell-thermal D-006).
+
+        COORDINATES IN mm (stackmesh convention - unlike most other tools). boxes: [{name, x0, x1,
+        y0, y1, z0, z1, nz?}] (nz: sub-layers across the box's z range); domain: [X0, X1, Y0, Y1,
+        Z0, Z1] mm; k: {name: W/(m K) or (kx, ky, kz) orthotropic}; holes: body names treated as
+        removed (default ['air']); h_max_mm/dz_max_mm: mesh refinement. BCs: flux [{body, side
+        (xmin..zmax), p_w, name?}], source [{body, p_w}] (volumetric), robin [{bodies: [names] |
+        '*', sides: [...], h (scalar or [[t_c, h]] table), t_ext_c, name}] (sides may include
+        'hole'). Returns the mean surface temperature of every flux face, the heat out per robin
+        face (q_w), probe temperatures, node count, iterations and the Picard convergence flag."""
+        from lepy.layout.stackmesh import Box
+        from lepy.thermal.grid import Grid
+
+        def _num(v, what):
+            try:
+                f = float(v)
+            except (TypeError, ValueError) as e:
+                raise RunnerError(f"{what} must be a number, got {v!r}") from e
+            if not np.isfinite(f):
+                raise RunnerError(f"{what} must be finite, got {v!r}")
+            return f
+
+        if len(domain) != 6:
+            raise RunnerError("domain must be [X0, X1, Y0, Y1, Z0, Z1]")
+        X0, X1, Y0, Y1, Z0, Z1 = (_num(x, "domain") for x in domain)
+        if not (X1 > X0 and Y1 > Y0 and Z1 > Z0):
+            raise RunnerError("domain must have positive extents")
+        if not boxes:
+            raise RunnerError("boxes must be a non-empty list")
+        if not k:
+            raise RunnerError("k must be a non-empty dict of body conductivities")
+        bx = []
+        seen = set()
+        for i, b in enumerate(boxes):
+            name = str(b.get("name", ""))
+            if not name:
+                raise RunnerError(f"box {i}: name required")
+            if name in seen:
+                raise RunnerError(f"box {i}: duplicate name {name!r}")
+            seen.add(name)
+            vals = {
+                q: _num(b.get(q), f"box {i} {q}")
+                for q in ("x0", "x1", "y0", "y1", "z0", "z1")
+            }
+            if not (
+                vals["x1"] > vals["x0"]
+                and vals["y1"] > vals["y0"]
+                and vals["z1"] > vals["z0"]
+            ):
+                raise RunnerError(f"box {i}: x1/x0, y1/y0, z1/z0 must be increasing")
+            if not (
+                X0 <= vals["x0"]
+                and vals["x1"] <= X1
+                and Y0 <= vals["y0"]
+                and vals["y1"] <= Y1
+                and Z0 <= vals["z0"]
+                and vals["z1"] <= Z1
+            ):
+                raise RunnerError(f"box {i} ({name!r}) lies outside the domain")
+            nz = b.get("nz")
+            bx.append(
+                Box(
+                    name,
+                    vals["x0"],
+                    vals["x1"],
+                    vals["y0"],
+                    vals["y1"],
+                    vals["z0"],
+                    vals["z1"],
+                    nz=None if nz is None else int(_num(nz, f"box {i} nz")),
+                )
+            )
+        kk = {}
+        for nm, kv in k.items():
+            if isinstance(kv, (list, tuple)):
+                if len(kv) != 3:
+                    raise RunnerError(
+                        f"k[{nm!r}] orthotropic form must be (kx, ky, kz)"
+                    )
+                v = tuple(_num(x, f"k[{nm!r}]") for x in kv)
+                if any(x <= 0 for x in v):
+                    raise RunnerError(f"k[{nm!r}] must be > 0")
+                kk[nm] = v
+            else:
+                v = _num(kv, f"k[{nm!r}]")
+                if v <= 0:
+                    raise RunnerError(f"k[{nm!r}] must be > 0")
+                kk[nm] = v
+        missing = sorted(seen - set(kk))
+        if missing:
+            raise RunnerError(f"missing conductivity for bodies {missing}")
+        holes = list(holes) if holes else ["air"]
+        hole_unknown = [h for h in holes if h not in seen and h != "air"]
+        if hole_unknown:
+            raise RunnerError(
+                f"holes {hole_unknown} are not box names (background is 'air')"
+            )
+        hmax = _num(h_max_mm, "h_max_mm")
+        dzmax = _num(dz_max_mm, "dz_max_mm")
+        if hmax <= 0 or dzmax <= 0:
+            raise RunnerError("h_max_mm and dz_max_mm must be > 0")
+        g = Grid(
+            bx,
+            (X0, X1, Y0, Y1, Z0, Z1),
+            kk,
+            holes=tuple(holes),
+            h_max=hmax,
+            dz_max=dzmax,
+        )
+
+        VALID_SIDES = {"xmin", "xmax", "ymin", "ymax", "zmin", "zmax", "hole"}
+        try:
+            for i, f in enumerate(flux or []):
+                body, side = str(f.get("body", "")), str(f.get("side", ""))
+                if body not in seen or side not in VALID_SIDES:
+                    raise RunnerError(
+                        f"flux {i}: body must be a box name, side one of {sorted(VALID_SIDES)}"
+                    )
+                p = _num(f.get("p_w"), f"flux {i} p_w")
+                if p <= 0:
+                    raise RunnerError(f"flux {i}: p_w must be > 0")
+                nm = f.get("name")
+                g.flux(body, side, p, name=str(nm) if nm else None)
+            for i, s in enumerate(source or []):
+                body = str(s.get("body", ""))
+                if body not in seen:
+                    raise RunnerError(f"source {i}: body must be a box name")
+                p = _num(s.get("p_w"), f"source {i} p_w")
+                if p <= 0:
+                    raise RunnerError(f"source {i}: p_w must be > 0")
+                g.source(body, p)
+            rnames = set()
+            for i, rb in enumerate(robin or []):
+                bodies = rb.get("bodies")
+                if bodies != "*" and (
+                    not isinstance(bodies, (list, tuple))
+                    or not bodies
+                    or any(b not in seen for b in bodies)
+                ):
+                    raise RunnerError(f"robin {i}: bodies must be '*' or box names")
+                sides_r = rb.get("sides")
+                if (
+                    not isinstance(sides_r, (list, tuple))
+                    or not sides_r
+                    or any(s not in VALID_SIDES for s in sides_r)
+                ):
+                    raise RunnerError(
+                        f"robin {i}: sides must be a non-empty list of {sorted(VALID_SIDES)}"
+                    )
+                nm = str(rb.get("name", ""))
+                if not nm:
+                    raise RunnerError(f"robin {i}: name required")
+                if nm in rnames:
+                    raise RunnerError(f"robin {i}: duplicate name {nm!r}")
+                rnames.add(nm)
+                hh = rb.get("h")
+                if isinstance(hh, (list, tuple)):
+                    if not hh or any(_num(x[1], f"robin {i} h") <= 0 for x in hh):
+                        raise RunnerError(
+                            f"robin {i}: h table entries must be [t_c, h] with h > 0"
+                        )
+                    hh = [
+                        [
+                            _num(x[0], f"robin {i} h table t"),
+                            _num(x[1], f"robin {i} h table h"),
+                        ]
+                        for x in hh
+                    ]
+                else:
+                    hh = _num(hh, f"robin {i} h")
+                    if hh <= 0:
+                        raise RunnerError(f"robin {i}: h must be > 0")
+                g.robin(
+                    bodies,
+                    list(sides_r),
+                    hh,
+                    _num(rb.get("t_ext_c"), f"robin {i} t_ext_c"),
+                    nm,
+                )
+        except ValueError as e:
+            raise RunnerError(str(e)) from e
+        tol = _num(solve_tol, "solve_tol")
+        mi = int(_num(maxit, "maxit"))
+        if tol <= 0 or mi < 1:
+            raise RunnerError("solve_tol must be > 0 and maxit >= 1")
+        r = g.solve(tol=tol, maxit=mi)
+        mean_t = {}
+        for f in g.faces:
+            if f.kind == "flux":
+                mean_t[f.name] = float(r.face_mean(f.name))
+        for nm in face_means or []:
+            if not any(f.name == str(nm) for f in g.faces):
+                raise RunnerError(f"face_means: unknown face {nm!r}")
+            mean_t[str(nm)] = float(r.face_mean(str(nm)))
+        probes_c = []
+        for p in probes or []:
+            if len(p) != 3:
+                raise RunnerError(f"probe {p!r} must be [x, y, z]")
+            px, py, pz = (_num(q, "probe") for q in p)
+            if not (X0 <= px <= X1 and Y0 <= py <= Y1 and Z0 <= pz <= Z1):
+                raise RunnerError(f"probe {p!r} lies outside the domain")
+            try:
+                probes_c.append(float(r.probe((px, py, pz))))
+            except ValueError as e:
+                raise RunnerError(str(e)) from e
+        return {
+            "ok": True,
+            "mean_t_c": mean_t,
+            "q_w": {k: float(v) for k, v in r.Q.items()},
+            "probes_c": probes_c,
+            "nodes": int(g.n),
+            "iterations": int(r.iters),
+            "converged": bool(r.iters <= mi),
+        }
+
+    @_logged
     def litz_winding_loss(
         self,
         n_strands: int,
@@ -4291,6 +4523,49 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         3-level value on a trapezoid flux (standard identities, verified in tests)."""
         try:
             return t.core_loss_pwl(material, t_s, b_s, t_c, f_hz)
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def thermal_grid(
+        boxes: list,
+        domain: list,
+        k: dict,
+        holes: list | None = None,
+        h_max_mm: float = 1.0,
+        dz_max_mm: float = 1.0,
+        flux: list | None = None,
+        source: list | None = None,
+        robin: list | None = None,
+        probes: list | None = None,
+        face_means: list | None = None,
+        solve_tol: float = 1e-4,
+        maxit: int = 60,
+    ) -> dict[str, Any]:
+        """2.5D finite-volume thermal network via lepy.thermal.grid (card cell-thermal D-006).
+
+        COORDINATES IN mm (stackmesh convention - unlike most other tools). boxes [{name, x0..z1,
+        nz?}], domain [X0..Z1] mm, k {name: W/(m K) | (kx, ky, kz)}, holes (default ['air']).
+        BCs: flux [{body, side (xmin..zmax), p_w, name?}], source [{body, p_w}], robin [{bodies:
+        [names] | '*', sides (incl. 'hole'), h scalar or [[t_c, h]], t_ext_c, name}]. Returns the
+        mean surface temperature of every flux face, heat out per robin face (q_w), probe
+        temperatures, node count, iterations and the Picard convergence flag."""
+        try:
+            return t.thermal_grid(
+                boxes,
+                domain,
+                k,
+                holes,
+                h_max_mm,
+                dz_max_mm,
+                flux,
+                source,
+                robin,
+                probes,
+                face_means,
+                solve_tol,
+                maxit,
+            )
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
 

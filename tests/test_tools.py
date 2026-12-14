@@ -1414,6 +1414,7 @@ def test_mcp_transport_registers_and_calls_new_tools():
             "thermal_spreading",
             "devices_zvs",
             "thermal_uncertainty",
+            "thermal_grid",
         } <= names
         out = await srv.call_tool(
             "magnetics_foil_loss",
@@ -2286,6 +2287,495 @@ def test_core_loss_pwl_rejects_invalid_inputs(label, kwargs):
     base.update(kwargs)
     with pytest.raises(RunnerError):
         T.core_loss_pwl(**base)
+
+
+def test_thermal_grid_1d_exact_plate():
+    # 3-layer stack (al/tim/cu), 20x20 mm, 1 W flux on the cu top, near-perfect
+    # sink on the al bottom: the heated-face mean is exactly (sum(t/k) + 1/h)/A
+    r = T.thermal_grid(
+        boxes=[
+            {
+                "name": "al",
+                "x0": 0.0,
+                "x1": 20.0,
+                "y0": 0.0,
+                "y1": 20.0,
+                "z0": 0.0,
+                "z1": 3.0,
+            },
+            {
+                "name": "tim",
+                "x0": 0.0,
+                "x1": 20.0,
+                "y0": 0.0,
+                "y1": 20.0,
+                "z0": 3.0,
+                "z1": 3.2,
+            },
+            {
+                "name": "cu",
+                "x0": 0.0,
+                "x1": 20.0,
+                "y0": 0.0,
+                "y1": 20.0,
+                "z0": 3.2,
+                "z1": 4.2,
+            },
+        ],
+        domain=(0.0, 20.0, 0.0, 20.0, 0.0, 4.2),
+        k={"al": 200.0, "tim": 3.0, "cu": 385.0},
+        h_max_mm=5.0,
+        flux=[{"body": "cu", "side": "zmax", "p_w": 1.0}],
+        robin=[
+            {
+                "bodies": ["al"],
+                "sides": ["zmin"],
+                "h": 1e9,
+                "t_ext_c": 0.0,
+                "name": "bot",
+            }
+        ],
+    )
+    assert r["ok"] is True
+    expect = (3.0e-3 / 200.0 + 0.2e-3 / 3.0 + 1.0e-3 / 385.0) / 4e-4 + 1.0 / (
+        1e9 * 4e-4
+    )
+    assert r["mean_t_c"]["flux:cu"] == pytest.approx(expect, rel=1e-6)
+    assert r["q_w"]["bot"] == pytest.approx(1.0, rel=1e-3)  # energy balance
+    assert r["nodes"] > 0 and r["converged"] is True
+
+
+def test_thermal_grid_fin_closed_form():
+    # rectangular fin 50x10x2 mm, base at 100 C, h = 50 elsewhere at 40 C:
+    # the convected heat must match the fin closed form (lepy test, rel 0.01)
+    L, w, t, k, h = 50.0, 10.0, 2.0, 200.0, 50.0
+    r = T.thermal_grid(
+        boxes=[
+            {"name": "fin", "x0": 0.0, "x1": L, "y0": 0.0, "y1": w, "z0": 0.0, "z1": t}
+        ],
+        domain=(0.0, L, 0.0, w, 0.0, t),
+        k={"fin": k},
+        h_max_mm=0.5,
+        dz_max_mm=0.5,
+        robin=[
+            {
+                "bodies": ["fin"],
+                "sides": ["xmin"],
+                "h": 1e12,
+                "t_ext_c": 100.0,
+                "name": "base",
+            },
+            {
+                "bodies": ["fin"],
+                "sides": ["xmax", "ymin", "ymax", "zmin", "zmax"],
+                "h": h,
+                "t_ext_c": 40.0,
+                "name": "conv",
+            },
+        ],
+    )
+    assert r["ok"] is True
+    P, A = 2 * (w + t) * 1e-3, w * t * 1e-6
+    m = math.sqrt(h * P / (k * A))
+    hm = h / (m * k)
+    Lm = L * 1e-3
+    q = (
+        math.sqrt(h * P * k * A)
+        * 60
+        * (math.sinh(m * Lm) + hm * math.cosh(m * Lm))
+        / (math.cosh(m * Lm) + hm * math.sinh(m * Lm))
+    )
+    assert r["q_w"]["conv"] == pytest.approx(q, rel=0.01)
+
+
+def test_thermal_grid_spreading_matches_muzychka():
+    # 1 W on a 10x8 mm src on a 40x30x4 mm al plate, h = 1500 on the bottom:
+    # the heated-face mean temperature equals the Muzychka spreading resistance
+    # (cross-checks thermal_grid against the thermal_spreading tool)
+    a, b, hh = 40.0, 30.0, 1500.0
+    r = T.thermal_grid(
+        boxes=[
+            {
+                "name": "al",
+                "x0": 0.0,
+                "x1": a,
+                "y0": 0.0,
+                "y1": b,
+                "z0": 0.0,
+                "z1": 4.0,
+            },
+            {
+                "name": "src",
+                "x0": 9.0,
+                "x1": 19.0,
+                "y0": 8.0,
+                "y1": 16.0,
+                "z0": 3.95,
+                "z1": 4.0,
+            },
+        ],
+        domain=(0.0, a, 0.0, b, 0.0, 4.0),
+        k={"al": 200.0, "src": 200.0},
+        h_max_mm=0.5,
+        dz_max_mm=0.5,
+        flux=[{"body": "src", "side": "zmax", "p_w": 1.0}],
+        robin=[
+            {
+                "bodies": ["al"],
+                "sides": ["zmin"],
+                "h": hh,
+                "t_ext_c": 0.0,
+                "name": "bot",
+            }
+        ],
+    )
+    assert r["ok"] is True
+    muz = T.thermal_spreading(
+        40e-3,
+        30e-3,
+        hh,
+        [{"kind": "layer", "t_m": 4e-3, "k": 200.0}],
+        [{"xc": 0.014, "yc": 0.012, "c": 0.01, "d": 0.008}],
+        converged=True,
+        rtol=1e-4,
+    )["R_thermal_kpw"][0][0]
+    assert r["mean_t_c"]["flux:src"] == pytest.approx(muz, rel=0.03)
+
+
+def test_thermal_grid_probes_and_face_means():
+    r = T.thermal_grid(
+        boxes=[
+            {
+                "name": "al",
+                "x0": 0.0,
+                "x1": 40.0,
+                "y0": 0.0,
+                "y1": 30.0,
+                "z0": 0.0,
+                "z1": 4.0,
+            }
+        ],
+        domain=(0.0, 40.0, 0.0, 30.0, 0.0, 4.0),
+        k={"al": 200.0},
+        h_max_mm=2.0,
+        flux=[{"body": "al", "side": "zmax", "p_w": 1.0, "name": "top"}],
+        robin=[
+            {
+                "bodies": ["al"],
+                "sides": ["zmin"],
+                "h": 1500.0,
+                "t_ext_c": 0.0,
+                "name": "bot",
+            }
+        ],
+        probes=[[20.0, 15.0, 2.0]],
+        face_means=["bot"],
+    )
+    assert r["ok"] is True
+    assert len(r["probes_c"]) == 1 and r["probes_c"][0] > 0
+    assert r["mean_t_c"]["top"] > 0 and r["mean_t_c"]["bot"] > 0
+    assert r["mean_t_c"]["bot"] < r["mean_t_c"]["top"]
+
+
+@pytest.mark.parametrize(
+    "label,kwargs",
+    [
+        (
+            "empty boxes",
+            {
+                "boxes": [],
+                "domain": (0.0, 10.0, 0.0, 10.0, 0.0, 1.0),
+                "k": {"al": 200.0},
+            },
+        ),
+        (
+            "bad domain",
+            {
+                "boxes": [
+                    {
+                        "name": "al",
+                        "x0": 0.0,
+                        "x1": 10.0,
+                        "y0": 0.0,
+                        "y1": 10.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                    }
+                ],
+                "domain": (0.0, 10.0, 0.0, 5.0, 0.0, 1.0),
+                "k": {"al": 200.0},
+            },
+        ),
+        (
+            "box outside domain",
+            {
+                "boxes": [
+                    {
+                        "name": "al",
+                        "x0": 0.0,
+                        "x1": 20.0,
+                        "y0": 0.0,
+                        "y1": 10.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                    }
+                ],
+                "domain": (0.0, 10.0, 0.0, 10.0, 0.0, 1.0),
+                "k": {"al": 200.0},
+            },
+        ),
+        (
+            "duplicate box names",
+            {
+                "boxes": [
+                    {
+                        "name": "al",
+                        "x0": 0.0,
+                        "x1": 5.0,
+                        "y0": 0.0,
+                        "y1": 10.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                    },
+                    {
+                        "name": "al",
+                        "x0": 5.0,
+                        "x1": 10.0,
+                        "y0": 0.0,
+                        "y1": 10.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                    },
+                ],
+                "domain": (0.0, 10.0, 0.0, 10.0, 0.0, 1.0),
+                "k": {"al": 200.0},
+            },
+        ),
+        (
+            "missing k",
+            {
+                "boxes": [
+                    {
+                        "name": "al",
+                        "x0": 0.0,
+                        "x1": 10.0,
+                        "y0": 0.0,
+                        "y1": 10.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                    }
+                ],
+                "domain": (0.0, 10.0, 0.0, 10.0, 0.0, 1.0),
+                "k": {"cu": 385.0},
+            },
+        ),
+        (
+            "zero k",
+            {
+                "boxes": [
+                    {
+                        "name": "al",
+                        "x0": 0.0,
+                        "x1": 10.0,
+                        "y0": 0.0,
+                        "y1": 10.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                    }
+                ],
+                "domain": (0.0, 10.0, 0.0, 10.0, 0.0, 1.0),
+                "k": {"al": 0.0},
+            },
+        ),
+        (
+            "unknown flux body",
+            {
+                "boxes": [
+                    {
+                        "name": "al",
+                        "x0": 0.0,
+                        "x1": 10.0,
+                        "y0": 0.0,
+                        "y1": 10.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                    }
+                ],
+                "domain": (0.0, 10.0, 0.0, 10.0, 0.0, 1.0),
+                "k": {"al": 200.0},
+                "flux": [{"body": "nope", "side": "zmax", "p_w": 1.0}],
+            },
+        ),
+        (
+            "bad side",
+            {
+                "boxes": [
+                    {
+                        "name": "al",
+                        "x0": 0.0,
+                        "x1": 10.0,
+                        "y0": 0.0,
+                        "y1": 10.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                    }
+                ],
+                "domain": (0.0, 10.0, 0.0, 10.0, 0.0, 1.0),
+                "k": {"al": 200.0},
+                "flux": [{"body": "al", "side": "diag", "p_w": 1.0}],
+            },
+        ),
+        (
+            "nonpositive flux",
+            {
+                "boxes": [
+                    {
+                        "name": "al",
+                        "x0": 0.0,
+                        "x1": 10.0,
+                        "y0": 0.0,
+                        "y1": 10.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                    }
+                ],
+                "domain": (0.0, 10.0, 0.0, 10.0, 0.0, 1.0),
+                "k": {"al": 200.0},
+                "flux": [{"body": "al", "side": "zmax", "p_w": -1.0}],
+            },
+        ),
+        (
+            "nonpositive h",
+            {
+                "boxes": [
+                    {
+                        "name": "al",
+                        "x0": 0.0,
+                        "x1": 10.0,
+                        "y0": 0.0,
+                        "y1": 10.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                    }
+                ],
+                "domain": (0.0, 10.0, 0.0, 10.0, 0.0, 1.0),
+                "k": {"al": 200.0},
+                "robin": [
+                    {
+                        "bodies": ["al"],
+                        "sides": ["zmin"],
+                        "h": 0.0,
+                        "t_ext_c": 0.0,
+                        "name": "bot",
+                    }
+                ],
+            },
+        ),
+        (
+            "duplicate robin name",
+            {
+                "boxes": [
+                    {
+                        "name": "al",
+                        "x0": 0.0,
+                        "x1": 10.0,
+                        "y0": 0.0,
+                        "y1": 10.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                    }
+                ],
+                "domain": (0.0, 10.0, 0.0, 10.0, 0.0, 1.0),
+                "k": {"al": 200.0},
+                "robin": [
+                    {
+                        "bodies": ["al"],
+                        "sides": ["zmin"],
+                        "h": 100.0,
+                        "t_ext_c": 0.0,
+                        "name": "bot",
+                    },
+                    {
+                        "bodies": ["al"],
+                        "sides": ["zmax"],
+                        "h": 100.0,
+                        "t_ext_c": 0.0,
+                        "name": "bot",
+                    },
+                ],
+            },
+        ),
+        (
+            "probe in removed cell",
+            {
+                "boxes": [
+                    {
+                        "name": "al",
+                        "x0": 0.0,
+                        "x1": 10.0,
+                        "y0": 0.0,
+                        "y1": 10.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                    },
+                    {
+                        "name": "air",
+                        "x0": 4.0,
+                        "x1": 6.0,
+                        "y0": 4.0,
+                        "y1": 6.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                    },
+                ],
+                "domain": (0.0, 10.0, 0.0, 10.0, 0.0, 1.0),
+                "k": {"al": 200.0},
+                "probes": [[5.0, 5.0, 0.5]],
+            },
+        ),
+        (
+            "probe outside domain",
+            {
+                "boxes": [
+                    {
+                        "name": "al",
+                        "x0": 0.0,
+                        "x1": 10.0,
+                        "y0": 0.0,
+                        "y1": 10.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                    }
+                ],
+                "domain": (0.0, 10.0, 0.0, 10.0, 0.0, 1.0),
+                "k": {"al": 200.0},
+                "probes": [[20.0, 5.0, 0.5]],
+            },
+        ),
+        (
+            "unknown face_means",
+            {
+                "boxes": [
+                    {
+                        "name": "al",
+                        "x0": 0.0,
+                        "x1": 10.0,
+                        "y0": 0.0,
+                        "y1": 10.0,
+                        "z0": 0.0,
+                        "z1": 1.0,
+                    }
+                ],
+                "domain": (0.0, 10.0, 0.0, 10.0, 0.0, 1.0),
+                "k": {"al": 200.0},
+                "face_means": ["nope"],
+            },
+        ),
+    ],
+)
+def test_thermal_grid_rejects_invalid_inputs(label, kwargs):
+    with pytest.raises(RunnerError):
+        T.thermal_grid(**kwargs)
 
 
 def test_elmer_magnetics_persists_outdir(tmp_path):
