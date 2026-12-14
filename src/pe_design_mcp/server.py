@@ -992,6 +992,26 @@ class Tools:
                 tstamp=str(uuid.uuid4()),
             )
         )
+        # board outline on Edge.Cuts (margin beyond the spiral rim; DRC requires a closed outline)
+        # graphic lines (GrLine), not tracks - kicad-cli only reads Edge.Cuts from graphics
+        from kiutils.items.gritems import GrLine
+
+        m = r_max + max(2.0, 2 * track_w_mm + spacing_mm)
+        for x0, y0, x1, y1 in [
+            (-m, -m, m, -m),
+            (m, -m, m, m),
+            (m, m, -m, m),
+            (-m, m, -m, -m),
+        ]:
+            b.graphicItems.append(
+                GrLine(
+                    start=Position(x0, y0),
+                    end=Position(x1, y1),
+                    width=0.1,
+                    layer="Edge.Cuts",
+                    tstamp=str(uuid.uuid4()),
+                )
+            )
         with tempfile.TemporaryDirectory(dir=str(out.resolve())) as td:
             tmp_pcb = Path(td) / "planar_winding.kicad_pcb"
             b.to_file(str(tmp_pcb))

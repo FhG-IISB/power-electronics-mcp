@@ -761,6 +761,8 @@ def test_kicad_planar_winding_generates_and_validates_outdir(tmp_path):
 
     b = Board().from_file(str(pcb))  # round-trip parse
     assert len(b.traceItems) >= 1  # the planar winding spiral
+    cuts = [i for i in b.graphicItems if getattr(i, "layer", "") == "Edge.Cuts"]
+    assert len(cuts) == 4  # closed board outline (DRC requires it)
     # nothing written outside out_dir
     others = [
         p
