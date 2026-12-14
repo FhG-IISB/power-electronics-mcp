@@ -795,6 +795,185 @@ class Tools:
         return t
 
     @_logged
+    def elmer_magnetics(
+        self,
+        core: str,
+        mu_r: float,
+        conductors: list[dict],
+        cases: dict,
+        axisym: bool = False,
+        ranks: int = 1,
+        timeout_s: int = 3600,
+    ):
+        """FEM magnetostatics of a PQ core via lepy.elmer (card tool.elmer.magnetics, magnetics.rev3d/axi2d).
+
+        core: bundled PQ core name (pq40_40_tdk, pq50_50_tdk). conductors: winding regions in the
+        r-z meridian (metres) - each {winding, shape: 'rect'|'disk', ...} with rect (r0,r1,z0,z1) or
+        disk (r,z,radius) fields. cases: {case_name: {winding: amp_turns}}; one mesh, superposable
+        fields (run_cases). axisym=True: 2D AxiModel surrogate; False: 3D revolve (for_core), which
+        auto-runs the lepy magcheck physics gates (energy, core coherence, J-fix leakage)."""
+        import re as _re
+        import shutil as _shutil
+        import tempfile as _tempfile
+        import time as _time
+
+        from lepy.elmer.magcheck import ElmerPhysicsError
+        from lepy.elmer.run import ElmerBusy, ElmerRunError, SifError
+        from lepy.elmer.sifcheck import resolve_prefix
+        from lepy.magnetics.axi2d import Disk, Rect
+        from lepy.magnetics.cores import PQCore
+
+        _ident = _re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+        def _num(v, what):
+            try:
+                f = float(v)
+            except (TypeError, ValueError) as e:
+                raise RunnerError(f"{what} must be a number, got {v!r}") from e
+            if not np.isfinite(f):
+                raise RunnerError(f"{what} must be finite, got {v!r}")
+            return f
+
+        if not _ident.fullmatch(str(core)):
+            raise RunnerError(
+                f"bad core name {core!r} (must match [A-Za-z_][A-Za-z0-9_]*)"
+            )
+        base = self.kb / "components" / "magnetics" / "cores" / "pq"
+        yaml_path = (base / f"{core}.yaml").resolve()
+        if not yaml_path.is_relative_to(base.resolve()) or not yaml_path.is_file():
+            raise RunnerError(f"core {core!r} not found in the bundled PQ core data")
+        mur = _num(mu_r, "mu_r")
+        if mur <= 1.0:
+            raise RunnerError("mu_r must be > 1")
+        if not conductors:
+            raise RunnerError("conductors must be a non-empty list")
+        if not cases:
+            raise RunnerError("cases must be a non-empty dict")
+        if not isinstance(axisym, bool):
+            raise RunnerError("axisym must be a bool")
+        if ranks < 1 or ranks > 6:
+            raise RunnerError("ranks must be in 1..6 (lepy resources rule)")
+        if timeout_s <= 0:
+            raise RunnerError("timeout_s must be > 0")
+        names = []
+        cond: dict[str, list] = {}
+        for c in conductors:
+            w = c.get("winding")
+            if not _ident.fullmatch(str(w)):
+                raise RunnerError(f"bad winding name {w!r} in conductor {c!r}")
+            shape = c.get("shape")
+            if shape == "rect":
+                shp = Rect(
+                    _num(c.get("r0"), "r0"),
+                    _num(c.get("r1"), "r1"),
+                    _num(c.get("z0"), "z0"),
+                    _num(c.get("z1"), "z1"),
+                )
+                if not (shp.r1 > shp.r0 and shp.z1 > shp.z0):
+                    raise RunnerError(f"conductor {c!r}: need r1>r0 and z1>z0")
+            elif shape == "disk":
+                shp = Disk(
+                    _num(c.get("r"), "r"),
+                    _num(c.get("z"), "z"),
+                    _num(c.get("radius"), "radius"),
+                )
+                if shp.radius <= 0:
+                    raise RunnerError(f"conductor {c!r}: radius must be > 0")
+            else:
+                raise RunnerError(f"conductor {c!r}: shape must be 'rect' or 'disk'")
+            cond.setdefault(str(w), []).append(shp)
+            if str(w) not in names:
+                names.append(str(w))
+        known = set(names)
+        for case_name, nis in cases.items():
+            if not _ident.fullmatch(str(case_name)):
+                raise RunnerError(f"bad case name {case_name!r}")
+            if not nis:
+                raise RunnerError(f"case {case_name!r}: empty excitation map")
+            for w, n in nis.items():
+                if str(w) not in known:
+                    raise RunnerError(
+                        f"case {case_name!r}: winding {w!r} not in conductors ({sorted(known)})"
+                    )
+                if _num(n, f"case {case_name} amp-turns {w}") <= 0:
+                    raise RunnerError(
+                        f"case {case_name!r}: amp-turns for {w!r} must be > 0"
+                    )
+        _pref = resolve_prefix()
+        _solver = (_pref / "bin" / "ElmerSolver") if _pref is not None else None
+        if (_solver is None or not _solver.is_file()) and _shutil.which(
+            "ElmerSolver"
+        ) is None:
+            return {
+                "ok": False,
+                "error": "Elmer FEM is not installed (set LEPY_ELMER_PREFIX or put ElmerSolver on PATH)",
+            }
+        try:
+            import gmsh  # noqa: F401  rev3d/axi2d mesh through the Python module, not a CLI
+            import meshio  # noqa: F401  rev3d/axi2d post-process through meshio
+        except ImportError as e:
+            return {
+                "ok": False,
+                "error": f"magnetics mesh deps unavailable (gmsh/meshio): {e}",
+            }
+        try:
+            pc = PQCore.from_yaml(yaml_path)
+        except Exception as e:
+            raise RunnerError(f"core {core!r}: cannot load: {e}") from e
+        with _tempfile.TemporaryDirectory() as td:
+            wd = Path(td)
+            t0 = _time.time()
+            try:
+                if axisym:
+                    from lepy.magnetics.axi2d import AxiModel
+
+                    a_legs = 4 * pc.leg().area_q1()
+                    r_o = float(np.sqrt((pc.E / 2) ** 2 + a_legs / np.pi))
+                    core_rects = [
+                        Rect(0, pc.r_post, -pc.D, pc.D),
+                        Rect(pc.E / 2, r_o, -pc.D, pc.D),
+                        Rect(0, r_o, pc.D, pc.B),
+                        Rect(0, r_o, -pc.B, -pc.D),
+                    ]
+                    res = AxiModel(
+                        core=core_rects, mu_r=mur, conductors=cond, h_cond=0.1e-3
+                    ).run(wd, {str(k): v for k, v in cases.items()})
+                    case_out = {str(k): dict(v) for k, v in res.items() if k != "nodes"}
+                    gates = None  # 2D MagnetoDynamics2D: no WhitneyAV auto-gate
+                else:
+                    from lepy.magnetics.rev3d import for_core
+
+                    m = for_core(pc, cond, mur)
+                    res = m.run_cases(
+                        wd, {str(k): v for k, v in cases.items()}, ranks=ranks
+                    )
+                    case_out = {str(k): dict(v) for k, v in res.items()}
+                    gates = {"auto": "magcheck ran inside solve() (raise on failure)"}
+                out = {}
+                for case_name, d in case_out.items():
+                    w = {k: v for k, v in d.items()}
+                    nis = cases[case_name]
+                    if len(nis) == 1:
+                        i_t = float(next(iter(nis.values())))
+                        w["L_H"] = float(2 * d["W"] / i_t**2)
+                    out[case_name] = w
+            except ElmerPhysicsError as e:
+                return {"ok": False, "error": f"magcheck gate failed: {e}", "cases": {}}
+            except (SifError, ElmerRunError, ElmerBusy) as e:
+                return {
+                    "ok": False,
+                    "error": f"magnetics solve failed: {e}",
+                    "cases": {},
+                }
+            return {
+                "ok": True,
+                "cases": out,
+                "axisym": axisym,
+                "gates": gates,
+                "solve_s": round(_time.time() - t0, 1),
+            }
+
+    @_logged
     def gatedrive_design(
         self,
         kind: str,
@@ -1521,6 +1700,35 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         try:
             return t.elmer_thermal(
                 bodies, k_wmk, sources_w, bcs, probes_mm, h_edge_mm, h_max_mm, dz_max_mm
+            )
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def elmer_magnetics(
+        core: str,
+        mu_r: float,
+        conductors: list[dict],
+        cases: dict,
+        axisym: bool = False,
+        ranks: int = 1,
+        timeout_s: int = 3600,
+    ) -> dict[str, Any]:
+        """FEM magnetostatics of a bundled PQ core via lepy.elmer (card tool.elmer.magnetics).
+
+        core: bundled PQ core name (pq40_40_tdk, pq50_50_tdk); mu_r: relative permeability of the
+        core (> 1). conductors: winding regions in the r-z meridian in METRES - each
+        {winding, shape: 'rect'|'disk', ...} with rect (r0, r1, z0, z1) or disk (r, z, radius) fields
+        (windings are homogeneous/litz regions, magnetoquasistatic, no eddy currents). cases:
+        {case_name: {winding: amp_turns}} - one mesh with superposable per-winding fields. axisym=True
+        runs the verified 2D axisymmetric surrogate (AxiModel), False the 3D revolve (for_core) which
+        additionally auto-runs the lepy magcheck physics gates (energy, core coherence, J-fix leakage)
+        and fails loudly if a gate is violated. Returns per-case stored energy W and, for single-winding
+        cases, L = 2W/I^2. Requires ElmerSolver (LEPY_ELMER_PREFIX or PATH), the gmsh python module and
+        meshio - otherwise a clear error, never a fake L."""
+        try:
+            return t.elmer_magnetics(
+                core, mu_r, conductors, cases, axisym, ranks, timeout_s
             )
         except RunnerError as e:
             return {"ok": False, "error": str(e)}

@@ -471,6 +471,126 @@ def test_elmer_thermal_solves_known_answer(tmp_path):
     assert r["mean_degC"]["bot"] == pytest.approx(50.0, abs=0.5)
 
 
+@pytest.mark.skipif(
+    shutil.which("ElmerSolver") is None and not os.environ.get("LEPY_ELMER_PREFIX"),
+    reason="ElmerFEM not available (set LEPY_ELMER_PREFIX or put ElmerSolver on PATH)",
+)
+def test_elmer_magnetics_degrades_cleanly_without_elmer(tmp_path):
+    # Elmer absent: honest degrade dict, never a fake L or a silent skip
+    r = T.elmer_magnetics(
+        "pq40_40_tdk",
+        mu_r=1500.0,
+        conductors=[
+            {"winding": "p", "shape": "disk", "r": 13e-3, "z": 0.0, "radius": 0.2e-3}
+        ],
+        cases={"sc": {"p": 1.0}},
+        axisym=True,  # fast path when Elmer IS present (3D is ~3 min, tested separately)
+    )
+    if shutil.which("ElmerSolver") is None and not os.environ.get("LEPY_ELMER_PREFIX"):
+        assert r["ok"] is False
+        assert "Elmer" in r["error"]
+    else:
+        assert r["ok"] is True and "L_H" in r["cases"]["sc"]
+
+
+@pytest.mark.parametrize(
+    "label,overrides",
+    [
+        ("bad core name", {"core": "../etc/passwd"}),
+        ("unknown core", {"core": "pq99_99_none"}),
+        ("mu_r too small", {"mu_r": 1.0}),
+        ("no conductors", {"conductors": []}),
+        (
+            "bad conductor shape",
+            {
+                "conductors": [
+                    {
+                        "winding": "p",
+                        "shape": "hexagon",
+                        "r": 1e-3,
+                        "z": 0.0,
+                        "radius": 0.1e-3,
+                    }
+                ]
+            },
+        ),
+        (
+            "missing conductor coords",
+            {"conductors": [{"winding": "p", "shape": "disk"}]},
+        ),
+        (
+            "case winding not in conductors",
+            {"cases": {"sc": {"q": 1.0}}},
+        ),
+        ("empty cases", {"cases": {}}),
+        ("ranks too high", {"ranks": 7}),
+        ("ranks zero", {"ranks": 0}),
+        ("timeout zero", {"timeout_s": 0}),
+        ("negative amp-turns", {"cases": {"sc": {"p": -1.0}}}),
+    ],
+)
+def test_elmer_magnetics_rejects_invalid_inputs(label, overrides):
+    base = {
+        "core": "pq40_40_tdk",
+        "mu_r": 1500.0,
+        "conductors": [
+            {"winding": "p", "shape": "disk", "r": 13e-3, "z": 0.0, "radius": 0.2e-3}
+        ],
+        "cases": {"sc": {"p": 1.0}},
+    }
+    base.update(overrides)
+    with pytest.raises(RunnerError):
+        T.elmer_magnetics(**base)
+
+
+@pytest.mark.skipif(
+    shutil.which("ElmerSolver") is None and not os.environ.get("LEPY_ELMER_PREFIX"),
+    reason="ElmerFEM not available (set LEPY_ELMER_PREFIX or put ElmerSolver on PATH)",
+)
+def test_elmer_magnetics_axisym_linearity(tmp_path):
+    # 2D axisymmetric PQ40/40 (mu_r 1500, one 5-turn winding): magnetostatics is LINEAR,
+    # so L = 2W/I^2 must be the same at two different excitations (independent physics law;
+    # verifies the tool end-to-end: mesh -> Elmer solve -> energy -> L).
+    conductors = [
+        {"winding": "p", "shape": "disk", "r": r, "z": 6e-3, "radius": 0.2e-3}
+        for r in (12e-3, 13e-3, 14e-3, 15e-3, 16e-3)
+    ]
+    r1 = T.elmer_magnetics(
+        "pq40_40_tdk", 1500.0, conductors, {"sc": {"p": 1.0}}, axisym=True
+    )
+    r2 = T.elmer_magnetics(
+        "pq40_40_tdk", 1500.0, conductors, {"sc": {"p": 3.0}}, axisym=True
+    )
+    assert r1["ok"] is True and r2["ok"] is True
+    assert r1["cases"]["sc"]["W"] > 0
+    assert r2["cases"]["sc"]["W"] == pytest.approx(9 * r1["cases"]["sc"]["W"], rel=0.05)
+    assert r1["cases"]["sc"]["L_H"] == pytest.approx(r2["cases"]["sc"]["L_H"], rel=0.05)
+
+
+@pytest.mark.skipif(
+    shutil.which("ElmerSolver") is None and not os.environ.get("LEPY_ELMER_PREFIX"),
+    reason="ElmerFEM not available (set LEPY_ELMER_PREFIX or put ElmerSolver on PATH)",
+)
+@pytest.mark.skipif(
+    not os.environ.get("PE_MCP_SLOW"),
+    reason="3D solve takes ~3 min; set PE_MCP_SLOW=1 to run (axisym linearity test is the fast gate)",
+)
+def test_elmer_magnetics_3d_solves_known_answer(tmp_path):
+    # 3D PQ40/40 revolve at the recipe's verified settings (fine 3, nphi 30):
+    # the 8-turn winding energy must match the potcore chain magnitude (L ~ 4 uH).
+    # Slow (~150 s) - the axisym linearity test is the fast default gate.
+    conductors = [
+        {"winding": "p", "shape": "disk", "r": r, "z": 0.0, "radius": 0.2e-3}
+        for r in (10e-3, 11e-3, 12e-3, 13e-3, 14e-3, 15e-3, 16e-3, 17e-3)
+    ]
+    r = T.elmer_magnetics(
+        "pq40_40_tdk", 1500.0, conductors, {"sc": {"p": 8.0}}, axisym=False
+    )
+    assert r["ok"] is True
+    assert r["cases"]["sc"]["L_H"] == pytest.approx(4.0e-6, rel=0.5)
+    assert r["gates"] is not None
+
+
 def test_elmer_thermal_rejects_bad_bodies():
     with pytest.raises(RunnerError):
         T.elmer_thermal(
