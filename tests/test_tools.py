@@ -1984,6 +1984,71 @@ def test_dab_modulation_rejects_invalid_inputs(label, kwargs):
         T.dab_modulation(**base)
 
 
+def test_capacitance_reference_known_answers():
+    # lepy's own independent references (test_layout.py):
+    # - two coaxial disks far apart -> 4*eps0*R; small-gap -> Kirchhoff asymptote
+    # - coated sphere degenerates to the bare sphere and to eps_r*sphere
+    r = T.capacitance_reference(kind="love_disks", r_m=10e-3, d_m=1e3 * 10e-3, n=200)
+    assert r["ok"] is True
+    eps0 = 8.8541878128e-12
+    assert r["C_f"] == pytest.approx(4 * eps0 * 10e-3, rel=1e-3)
+    k = 0.02
+    rk = T.capacitance_reference(kind="love_disks", r_m=10e-3, d_m=k * 10e-3, n=2000)
+    kir = 1 + k / np.pi * (np.log(16 * np.pi / k) - 1)
+    assert rk["C_f"] / (eps0 * np.pi * 10e-3 / k) == pytest.approx(kir, rel=1e-3)
+    a = 1e-2
+    assert T.capacitance_reference(kind="coated_sphere", a_m=a, b_m=a, eps_r=4.4)[
+        "C_f"
+    ] == pytest.approx(T.capacitance_reference(kind="sphere", a_m=a)["C_f"], rel=1e-12)
+    assert T.capacitance_reference(kind="coated_sphere", a_m=a, b_m=1e9, eps_r=4.4)[
+        "C_f"
+    ] == pytest.approx(
+        4.4 * T.capacitance_reference(kind="sphere", a_m=a)["C_f"], rel=1e-6
+    )
+    # layered plate: exact series EPS0*A / sum(t/e)
+    layers = [
+        {"t_m": 0.2e-3, "eps_r": 4.4},
+        {"t_m": 1.6e-3, "eps_r": 4.4},
+        {"t_m": 35e-6, "eps_r": 3.0},
+    ]
+    rp = T.capacitance_reference(kind="layered_plate", area_m2=4e-4, layers=layers)
+    assert rp["ok"] is True
+    expect = eps0 * 4e-4 / sum(t["t_m"] / t["eps_r"] for t in layers)
+    assert rp["C_f"] == pytest.approx(expect, rel=1e-12)
+
+
+@pytest.mark.parametrize(
+    "label,kwargs",
+    [
+        ("bad kind", {"kind": "bogus"}),
+        ("nonpositive sphere", {"kind": "sphere", "a_m": 0.0}),
+        (
+            "coated b < a",
+            {"kind": "coated_sphere", "a_m": 1e-2, "b_m": 5e-3, "eps_r": 4.4},
+        ),
+        (
+            "eps_r <= 1",
+            {"kind": "coated_sphere", "a_m": 1e-2, "b_m": 1e9, "eps_r": 1.0},
+        ),
+        ("zero gap", {"kind": "love_disks", "r_m": 1e-2, "d_m": 0.0, "n": 200}),
+        ("n too small", {"kind": "love_disks", "r_m": 1e-2, "d_m": 1e-3, "n": 2}),
+        ("n too large", {"kind": "love_disks", "r_m": 1e-2, "d_m": 1e-3, "n": 5000}),
+        ("empty layers", {"kind": "layered_plate", "area_m2": 1e-4, "layers": []}),
+        (
+            "bad layer",
+            {
+                "kind": "layered_plate",
+                "area_m2": 1e-4,
+                "layers": [{"t_m": 1e-3, "eps_r": 1.0}],
+            },
+        ),
+    ],
+)
+def test_capacitance_reference_rejects_invalid_inputs(label, kwargs):
+    with pytest.raises(RunnerError):
+        T.capacitance_reference(**kwargs)
+
+
 def test_elmer_magnetics_persists_outdir(tmp_path):
     # axisym run with out_dir: the mesh + summaries are written OUTSIDE the KB
     out = tmp_path / "run"
