@@ -224,6 +224,110 @@ def test_vischeck_rejects_invalid_inputs(label, kwargs):
         T.vischeck(**kwargs)
 
 
+def test_elmer_magnetics_persists_outdir(tmp_path):
+    # axisym run with out_dir: the mesh + summaries are written OUTSIDE the KB
+    out = tmp_path / "run"
+    r = T.elmer_magnetics(
+        "pq40_40_tdk",
+        1500.0,
+        [{"winding": "p", "shape": "disk", "r": 13e-3, "z": 6e-3, "radius": 0.2e-3}],
+        {"sc": {"p": 1.0}},
+        axisym=True,
+        out_dir=str(out),
+    )
+    if r.get("ok") is False and "Elmer" in r.get("error", ""):
+        pytest.skip("Elmer not available on this machine")
+    assert r["ok"] is True
+    assert (out / "m" / "mesh.header").is_file()
+    assert r["artifacts"]  # non-empty list of persisted paths
+
+
+def test_viz_publish_rejects_bad_inputs(tmp_path):
+    with pytest.raises(RunnerError):
+        T.viz_publish(str(tmp_path / "out"), str(tmp_path), "m", "t", "d", [], [])
+    with pytest.raises(RunnerError):
+        T.viz_publish(
+            str(tmp_path / "out"),
+            str(tmp_path),
+            "m",
+            "t",
+            "d",
+            [{"name": "p", "stem": "res_p", "body": "c_p", "n": 1}],
+            [],
+        )
+    with pytest.raises(RunnerError):
+        T.viz_publish(
+            str(KB), str(tmp_path), "m", "t", "d", [], []
+        )  # out_dir in KB refused
+
+
+@pytest.mark.skipif(
+    shutil.which("ElmerSolver") is None and not os.environ.get("LEPY_ELMER_PREFIX"),
+    reason="ElmerFEM not available (set LEPY_ELMER_PREFIX or put ElmerSolver on PATH)",
+)
+@pytest.mark.skipif(
+    not os.environ.get("PE_MCP_SLOW"),
+    reason="3D solve takes ~3 min; set PE_MCP_SLOW=1 to run",
+)
+def test_viz_publish_from_elmer_run(tmp_path):
+    # elmer_magnetics 3D -> persisted run dir -> viz_publish LE-Atlas data set
+    run_dir = tmp_path / "run"
+    conductors = [
+        {"winding": "p", "shape": "disk", "r": r, "z": 0.0, "radius": 0.2e-3}
+        for r in (10e-3, 11e-3, 12e-3, 13e-3, 14e-3, 15e-3, 16e-3, 17e-3)
+    ]
+    r = T.elmer_magnetics(
+        "pq40_40_tdk",
+        1500.0,
+        conductors,
+        {"p": {"p": 8.0}},
+        axisym=False,
+        ranks=1,
+        out_dir=str(run_dir),
+    )
+    assert r["ok"] is True, r
+    mid = "pq40"
+    f = 100e3
+    T_ = 1.0 / f
+    # the export checks ∫v dt = L·i against ITS inductance matrix (fields at the case
+    # excitation). Build the op from that exact L so the check passes by construction.
+    from lepy.viz.rev3d_export import _read, body_names, inductance_matrix
+
+    g, b = _read(run_dir, "res_p")
+    nm = body_names(run_dir)
+    core_ids = [k for k, v in nm.items() if v == "core"]
+    Lmat = inductance_matrix(
+        g, [b], np.asarray(g.cell_data["GeometryIds"]), core_ids, 1500.0
+    )
+    n = 64
+    t = np.linspace(0.0, T_, n + 1)
+    i = 10.0 * np.sin(2 * np.pi * f * t)
+    v = (
+        float(Lmat[0, 0]) * 2 * np.pi * f * 10.0 * np.cos(2 * np.pi * f * t)
+    )  # v = L di/dt
+    out = tmp_path / "view"
+    res = T.viz_publish(
+        str(out),
+        str(run_dir),
+        mid,
+        "PQ40/40 field",
+        "one winding, one op",
+        [{"name": "p", "stem": "res_p", "body": "c_p", "n": 8}],
+        [
+            {
+                "key": "op1",
+                "label": "op1",
+                "t_s": t.tolist(),
+                "i": [i.tolist()],
+                "v": [v.tolist()],
+            }
+        ],
+        core_mu_r=1500.0,  # must match the elmer_magnetics mu_r (esb uses it for L)
+    )
+    assert res["ok"] is True, res
+    assert res["files"]
+
+
 def test_core_loss_n97_beats_3c97_both_waveforms():
     for waveform, d0 in (("sin", None), ("trapezoid", 0.5)):
         rn = T.core_loss("n97", 100e3, 0.1, 100.0, waveform=waveform, d0=d0)

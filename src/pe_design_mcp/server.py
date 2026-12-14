@@ -608,6 +608,100 @@ class Tools:
         }
 
     @_logged
+    def viz_publish(
+        self,
+        out_dir: str,
+        run_dir: str,
+        mid: str,
+        title: str,
+        description: str,
+        windings: list[dict],
+        ops: list[dict],
+        core_mu_r: float = 2300.0,
+        core_body: str = "core",
+        facts: list | None = None,
+        esb_tol: float = 0.05,
+    ):
+        """LE-Atlas browser data set from a persisted elmer_magnetics 3D run (lepy.viz.rev3d_export.export).
+
+        run_dir: the directory elmer_magnetics wrote with out_dir (mesh m/, per-case
+        res_<case>_*_t0001.vtu, mesh.names). windings: [{name, stem (result case name, lower case),
+        body (Elmer body, e.g. c_p), n (turns)}] - one per case, the export checks they share ONE
+        mesh (run_cases). ops: [{key, label, t_s (one period), i (per-winding currents), v (voltages)}]
+        - every op must follow the FEM equivalent circuit (esb_check <= esb_tol, else an error, never
+        a silent publish). Writes the LE-Atlas data set into out_dir (write-gated, OUTSIDE the KB)
+        and returns the written files. Requires pyvista."""
+        import importlib.util as _ilu
+
+        from lepy.viz.rev3d_export import Air, Core, Op, Winding, export
+
+        if _ilu.find_spec("pyvista") is None:
+            return {
+                "ok": False,
+                "error": "pyvista not installed - viz_publish needs it (pip install pyvista)",
+            }
+        if not windings:
+            raise RunnerError("windings must be a non-empty list")
+        if not ops:
+            raise RunnerError("ops must be a non-empty list")
+        if core_mu_r <= 1.0:
+            raise RunnerError("core_mu_r must be > 1")
+        if esb_tol <= 0:
+            raise RunnerError("esb_tol must be > 0")
+        run = Path(run_dir)
+        if not run.is_dir() or not (run / "m").is_dir():
+            raise RunnerError(
+                f"run_dir {run_dir!r} has no m/ mesh (persist it via elmer_magnetics out_dir)"
+            )
+        ws = []
+        for w in windings:
+            name = str(w.get("name", ""))
+            stem = str(w.get("stem", "")).lower()
+            body = str(w.get("body", ""))
+            n = int(w.get("n", 0))
+            if not (name and stem and body and n > 0):
+                raise RunnerError(
+                    f"bad winding {w!r}: name/stem/body and n > 0 required"
+                )
+            ws.append(Winding(name=name, stem=stem, body=body, N=n))
+        ops_l = []
+        for o in ops:
+            key = str(o.get("key", ""))
+            label = str(o.get("label", ""))
+            t = np.asarray(o.get("t_s"), float)
+            if not key or not label or t.ndim != 1 or len(t) < 2:
+                raise RunnerError(
+                    f"bad op {o!r}: key/label and t_s (>=2 points) required"
+                )
+            i = [np.asarray(v, float) for v in o.get("i", [])]
+            v = [np.asarray(v, float) for v in o.get("v", [])]
+            if not i or not v or len(i) != len(v) or len(i) != len(ws):
+                raise RunnerError(
+                    f"op {key!r}: i and v must be one array per winding ({len(ws)} windings)"
+                )
+            ops_l.append(Op(key=key, label=label, t=t, i=i, v=v))
+        dest = _require_out_dir(out_dir, self.kb)
+        dest.mkdir(parents=True, exist_ok=True)
+        try:
+            export(
+                run,
+                dest,
+                mid,
+                title,
+                description,
+                ws,
+                ops_l,
+                core=Core(mu_r=core_mu_r, body=core_body),
+                air=Air(),
+                facts=facts,
+                esb_tol=esb_tol,
+            )
+        except (ValueError, AssertionError) as e:
+            return {"ok": False, "error": f"viz_publish failed: {e}"}
+        files = sorted(str(p) for p in dest.rglob("*") if p.is_file())
+        return {"ok": True, "files": files, "out_dir": str(dest)}
+
+    @_logged
     def litz_winding_loss(
         self,
         n_strands: int,
@@ -1254,6 +1348,7 @@ class Tools:
         axisym: bool = False,
         ranks: int = 1,
         timeout_s: int = 3600,
+        out_dir: str | None = None,
     ):
         """FEM magnetostatics of a PQ core via lepy.elmer (card tool.elmer.magnetics, magnetics.rev3d/axi2d).
 
@@ -1418,6 +1513,19 @@ class Tools:
                     "error": f"magnetics solve failed: {e}",
                     "cases": {},
                 }
+            artifacts = []
+            if out_dir is not None:
+                dest = _require_out_dir(out_dir, self.kb)
+                dest.mkdir(parents=True, exist_ok=True)
+                for f in wd.iterdir():
+                    if f.is_dir() and f.name == "m":
+                        (dest / "m").mkdir(exist_ok=True)
+                        for mf in f.iterdir():
+                            (dest / "m" / mf.name).write_bytes(mf.read_bytes())
+                        artifacts.append(str(dest / "m"))
+                    elif f.is_file():
+                        (dest / f.name).write_bytes(f.read_bytes())
+                        artifacts.append(str(dest / f.name))
             return {
                 "ok": True,
                 "cases": out,
@@ -1425,6 +1533,7 @@ class Tools:
                 "axisym": axisym,
                 "gates": gates,
                 "solve_s": round(_time.time() - t0, 1),
+                "artifacts": artifacts,
             }
 
     @_logged
@@ -2099,6 +2208,46 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
             return {"ok": False, "error": str(e)}
 
     @tool
+    def viz_publish(
+        out_dir: str,
+        run_dir: str,
+        mid: str,
+        title: str,
+        description: str,
+        windings: list[dict],
+        ops: list[dict],
+        core_mu_r: float = 2300.0,
+        core_body: str = "core",
+        facts: list | None = None,
+        esb_tol: float = 0.05,
+    ) -> dict[str, Any]:
+        """LE-Atlas browser data set from a persisted elmer_magnetics 3D run (lepy.viz.rev3d_export.export).
+
+        run_dir: the directory elmer_magnetics wrote with its out_dir (mesh m/, per-case
+        res_<case>_*_t0001.vtu, mesh.names). windings: [{name, stem (result case, lower case), body
+        (Elmer body e.g. c_p), n (turns)}] - the export verifies all cases share ONE mesh. ops:
+        [{key, label, t_s (one period), i (currents per winding), v (voltages)}] - every op must
+        follow the FEM equivalent circuit (esb_check <= esb_tol, otherwise an error, never a silent
+        publish). Writes the LE-Atlas data set into out_dir (write-gated, OUTSIDE the KB) and
+        returns the written files. Requires pyvista; degrades with a clear error when absent."""
+        try:
+            return t.viz_publish(
+                out_dir,
+                run_dir,
+                mid,
+                title,
+                description,
+                windings,
+                ops,
+                core_mu_r,
+                core_body,
+                facts,
+                esb_tol,
+            )
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
     def litz_winding_loss(
         n_strands: int,
         d_strand_um: float,
@@ -2275,6 +2424,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         axisym: bool = False,
         ranks: int = 1,
         timeout_s: int = 3600,
+        out_dir: str | None = None,
     ) -> dict[str, Any]:
         """FEM magnetostatics of a bundled PQ core via lepy.elmer (card tool.elmer.magnetics).
 
@@ -2286,11 +2436,13 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         runs the verified 2D axisymmetric surrogate (AxiModel), False the 3D revolve (for_core) which
         additionally auto-runs the lepy magcheck physics gates (energy, core coherence, J-fix leakage)
         and fails loudly if a gate is violated. Returns per-case stored energy W and, for single-winding
-        cases, L = 2W/I^2. Requires ElmerSolver (LEPY_ELMER_PREFIX or PATH), the gmsh python module and
-        meshio - otherwise a clear error, never a fake L."""
+        cases, L = 2W/I^2. out_dir (optional): a write-gated directory OUTSIDE the KB to persist the
+        run (mesh m/, summaries, VTU) - the input for viz_publish kind 'rev3d'. Requires ElmerSolver
+        (LEPY_ELMER_PREFIX or PATH), the gmsh python module and meshio - otherwise a clear error,
+        never a fake L."""
         try:
             return t.elmer_magnetics(
-                core, mu_r, conductors, cases, axisym, ranks, timeout_s
+                core, mu_r, conductors, cases, axisym, ranks, timeout_s, out_dir
             )
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
