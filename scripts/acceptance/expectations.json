@@ -59,5 +59,13 @@
       "local_alpha": {"lo": 1.65, "hi": 1.75},
       "local_beta": {"lo": 2.55, "hi": 2.65}
     }
+  },
+  {
+    "tool": "magnetics_partial_l",
+    "args": {"kind": {"match": "grover"}},
+    "expect": {
+      "L_h": {"lo": 600e-9, "hi": 700e-9},
+      "ok": true
+    }
   }
 ]

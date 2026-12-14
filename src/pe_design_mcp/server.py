@@ -1774,6 +1774,14 @@ class Tools:
             ):
                 raise RunnerError(f"solid {i}: x1/x0, y1/y0, z1/z0 must be increasing")
             sl.append(_Solid({**s, "net": net, **vals}))
+        for i, s in enumerate(sl):
+            if not any(
+                s.z0 >= lay[nm][0] - 1e-9 and s.z1 <= lay[nm][1] + 1e-9 for nm in lay
+            ):
+                raise RunnerError(
+                    f"solid {i} ({s.name!r}) spans multiple layers - lepy only checks "
+                    "solids fully inside one layer; split it or add a layer"
+                )
         viol = spacing_check(sl, lay, outer_set, vdict, nrules)
         return {
             "ok": True,
@@ -1911,10 +1919,11 @@ class Tools:
 
         All modes take the converter point (v1_v, v2_v, n, l_uh, f_hz; L_sigma primary-referred,
         normalised d = n*V2/V1, P_b = V1^2/(8 f L), I_b = V1/(8 f L)).
-        mode 'evaluate': a1_deg/a2_deg/phi_rad (scalars or equal-length lists) -> physical metrics
-        (P_w, P2_w, Irms_a, Ipk_a, backflow per side, DC-side rms/avg, capacitor rms, per-edge ZVS
-        switching currents i_zvs_a, dlam_wb, dimensionless core_idx; zvs_n/zvs_all/zvs_min when
-        q_a is given; theta/i_a/v1_v/v2_v waveforms when full).
+        mode 'evaluate': a1_deg/a2_deg (deg)/phi_rad (scalars or broadcastable lists) -> physical
+        metrics (P_w, P2_w, Irms_a, Ipk_a, backflow per side, DC-side rms/avg, capacitor rms,
+        per-edge ZVS switching currents i_zvs_a - ACTUAL side currents, secondary x n, dlam_wb,
+        dimensionless core_idx; zvs_n/zvs_all/zvs_min_a against the physical q_a; theta/i_a/
+        v1_v/v2_v waveforms when full).
         mode 'harmonics': odd current harmonics h = 1, 3, ... with amplitudes i_h_a (A).
         mode 'sps_phi': p_target_w -> closed-form SPS phase (lower branch; raises beyond the SPS
         maximum d*P_b). mode 'optimise': p_target_w (scalar or list), family (SPS/EPS1/EPS2/DPS/
@@ -1957,48 +1966,55 @@ class Tools:
         omega = 2 * np.pi * ff
 
         def _out(v, scale=1.0):
-            a = np.asarray(v, float)
-            vals = [float(x * scale) for x in a.reshape(-1)]
-            return vals[0] if len(vals) == 1 else vals
+            a = np.asarray(v, float) * scale
+            if a.ndim == 0:
+                return float(a)
+            if a.ndim == 1:
+                return float(a[0]) if a.size == 1 else [float(x) for x in a]
+            rows = [[float(x) for x in row] for row in a]
+            return rows[0] if len(rows) == 1 else rows
 
         def _angles():
-            a1, a2, phi = (
+            a1d, a2d, phi = (
                 _ang(a1_deg, "a1_deg"),
                 _ang(a2_deg, "a2_deg"),
                 _ang(phi_rad, "phi_rad"),
             )
             try:
-                np.broadcast_arrays(a1, a2, phi)
+                np.broadcast_arrays(a1d, a2d, phi)
             except ValueError as e:
                 raise RunnerError(
                     f"a1_deg/a2_deg/phi_rad must broadcast together: {e}"
                 ) from e
             if not (
-                np.all(a1 >= 0)
-                and np.all(a1 <= np.pi)
-                and np.all(a2 >= 0)
-                and np.all(a2 <= np.pi)
+                np.all(a1d >= 0)
+                and np.all(a1d <= 180.0)
+                and np.all(a2d >= 0)
+                and np.all(a2d <= 180.0)
                 and np.all(phi >= 0)
                 and np.all(phi <= np.pi)
             ):
-                raise RunnerError("a1/a2/phi must be within [0, pi]")
-            return a1, a2, phi
+                raise RunnerError(
+                    "a1/a2 must be within [0, 180] deg, phi within [0, pi]"
+                )
+            return np.deg2rad(a1d), np.deg2rad(a2d), phi
 
         if mode == "evaluate":
             a1, a2, phi = _angles()
-            q = None if q_a is None else _num(q_a, "q_a") / i_b
-            if q is not None and q < 0:
-                raise RunnerError("q_a must be >= 0")
             r = M.evaluate(
                 d,
                 a1,
                 a2,
                 phi,
-                q=q,
                 core_alpha=_num(core_alpha, "core_alpha"),
                 core_beta=_num(core_beta, "core_beta"),
                 full=bool(full),
             )
+            izvs = np.asarray(r["i_zvs"], float)
+            edg_scale = np.asarray(
+                [1.0, 1.0, 1.0, 1.0, float(nn), float(nn), float(nn), float(nn)], float
+            )
+            izvs_a = izvs * edg_scale * i_b
             out = {
                 "ok": True,
                 "P_w": _out(r["P"], p_b),
@@ -2008,24 +2024,29 @@ class Tools:
                 "back1_w": _out(r["back1"], p_b),
                 "back2_w": _out(r["back2"], p_b),
                 "Iin_rms_a": _out(r["Iin_rms"], i_b),
-                "Iout_rms_a": _out(r["Iout_rms"], i_b),
+                "Iout_rms_a": _out(r["Iout_rms"], i_b * nn),
                 "Iin_avg_a": _out(r["Iin_avg"], i_b),
-                "Iout_avg_a": _out(r["Iout_avg"], i_b),
+                "Iout_avg_a": _out(r["Iout_avg"], i_b * nn),
                 "Icin_rms_a": _out(r["Icin_rms"], i_b),
-                "Icout_rms_a": _out(r["Icout_rms"], i_b),
-                "i_zvs_a": _out(r["i_zvs"], i_b),
+                "Icout_rms_a": _out(r["Icout_rms"], i_b * nn),
+                "i_zvs_a": _out(izvs_a),
                 "dlam_wb": _out(r["dlam"], v1 / omega),
                 "core_idx": _out(r["core_idx"]),
             }
-            if q is not None:
-                out["zvs_n"] = _out(r["zvs_n"])
-                out["zvs_all"] = [bool(x) for x in np.asarray(r["zvs_all"]).reshape(-1)]
-                out["zvs_min_a"] = _out(r["zvs_min"], i_b)
+            if q_a is not None:
+                qp = _num(q_a, "q_a")
+                if qp < 0:
+                    raise RunnerError("q_a must be >= 0")
+                last = -1 if izvs.ndim == 1 else -2
+                sat = izvs_a >= qp
+                out["zvs_n"] = [int(x) for x in np.sum(sat, axis=last)]
+                out["zvs_all"] = [bool(x) for x in np.all(sat, axis=last)]
+                out["zvs_min_a"] = _out(np.min(izvs_a, axis=last))
             if full:
                 out["theta"] = _out(r["theta"])
                 out["i_a"] = _out(r["i"], i_b)
                 out["v1_v"] = _out(r["v1"], v1)
-                out["v2_v"] = _out(r["v2"], v1)
+                out["v2_v"] = _out(r["v2"], v1 / nn)
             return out
         if mode == "harmonics":
             a1, a2, phi = _angles()
@@ -2055,6 +2076,8 @@ class Tools:
                 raise RunnerError("p_target_w must be a non-empty list or a scalar")
             pbase = [_num(x, "p_target_w") / p_b for x in pt]
             for x in pbase:
+                if x <= 0:
+                    raise RunnerError("p_target_w must be > 0")
                 if x > d:
                     raise RunnerError(
                         f"p_target_w {x * p_b:.1f} W exceeds the SPS maximum {d * p_b:.1f} W"
@@ -2093,6 +2116,8 @@ class Tools:
                     f"objective must be one of {sorted(valid_obj)}, got {objective!r}"
                 )
             pbase = np.asarray([_num(x, "p_target_w") / p_b for x in pt], float)
+            if np.any(pbase <= 0):
+                raise RunnerError("p_target_w must be > 0")
             q = 0.0 if q_a is None else _num(q_a, "q_a") / i_b
             if q < 0:
                 raise RunnerError("q_a must be >= 0")
@@ -2144,7 +2169,8 @@ class Tools:
 
         kind 'sphere' (a_m -> C = 4 pi eps0 a), 'coated_sphere' (a_m, b_m, eps_r -> concentric
         shell), 'love_disks' (r_m, d_m, n -> two coaxial disks, Love integral; the kernel is
-        sharply peaked for small kappa = d/R so n must resolve it, n >= ~40/kappa - validated),
+        sharply peaked for small kappa = d/R so n must resolve it - n >= ~40/kappa is ENFORCED
+        and unresolvable geometries (need > 4000) are rejected),
         'layered_plate' (area_m2, layers [{t_m, eps_r}] -> exact series EPS0*A/sum(t/e)). All
         values in F (SI). These are analytic references for the field solvers (fastcap_capacitance,
         elmer electrostatics)."""
@@ -2184,7 +2210,24 @@ class Tools:
                 raise RunnerError("r_m and d_m must be > 0")
             if not (4 <= ni <= 4000):
                 raise RunnerError("n must be in [4, 4000]")
-            return {"ok": True, "C_f": float(love_disks(R, d, ni))}
+            kappa = d / R
+            need = 40.0 / kappa
+            if need > 4000:
+                raise RunnerError(
+                    f"kappa = d/R = {kappa:g} is so small the Love kernel needs "
+                    f"n >= {need:.0f} (> 4000) - not resolvable with the supported n"
+                )
+            if ni < int(np.ceil(need)):
+                raise RunnerError(
+                    f"kappa = d/R = {kappa:g} needs n >= {int(np.ceil(need)):d} to resolve "
+                    f"the Love kernel (got {ni})"
+                )
+            c = float(love_disks(R, d, ni))
+            if not np.isfinite(c) or c <= 0:
+                raise RunnerError(
+                    "love_disks returned a non-positive or non-finite capacitance"
+                )
+            return {"ok": True, "C_f": c}
         if kind == "layered_plate":
             area = _num(area_m2, "area_m2")
             if area <= 0:
@@ -2259,6 +2302,11 @@ class Tools:
         f = 1.0 / float(t[-1] - t[0]) if f_hz is None else _num(f_hz, "f_hz")
         if f <= 0:
             raise RunnerError("period must be positive (f_hz or t_s span)")
+        if f_hz is not None and abs(1.0 / (t[-1] - t[0]) - f) / f > 1e-6:
+            raise RunnerError(
+                f"f_hz {f:g} Hz does not match the waveform period "
+                f"({1.0 / (t[-1] - t[0]):g} Hz) - the iGSE integrates over t_s"
+            )
         lo, hi = s.f_range
         if not (f >= lo * (1 - 1e-9) and f <= hi * (1 + 1e-9)):
             raise RunnerError(f"f {f:g} Hz outside the fitted f range {s.f_range}")
@@ -4169,13 +4217,14 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         """Level-1 DAB modulation analysis via lepy.dab.modulation (card dab-modulation).
 
         Converter point (v1_v, v2_v, n, l_uh, f_hz); normalised d = n*V2/V1, P_b = V1^2/(8 f L),
-        I_b = V1/(8 f L). mode 'evaluate': a1_deg/a2_deg/phi_rad (scalars or equal-length lists)
-        -> P_w, P2_w, Irms_a, Ipk_a, backflow, DC-side and capacitor rms, per-edge ZVS switching
-        currents, dlam_wb, core_idx (zvs_n/zvs_all/zvs_min_a with q_a; waveforms with full).
-        mode 'harmonics': odd current harmonics h and i_h_a. mode 'sps_phi': p_target_w -> SPS
-        phase (lower branch; raises beyond d*P_b). mode 'optimise': p_target_w, family (SPS/EPS1/
-        EPS2/DPS/TPS), objective (Irms/Ipk/back/back1/back2/Iin_rms/Iout_rms/Icin_rms/Icout/zvs)
-        -> optimised angles + metrics at the target power (multi-start grid + SLSQP polish)."""
+        I_b = V1/(8 f L). mode 'evaluate': a1_deg/a2_deg (deg)/phi_rad (scalars or broadcastable
+        lists) -> P_w, P2_w, Irms_a, Ipk_a, backflow, DC-side and capacitor rms and per-edge ZVS
+        switching currents in ACTUAL side units (secondary-side quantities x n), dlam_wb, core_idx
+        (zvs_n/zvs_all/zvs_min_a against a physical q_a; waveforms with full). mode 'harmonics':
+        odd current harmonics h and i_h_a. mode 'sps_phi': p_target_w > 0 -> SPS phase (lower
+        branch; raises beyond d*P_b). mode 'optimise': p_target_w > 0, family (SPS/EPS1/EPS2/DPS/
+        TPS), objective (Irms/Ipk/back/back1/back2/Iin_rms/Iout_rms/Icin_rms/Icout/zvs) ->
+        optimised angles + metrics at the target power (multi-start grid + SLSQP polish)."""
         try:
             return t.dab_modulation(
                 mode,
@@ -4214,9 +4263,9 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         """Analytic capacitance references via lepy.layout.capref (cards capref, fastcap sanity).
 
         kind 'sphere' (a_m), 'coated_sphere' (a_m, b_m, eps_r), 'love_disks' (r_m, d_m, n - Love
-        integral, n >= ~40/kappa with kappa = d/R validated in [4, 4000]), 'layered_plate'
-        (area_m2, layers [{t_m, eps_r}] - exact series EPS0*A/sum(t/e)). Values in F (SI);
-        analytic references for fastcap_capacitance / elmer electrostatics."""
+        integral, n >= ~40/kappa with kappa = d/R ENFORCED, unresolvable geometries rejected),
+        'layered_plate' (area_m2, layers [{t_m, eps_r}] - exact series EPS0*A/sum(t/e)). Values
+        in F (SI); analytic references for fastcap_capacitance / elmer electrostatics."""
         try:
             return t.capacitance_reference(
                 kind, a_m, b_m, eps_r, r_m, d_m, n, area_m2, layers

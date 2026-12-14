@@ -1541,8 +1541,12 @@ def test_layout_creepage_check_geometry():
         rules={"outer": 0.1, "inner": 0.1},
     )
     assert r_same["passed"] is True
+    # volts=[] with volts_default_v=0.0: every pair resolves to 0 V -> skipped
     r_zero = T.layout_creepage(
-        **base,
+        mode="check",
+        layers=base["layers"],
+        outer=base["outer"],
+        volts=[],
         solids=[solid("a", 0.0, 1.0), solid("b", 2.0, 3.0, net="n2")],
         rules={"outer": 0.1, "inner": 0.1},
         volts_default_v=0.0,
@@ -1675,6 +1679,50 @@ def test_layout_creepage_check_geometry():
                 "rules": {"outer": 0.5, "inner": 0.5},
             },
         ),
+        (
+            "spanning solid",
+            {
+                "mode": "check",
+                "solids": [
+                    {
+                        "name": "a",
+                        "x0": 0.0,
+                        "y0": 0.0,
+                        "x1": 1.0,
+                        "y1": 1.0,
+                        "z0": 0.0,
+                        "z1": 2.0,
+                        "net": "n1",
+                    }
+                ],
+                "layers": {"top": (0.0, 1.0)},
+                "outer": [],
+                "volts": [],
+                "rules": {"outer": 0.5, "inner": 0.5},
+            },
+        ),
+        (
+            "solid outside all layers",
+            {
+                "mode": "check",
+                "solids": [
+                    {
+                        "name": "a",
+                        "x0": 0.0,
+                        "y0": 0.0,
+                        "x1": 1.0,
+                        "y1": 1.0,
+                        "z0": 5.0,
+                        "z1": 6.0,
+                        "net": "n1",
+                    }
+                ],
+                "layers": {"top": (0.0, 1.0)},
+                "outer": [],
+                "volts": [],
+                "rules": {"outer": 0.5, "inner": 0.5},
+            },
+        ),
     ],
 )
 def test_layout_creepage_rejects_invalid_inputs(label, kwargs):
@@ -1791,9 +1839,10 @@ def test_dab_modulation_sps_closed_form_and_roundtrip():
 
 def test_dab_modulation_mirror_symmetry():
     # d <-> 1/d with a1 <-> a2: same physical P and Irms (the base rescales by
-    # d^2 / d respectively, cancelling the converter swap)
+    # d^2 / d respectively, cancelling the converter swap). Nonzero DEGREE angles
+    # (22.9 deg = 0.4 rad etc.) exercise the deg->rad conversion.
     a = {"v1_v": 400.0, "v2_v": 280.0, "n": 1.0, "l_uh": 30.0, "f_hz": 100e3}
-    r = T.dab_modulation(mode="evaluate", **a, a1_deg=0.4, a2_deg=0.9, phi_rad=0.5)
+    r = T.dab_modulation(mode="evaluate", **a, a1_deg=22.9, a2_deg=51.6, phi_rad=0.5)
     m = T.dab_modulation(
         mode="evaluate",
         v1_v=280.0,
@@ -1801,13 +1850,52 @@ def test_dab_modulation_mirror_symmetry():
         n=1.0,
         l_uh=30.0,
         f_hz=100e3,
-        a1_deg=0.9,
-        a2_deg=0.4,
+        a1_deg=51.6,
+        a2_deg=22.9,
         phi_rad=0.5,
     )
     assert r["ok"] is True and m["ok"] is True
     assert m["P_w"] == pytest.approx(r["P_w"], rel=1e-6)
     assert m["Irms_a"] == pytest.approx(r["Irms_a"], rel=1e-6)
+
+
+def test_dab_modulation_full_waveforms_physical_units():
+    # n = 2, v2 = 200 V: the full secondary waveform must be the ACTUAL bridge
+    # voltage (peak 200 V), not the primary-referred one (400 V)
+    r = T.dab_modulation(
+        mode="evaluate",
+        v1_v=400.0,
+        v2_v=200.0,
+        n=2.0,
+        l_uh=30.0,
+        f_hz=100e3,
+        a1_deg=0.0,
+        a2_deg=0.0,
+        phi_rad=0.5,
+        full=True,
+    )
+    assert r["ok"] is True
+    assert max(r["v1_v"]) == pytest.approx(400.0, rel=1e-9)
+    assert max(r["v2_v"]) == pytest.approx(200.0, rel=1e-9)
+    assert min(r["v2_v"]) == pytest.approx(-200.0, rel=1e-9)
+    assert len(r["theta"]) == 10 and len(r["i_a"]) == 10
+    # n = 2: the output-side average current must be the ACTUAL secondary current
+    # (x n over the primary-referred value). SPS d=1, phi=pi/4: P = 5000 W ->
+    # primary-referred Iout_avg = P/V1 = 12.5 A, actual secondary = 25 A.
+    r2 = T.dab_modulation(
+        mode="evaluate",
+        v1_v=400.0,
+        v2_v=200.0,
+        n=2.0,
+        l_uh=30.0,
+        f_hz=100e3,
+        a1_deg=0.0,
+        a2_deg=0.0,
+        phi_rad=np.pi / 4,
+    )
+    assert r2["P_w"] == pytest.approx(5000.0, rel=1e-9)
+    assert r2["Iout_avg_a"] == pytest.approx(25.0, rel=1e-9)
+    assert r2["Iin_avg_a"] == pytest.approx(12.5, rel=1e-9)
 
 
 def test_dab_modulation_optimise_tps_beats_sps():
@@ -1844,6 +1932,20 @@ def test_dab_modulation_optimise_tps_beats_sps():
         phi_rad=s["phi_rad"],
     )
     assert o["Irms_a"] < 0.5 * s_ev["Irms_a"]
+    # the optimised NONZERO angles must round-trip: evaluating at the returned
+    # degrees reproduces the target power (pins the deg->rad conversion end to end)
+    rt = T.dab_modulation(
+        mode="evaluate",
+        v1_v=v1,
+        v2_v=v2,
+        n=n,
+        l_uh=l,
+        f_hz=f,
+        a1_deg=o["a1_deg"],
+        a2_deg=o["a2_deg"],
+        phi_rad=o["phi_rad"],
+    )
+    assert rt["P_w"] == pytest.approx(p_t, rel=1e-3)
     # harmonics: odd orders only, positive amplitudes
     h = T.dab_modulation(
         mode="harmonics",
@@ -1975,6 +2077,41 @@ def test_dab_modulation_optimise_tps_beats_sps():
                 "objective": "bogus",
             },
         ),
+        (
+            "negative sps target",
+            {
+                "mode": "sps_phi",
+                "v1_v": 400.0,
+                "v2_v": 400.0,
+                "n": 1.0,
+                "l_uh": 30.0,
+                "f_hz": 100e3,
+                "p_target_w": -500.0,
+            },
+        ),
+        (
+            "negative optimise target",
+            {
+                "mode": "optimise",
+                "v1_v": 400.0,
+                "v2_v": 640.0,
+                "n": 1.0,
+                "l_uh": 30.0,
+                "f_hz": 100e3,
+                "p_target_w": -100.0,
+                "family": "TPS",
+                "objective": "Irms",
+            },
+        ),
+        (
+            "a1 out of deg range",
+            {
+                "mode": "evaluate",
+                "a1_deg": 200.0,
+                "a2_deg": 0.0,
+                "phi_rad": 0.5,
+            },
+        ),
     ],
 )
 def test_dab_modulation_rejects_invalid_inputs(label, kwargs):
@@ -2033,6 +2170,10 @@ def test_capacitance_reference_known_answers():
         ("zero gap", {"kind": "love_disks", "r_m": 1e-2, "d_m": 0.0, "n": 200}),
         ("n too small", {"kind": "love_disks", "r_m": 1e-2, "d_m": 1e-3, "n": 2}),
         ("n too large", {"kind": "love_disks", "r_m": 1e-2, "d_m": 1e-3, "n": 5000}),
+        (
+            "kernel unresolved",
+            {"kind": "love_disks", "r_m": 1e-2, "d_m": 1e-8, "n": 200},
+        ),
         ("empty layers", {"kind": "layered_plate", "area_m2": 1e-4, "layers": []}),
         (
             "bad layer",
@@ -2117,6 +2258,16 @@ def test_core_loss_pwl_igse_matches_steinmetz_and_closed_form():
                 "b_s": [0.0, 0.1],
                 "t_c": 100.0,
                 "f_hz": 1e6,
+            },
+        ),
+        (
+            "f mismatches period",
+            {
+                "material": "3c97",
+                "t_s": [0.0, 1e-4],
+                "b_s": [0.0, 0.1],
+                "t_c": 50.0,
+                "f_hz": 100e3,
             },
         ),
         (
