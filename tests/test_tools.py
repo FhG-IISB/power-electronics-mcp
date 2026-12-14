@@ -667,6 +667,57 @@ def test_magnetics_bias_loss_rejects_invalid_inputs(label, kwargs):
         T.magnetics_bias_loss(**base)
 
 
+def test_magnetics_foil_loss_low_frequency_dc():
+    # two foil layers (P/S, 1 turn each): at low frequency the per-layer loss
+    # must approach the DC value P = 0.5*R*I^2 with R = rho*l/(b*t) (peak-phasor
+    # convention - independent of the solver).
+    layers = [
+        {"winding": "P", "z": 0.0, "t": 70e-6},
+        {"winding": "S", "z": 0.3e-3, "t": 70e-6},
+    ]
+    r = T.magnetics_foil_loss(
+        layers, i_p_a=10.0, f_hz=1.0, l_m=0.1, b_m=10e-3, rho=1.7e-8
+    )
+    assert r["ok"] is True
+    rdc = 1.7e-8 * 0.1 / (10e-3 * 70e-6)
+    assert r["P_pri"] == pytest.approx(0.5 * rdc * 10.0**2, rel=0.01)
+    assert r["P_sec"] == pytest.approx(0.5 * rdc * 10.0**2, rel=0.01)
+    assert r["L_H"] > 0
+
+
+@pytest.mark.parametrize(
+    "label,kwargs",
+    [
+        ("empty layers", {"layers": []}),
+        ("bad winding", {"layers": [{"winding": "X", "z": 0.0, "t": 70e-6}]}),
+        ("zero thickness", {"layers": [{"winding": "P", "z": 0.0, "t": 0.0}]}),
+        (
+            "negative current",
+            {"layers": [{"winding": "P", "z": 0.0, "t": 70e-6}], "i_p_a": -1.0},
+        ),
+        (
+            "nonpositive freq",
+            {"layers": [{"winding": "P", "z": 0.0, "t": 70e-6}], "f_hz": 0.0},
+        ),
+    ],
+)
+def test_magnetics_foil_loss_rejects_invalid_inputs(label, kwargs):
+    base = {
+        "layers": [
+            {"winding": "P", "z": 0.0, "t": 70e-6},
+            {"winding": "S", "z": 0.3e-3, "t": 70e-6},
+        ],
+        "i_p_a": 10.0,
+        "f_hz": 100.0,
+        "l_m": 0.1,
+        "b_m": 10e-3,
+        "rho": 1.7e-8,
+    }
+    base.update(kwargs)
+    with pytest.raises(RunnerError):
+        T.magnetics_foil_loss(**base)
+
+
 def test_elmer_magnetics_persists_outdir(tmp_path):
     # axisym run with out_dir: the mesh + summaries are written OUTSIDE the KB
     out = tmp_path / "run"

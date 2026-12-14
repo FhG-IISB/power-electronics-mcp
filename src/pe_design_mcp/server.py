@@ -1151,6 +1151,75 @@ class Tools:
         }
 
     @_logged
+    def magnetics_foil_loss(
+        self,
+        layers: list[dict],
+        i_p_a: float,
+        f_hz: float,
+        l_m: float,
+        b_m: float,
+        rho: float,
+        n_turns_p: int = 1,
+        n_s: int = 6,
+        mode: str = "free",
+    ):
+        """Foil/parallel-layer AC resistance via lepy.magnetics.parallel_layers (card pq-leakage-xfmr).
+
+        layers: [{winding ('P'/'S'), z (m, layer position), t (m, copper thickness)}] top-to-bottom;
+        i_p_a: primary current (A, peak); f_hz; l_m/b_m: foil length/width (m); rho: resistivity
+        (Ohm m). mode 'free': secondary layers share one group (sum current), else each layer its
+        own. Returns per-layer currents (A) and losses (W, peak-phasor: P = 0.5*R*|I|^2), the P/S
+        loss split and the short-circuit inductance L (H). At low f the per-layer loss approaches
+        the DC value 0.5*rho*l/(b*t)*I^2."""
+        from lepy.magnetics.parallel_layers import solve
+
+        def _num(v, what):
+            try:
+                f = float(v)
+            except (TypeError, ValueError) as e:
+                raise RunnerError(f"{what} must be a number, got {v!r}") from e
+            if not np.isfinite(f):
+                raise RunnerError(f"{what} must be finite, got {v!r}")
+            return f
+
+        if not layers:
+            raise RunnerError("layers must be a non-empty list")
+        if mode not in ("free", "imposed"):
+            raise RunnerError("mode must be 'free' or 'imposed'")
+        lp = []
+        for i, x in enumerate(layers):
+            w = str(x.get("winding", ""))
+            if w not in ("P", "S"):
+                raise RunnerError(f"layer {i}: winding must be 'P' or 'S', got {w!r}")
+            t = _num(x.get("t"), f"layer {i} t")
+            z = _num(x.get("z"), f"layer {i} z")
+            if t <= 0:
+                raise RunnerError(f"layer {i}: t must be > 0")
+            lp.append((w, z, t))
+        Ip = _num(i_p_a, "i_p_a")
+        f = _num(f_hz, "f_hz")
+        lm = _num(l_m, "l_m")
+        bm = _num(b_m, "b_m")
+        rh = _num(rho, "rho")
+        if Ip <= 0:
+            raise RunnerError("i_p_a must be > 0")
+        if f <= 0 or lm <= 0 or bm <= 0 or rh <= 0:
+            raise RunnerError("f_hz, l_m, b_m, rho must all be > 0")
+        if n_turns_p < 1 or n_s < 1:
+            raise RunnerError("n_turns_p and n_s must be >= 1")
+        res = solve(
+            lp, Ip, f, lm, bm, rh, mode=mode, ns=int(n_s), n_turns_p=int(n_turns_p)
+        )
+        return {
+            "ok": True,
+            "I_layer_a": [complex(x) for x in res["I_layer"]],
+            "P_layer_w": [float(x) for x in res["P_layer"]],
+            "P_pri": float(res["P_pri"]),
+            "P_sec": float(res["P_sec"]),
+            "L_H": float(res["L"]),
+        }
+
+    @_logged
     def litz_winding_loss(
         self,
         n_strands: int,
@@ -2848,6 +2917,32 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         try:
             return t.magnetics_bias_loss(
                 rows, kind, t_c, f0_hz, f_hz, b_pk_t, h_am, f_band, biases_am
+            )
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def magnetics_foil_loss(
+        layers: list[dict],
+        i_p_a: float,
+        f_hz: float,
+        l_m: float,
+        b_m: float,
+        rho: float,
+        n_turns_p: int = 1,
+        n_s: int = 6,
+        mode: str = "free",
+    ) -> dict[str, Any]:
+        """Foil/parallel-layer AC resistance via lepy.magnetics.parallel_layers (card pq-leakage-xfmr).
+
+        layers: [{winding ('P'/'S'), z (m), t (m copper thickness)}]; i_p_a primary current (A peak),
+        f_hz, l_m/b_m foil length/width (m), rho (Ohm m). mode 'free': secondary layers share one
+        current group, else each its own. Returns per-layer currents (A) and losses (W, peak-phasor
+        P = 0.5*R*|I|^2), the P/S split and the short-circuit L (H); at low f losses approach the
+        DC value 0.5*rho*l/(b*t)*I^2."""
+        try:
+            return t.magnetics_foil_loss(
+                layers, i_p_a, f_hz, l_m, b_m, rho, n_turns_p, n_s, mode
             )
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
