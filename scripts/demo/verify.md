@@ -16,8 +16,13 @@ the run lasts).
    (copper), frequencies [100e3], two straight segments (n1 p1, n2 p2; and
    n2 p2, n3 p3) forming a 10 mm x 5 mm loop, w 1 mm, h 35 um, nodes at the
    corners (metres), port (p1, p3): report R_ohm and L_H.
-3. `peec_parasitics` for the same loop as 3D boxes: a 10 x 5 x 0.035 mm copper
-   loop, 100 kHz, h 1 mm: report the parasitic R and L.
+3. `peec_parasitics` for a straight copper bar (magnetostatic PEEC): a
+   10 mm long, 1 x 1 mm cross-section bar (box x0 0, x1 1e-3, y0 0, y1 1e-3,
+   z0 0, z1 10e-3, sigma 5.8e7), f 1 kHz, h_mm 0.25, port_axis "z", port_gap
+   = a mid-slot across the cross-section leaving a 0.5 mm bridge (name "gap",
+   x0 0, x1 1e-3, y0 0, y1 0.5e-3, z0 4.7e-3, z1 5.3e-3, sigma 0): report R
+   and L (R should track the DC resistance l/(sigma*w*t) = 1.72e-4 ohm and L
+   should be a few nH).
 4. `fastcap_capacitance` for two parallel plates 10 x 10 mm at 1 mm in air:
    report C (compare to the analytic parallel-plate value eps0*A/d).
 5. `capacitance_reference` kind "love_disks" for two coaxial disks of radius
