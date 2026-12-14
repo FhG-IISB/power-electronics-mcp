@@ -886,6 +886,125 @@ def test_thermal_spreading_rejects_invalid_inputs(label, kwargs):
         T.thermal_spreading(**base)
 
 
+def _zvs_pair(vds_q2_knots):
+    # half-bridge leg Q1/Q2 on a common axis; vds_Q2 piecewise linear through
+    # the knots, vds_Q1 = V_bus - vds_Q2 (complement). Q1 conducts 1..4 us,
+    # Q2 conducts 6..9 us; commutation happens in the dead times.
+    t = np.linspace(0.0, 1e-5, 4001)
+    v_bus = 400.0
+    vds_q2 = np.interp(t, [k[0] for k in vds_q2_knots], [k[1] for k in vds_q2_knots])
+    vds_q1 = v_bus - vds_q2
+    cmd = lambda on, off: np.where((t >= on) & (t < off), 1.0, 0.0)
+    switches = {
+        "Q1": {"vds": vds_q1.tolist(), "cmd": cmd(1e-6, 4e-6).tolist(), "compl": "Q2"},
+        "Q2": {"vds": vds_q2.tolist(), "cmd": cmd(6e-6, 9e-6).tolist(), "compl": "Q1"},
+    }
+    return t.tolist(), switches, v_bus
+
+
+def test_devices_zvs_classifies_edges():
+    # Q2 turn-on at 6 us; commutation finishes at 5 us (zvs), 7 us (partial,
+    # margin -inf: never finished before the probe) or 9 us (hard). Independent
+    # expectations: v_res = linear interp of vds_Q2 at the last sample before
+    # 6 us, cls by v_res/v_bus against 0.05/0.5, margin = 6us - t_done.
+    cases = {
+        "zvs": (
+            [(0.0, 400.0), (4e-6, 400.0), (5e-6, 0.0), (9e-6, 0.0), (1e-5, 400.0)],
+            "zvs",
+        ),
+        "partial": (
+            [(0.0, 400.0), (4e-6, 400.0), (7e-6, 0.0), (9e-6, 0.0), (1e-5, 400.0)],
+            "partial",
+        ),
+        "hard": ([(0.0, 400.0), (4e-6, 400.0), (9e-6, 0.0), (1e-5, 0.0)], "hard"),
+    }
+    for knots, cls in cases.values():
+        t, switches, v_bus = _zvs_pair(knots)
+        r = T.devices_zvs(t, switches, v_bus, t_from=4e-6, c_oss_f=1e-9)
+        assert r["ok"] is True
+        (ev,) = r["events"]
+        assert ev["switch"] == "Q2" and ev["cls"] == cls
+        ta = np.asarray(t)
+        vds_q2 = np.interp(ta, [k[0] for k in knots], [k[1] for k in knots])
+        cmd_q2 = np.asarray([1.0 if 6e-6 <= x < 9e-6 else 0.0 for x in ta])
+        # spec: t_on = rising crossing of cmd at 0.5*(lo+hi), interpolated
+        k = np.where((cmd_q2[:-1] < 0.5) & (cmd_q2[1:] >= 0.5))[0][0]
+        t_on = ta[k] + (0.5 - cmd_q2[k]) * (ta[k + 1] - ta[k]) / (
+            cmd_q2[k + 1] - cmd_q2[k]
+        )
+        assert ev["t_on"] == pytest.approx(t_on, rel=1e-12)
+        # v_res = |vds| at the last sample before the probe (t_on - guard)
+        probe_idx = int(np.searchsorted(ta, t_on, side="left")) - 1
+        v_res = abs(float(vds_q2[probe_idx]))
+        assert ev["v_res"] == pytest.approx(v_res, rel=1e-12)
+        assert ev["v_res_rel"] == pytest.approx(v_res / v_bus, rel=1e-12)
+        # margin = probe - first sample with |vds| <= tol*V_bus after the compl off (4 us);
+        # None when the commutation never finishes before the probe (JSON: -inf degraded)
+        m = (ta >= 4e-6) & (ta <= t_on) & (np.abs(vds_q2) <= v_bus * 0.05)
+        margin = t_on - ta[np.argmax(m)] if m.any() else None
+        assert (
+            ev["margin"] == pytest.approx(margin, abs=1e-12)
+            if margin is not None
+            else ev["margin"] is None
+        )
+        assert ev["E_on"] == pytest.approx(1e-9 * v_res**2, rel=1e-12)
+        # t_off_compl = interpolated falling crossing of Q1's cmd (1..4 us)
+        cmd_q1 = np.asarray([1.0 if 1e-6 <= x < 4e-6 else 0.0 for x in ta])
+        kf = np.where((cmd_q1[:-1] >= 0.5) & (cmd_q1[1:] < 0.5))[0][0]
+        t_off = ta[kf] + (0.5 - cmd_q1[kf]) * (ta[kf + 1] - ta[kf]) / (
+            cmd_q1[kf + 1] - cmd_q1[kf]
+        )
+        assert ev["t_off_compl"] == pytest.approx(t_off, rel=1e-12)
+
+
+def test_devices_zvs_summary_and_order():
+    t, switches, v_bus = _zvs_pair(
+        [(0.0, 400.0), (4e-6, 400.0), (5e-6, 0.0), (9e-6, 0.0), (1e-5, 400.0)]
+    )
+    r = T.devices_zvs(t, switches, v_bus)
+    assert r["ok"] is True
+    ons = [e["t_on"] for e in r["events"]]
+    assert ons == sorted(ons)
+    assert r["summary"]["v_res_max"] == pytest.approx(0.0, abs=1e-12)
+    assert r["summary"]["cls"] == "zvs"
+    assert r["summary"]["P_on_cap"] == pytest.approx(0.0, abs=1e-15)
+
+
+@pytest.mark.parametrize(
+    "label,kwargs",
+    [
+        ("empty switches", {"switches": {}}),
+        (
+            "mismatched lengths",
+            {"switches": {"Q1": {"vds": [1.0], "cmd": [0.0, 1.0], "compl": "Q2"}}},
+        ),
+        (
+            "unknown compl",
+            {"switches": {"Q1": {"vds": [0.0, 0.0], "cmd": [0.0, 1.0], "compl": "Q9"}}},
+        ),
+        ("nonpositive v_bus", {"v_bus": 0.0}),
+        (
+            "nonfinite vds",
+            {
+                "switches": {
+                    "Q1": {"vds": [0.0, float("nan")], "cmd": [0.0, 1.0], "compl": "Q2"}
+                }
+            },
+        ),
+        ("negative guard", {"guard_s": -1e-6}),
+        ("bad tol", {"tol": 0.0}),
+    ],
+)
+def test_devices_zvs_rejects_invalid_inputs(label, kwargs):
+    t, switches, v_bus = _zvs_pair(
+        [(0.0, 400.0), (4e-6, 400.0), (5e-6, 0.0), (9e-6, 0.0), (1e-5, 400.0)]
+    )
+    base = {"t_s": t, "switches": switches, "v_bus": v_bus}
+    base.update(kwargs)
+    with pytest.raises(RunnerError):
+        T.devices_zvs(**base)
+
+
 def test_elmer_magnetics_persists_outdir(tmp_path):
     # axisym run with out_dir: the mesh + summaries are written OUTSIDE the KB
     out = tmp_path / "run"

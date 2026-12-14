@@ -1369,6 +1369,113 @@ class Tools:
         return out
 
     @_logged
+    def devices_zvs(
+        self,
+        t_s: list,
+        switches: dict,
+        v_bus: float,
+        guard_s: float = 0.0,
+        tol: float = 0.05,
+        t_from: float | None = None,
+        c_oss_f: float | None = None,
+    ):
+        """ZVS evaluation of bridge-converter switches via lepy.devices.zvs (cards half-bridge, dab-zvs, pq40-leakage-xfmr).
+
+        t_s: common time axis (s). switches: {name: {vds (V), cmd (logic 0/1), compl=<complementary
+        switch name>, lo=0, hi=1}} - arrays on t_s. v_bus: bus voltage (V). For every turn-on command
+        (rising crossing at 0.5*(lo+hi)) the tool reports v_res = |v_ds| at the last sample before
+        t_on - guard, the commutation margin (dead-time reserve; -inf when the commutation never
+        finishes, None when the complement turned off outside the data window), the class
+        (zvs/partial/hard by v_res vs tol/0.5 of V_bus) and the capacitive turn-on energy
+        (C_oss * v_res^2). Returns per-edge events plus a worst-case summary (per switch, v_res_max,
+        margin_min, P_on_cap over the whole window)."""
+        from lepy.devices.zvs import evaluate, summary
+
+        def _num(v, what):
+            try:
+                f = float(v)
+            except (TypeError, ValueError) as e:
+                raise RunnerError(f"{what} must be a number, got {v!r}") from e
+            if not np.isfinite(f):
+                raise RunnerError(f"{what} must be finite, got {v!r}")
+            return f
+
+        if not t_s:
+            raise RunnerError("t_s must be a non-empty list")
+        t = np.asarray([_num(x, "t_s") for x in t_s], float)
+        if not switches:
+            raise RunnerError("switches must be a non-empty dict")
+        if _num(v_bus, "v_bus") <= 0:
+            raise RunnerError("v_bus must be > 0")
+        guard = _num(guard_s, "guard_s")
+        if guard < 0:
+            raise RunnerError("guard_s must be >= 0")
+        tol_f = _num(tol, "tol")
+        if not (0 < tol_f <= 0.5):
+            raise RunnerError("tol must be in (0, 0.5]")
+        tf = None if t_from is None else _num(t_from, "t_from")
+        c_oss = None if c_oss_f is None else _num(c_oss_f, "c_oss_f")
+        if c_oss is not None and c_oss < 0:
+            raise RunnerError("c_oss_f must be >= 0")
+        sig = {}
+        for nm, s in switches.items():
+            if not isinstance(s, dict):
+                raise RunnerError(f"switch {nm!r} must be a dict")
+            for q in ("vds", "cmd"):
+                v = s.get(q)
+                if not isinstance(v, (list, tuple)) or len(v) != len(t):
+                    raise RunnerError(f"switch {nm!r}: {q} must match t_s length")
+                a = np.asarray([_num(x, f"{nm} {q}") for x in v], float)
+                if not np.all(np.isfinite(a)):
+                    raise RunnerError(f"switch {nm!r}: {q} must be finite")
+                sig.setdefault(nm, {})[q] = a.tolist()
+            compl = s.get("compl")
+            if compl is None or compl not in switches:
+                raise RunnerError(f"switch {nm!r}: compl must name another switch")
+            sig[nm]["compl"] = compl
+            lo = _num(s.get("lo", 0.0), f"{nm} lo")
+            hi = _num(s.get("hi", 1.0), f"{nm} hi")
+            if hi <= lo:
+                raise RunnerError(f"switch {nm!r}: hi must be > lo")
+            sig[nm]["lo"], sig[nm]["hi"] = lo, hi
+        evs = evaluate(
+            t, sig, float(v_bus), guard=guard, tol=tol_f, t_from=tf, c_oss=c_oss
+        )
+        events = []
+        for e in evs:
+            d = {k: v for k, v in e.__dict__.items()}
+            d["margin"] = (
+                None
+                if d["margin"] is None or not np.isfinite(d["margin"])
+                else float(d["margin"])
+            )
+            events.append(d)
+        summ = summary(evs, duration=float(t[-1] - t[0]))
+        per = {
+            k: {
+                kk: (None if vv is None or not np.isfinite(vv) else float(vv))
+                if isinstance(vv, float)
+                else vv
+                for kk, vv in w.items()
+            }
+            for k, w in summ.get("per_switch", {}).items()
+        }
+        out = {
+            "ok": True,
+            "events": events,
+            "summary": {
+                "per_switch": per,
+                "v_res_max": float(summ.get("v_res_max", 0.0)),
+                "margin_min": None
+                if not np.isfinite(summ.get("margin_min", float("inf")))
+                else float(summ["margin_min"]),
+                "cls": summ.get("cls", "zvs"),
+                "P_on_cap": float(summ.get("P_on_cap", 0.0)),
+            },
+        }
+        return out
+
+    @_logged
     def litz_winding_loss(
         self,
         n_strands: int,
@@ -3130,6 +3237,29 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
                 rtol,
                 via_k,
             )
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def devices_zvs(
+        t_s: list,
+        switches: dict,
+        v_bus: float,
+        guard_s: float = 0.0,
+        tol: float = 0.05,
+        t_from: float | None = None,
+        c_oss_f: float | None = None,
+    ) -> dict[str, Any]:
+        """ZVS evaluation of bridge-converter switches via lepy.devices.zvs (cards half-bridge, dab-zvs).
+
+        t_s: common time axis (s). switches: {name: {vds (V), cmd (logic 0/1), compl=<complementary
+        switch name>, lo=0, hi=1}} on t_s; v_bus (V). For every turn-on command (rising crossing at
+        0.5*(lo+hi)) returns v_res (|v_ds| at the last sample before t_on - guard), the commutation
+        margin (dead-time reserve; None when never finished / outside the window), the class
+        (zvs/partial/hard by v_res vs tol/0.5 of V_bus) and the capacitive turn-on energy
+        (C_oss * v_res^2). Plus a worst-case summary with P_on_cap over the window."""
+        try:
+            return t.devices_zvs(t_s, switches, v_bus, guard_s, tol, t_from, c_oss_f)
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
 
