@@ -68,6 +68,15 @@ def _num_in(text: str, lo: float, hi: float) -> bool:
         scale = _UNIT_PREFIX.get(m.group(2), 1.0)
         if lo <= n * scale <= hi:
             return True
+    # a unit scale declared elsewhere in the text (e.g. a table header "P_v
+    # [kW/m3]" with bare value cells) counts: 42.31 with a k-scale present is
+    # 42310. Soft check - the hard bound is the replayed tool result.
+    _UNIT_SYM = re.compile(r"[pnumµkM](?:W|Ω|Hz|Ohm|H|A|V|F|s|m|K|T|Pa)\b")
+    scales = {_UNIT_PREFIX[m[:1]] for m in _UNIT_SYM.findall(text)}
+    for n in extract_numbers(text):
+        for s in scales:
+            if lo <= n * s <= hi:
+                return True
     return False
 
 

@@ -86,6 +86,16 @@ def test_num_in_percent_form():
     assert checker._num_in("P_v = 42,312 W/m3", 41000, 43500) is True
 
 
+def test_num_in_table_header_unit_scale():
+    # a unit scale declared only in a table header still counts for bare value
+    # cells ("42.31" with "P_v [kW/m3]" in the text -> 42310)
+    text = "| # | Waveform | P_v [kW/m3] |\n| 3 | sin | **42.31** |\n| 4 | trap | **58.16** |"
+    assert checker._num_in(text, 41500, 43100) is True
+    assert checker._num_in(text, 56000, 60000) is True
+    # without the declared scale the bare number is out of range
+    assert checker._num_in("P_v = 42.31", 41500, 43100) is False
+
+
 def test_call_matches_complete_spec():
     call = {"args": {"material": "N97", "waveform": "sin", "f_hz": 100000}}
     exp_good = {

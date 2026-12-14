@@ -5,7 +5,10 @@ primary/secondary 400/400 V, n = 1, L_sigma = 30 uH, f = 100 kHz, SiC devices
 IMT65R020M2H, core PQ40/40 in N97. Use the pe-design-mcp tools for every value.
 Never invent numbers; if a tool fails, say so. Report each answer with units.
 
-Work through the phases in order. Use `execute` with the pe-design-mcp MCP tools.
+RULES: every reported number must carry its unit INLINE with the value (e.g.
+"42.3 kW/m3" or "42312 W/m3") - a unit only in a table header does not count.
+Work through the phases in order. Use `execute` with the pe-design-mcp MCP
+tools.
 
 ## Phase A — core selection
 1. `material_lookup` for material "n97": report the material overview.
@@ -62,9 +65,9 @@ Work through the phases in order. Use `execute` with the pe-design-mcp MCP tools
     energies and the losses.
 
 ## Phase G — gate drive
-16. `gatedrive_design` kind "turn_on" for v_drive 15 V, R_g 2 ohm, Qg/Ciss
-    typical for IMT65R020M2H (use c_gs ~ 2.5 nF, c_gd ~ 1 nF): report the
-    waveform key points.
+16. `gatedrive_design` kind "rc_step" for v_drive 15 V, R_g 2 ohm, C ~2.5 nF,
+    t_s 0..100 ns (101 points) for IMT65R020M2H: report the waveform key
+    points.
 17. `gatedrive_victim` with c_gs 2.5 nF, c_gd 1 nF, partner_dvdt 5 V/ns,
     partner_v_swing 400 V: report the peak victim v_gs.
 
@@ -75,9 +78,11 @@ Work through the phases in order. Use `execute` with the pe-design-mcp MCP tools
     h 1500 W/(m2 K) on the bottom, 1 W over a 10 x 8 mm source centred at
     (14, 12) mm: report R_thermal_kpw.
 20. `thermal_grid` for the same plate (boxes: al 0..40 x 0..30 x 0..4 mm, src
-    9..19 x 8..16 x 3.95..4 mm, k 200, h_max 0.5, flux 1 W on src zmax, robin
-    h 1500 on al zmin, domain 0..40 x 0..30 x 0..4 mm): report the heated-face
-    mean temperature and compare it to step 19's R (they should agree to ~3 %).
+    9..19 x 8..16 x 3.95..4 mm, k 200, h_max 0.5, flux 1 W on src zmax with
+    the flux UNNAMED so its face key defaults to "flux:src", robin h 1500 on
+    al zmin named "bot", domain 0..40 x 0..30 x 0..4 mm): report the
+    heated-face mean temperature (key "flux:src") and compare it to step 19's
+    R (they should agree to ~3 %).
 21. `thermal_electrothermal` node model: r_th 0.5 K/W, p_fixed 10 W, k_per_k
     0.01 W/K, t_ref 25 C, t_amb 25 C, starting 25 C: report the fixed-point
     temperatures.
