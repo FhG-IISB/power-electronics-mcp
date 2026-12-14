@@ -508,6 +508,106 @@ class Tools:
         return {"ok": True, "points": out}
 
     @_logged
+    def vischeck(
+        self,
+        kind: str,
+        target: str | None = None,
+        boxes: dict | None = None,
+        container: dict | list | None = None,
+        tol: float | None = None,
+        expect_cell_types: list[str] | None = None,
+        expect_volume: float | dict | None = None,
+        volume_rtol: float | None = None,
+        expect_genus: int | dict | None = None,
+        allow: list[str] | None = None,
+    ):
+        """Text checks of generated artifacts via lepy.vischeck - answer overlaps/cut-off/collisions as text.
+
+        kind 'boxes': boxes {name: (x0,y0,z0,x1,y1,z1)} inside a container box (pure numpy).
+        kind 'report': target = a markdown file path (placeholders, list formatting, raw math...).
+        kind 'mesh': target = a mesh file (vtu/vtk/...), with expect_cell_types / expect_volume /
+        volume_rtol / expect_genus (pyvista + meshio).
+        kind 'atlas': target = a view directory (needs playwright, degrades when absent).
+        Returns {ok, passed, result, findings: [{id, level, msg, where}], stats}; errors vs warnings
+        follow vischeck's rule table (REP-*/GEOM-*/MESH-*/ATLAS-*). allow: rule ids to tolerate."""
+        import importlib.util as _ilu
+
+        if kind not in ("boxes", "report", "mesh", "atlas"):
+            raise RunnerError(
+                f"kind must be one of boxes/report/mesh/atlas, got {kind!r}"
+            )
+        allow_l = list(allow) if allow else []
+        rep = None
+        if kind == "boxes":
+            from lepy.vischeck.geom import check_boxes
+
+            if not boxes:
+                raise RunnerError("kind 'boxes' needs a non-empty 'boxes' dict")
+            if container is None:
+                raise RunnerError(
+                    "kind 'boxes' needs 'container' (one box or {name: box})"
+                )
+            rep = check_boxes(boxes, container, tol)
+        elif kind == "report":
+            from lepy.vischeck.core import Report as _R
+            from lepy.vischeck.report import check_markdown
+
+            if not target:
+                raise RunnerError("kind 'report' needs 'target' (a markdown file path)")
+            md = Path(target)
+            if not md.is_file():
+                raise RunnerError(f"report target not found: {target}")
+            rep = _R("report", str(md))
+            check_markdown(md, rep)
+        elif kind == "mesh":
+            from lepy.vischeck.geom import check_mesh
+
+            if not target:
+                raise RunnerError("kind 'mesh' needs 'target' (a mesh file path)")
+            if _ilu.find_spec("pyvista") is None:
+                return {
+                    "ok": False,
+                    "error": "pyvista not installed - the mesh kind needs it (pip install pyvista)",
+                }
+            rep = check_mesh(
+                Path(target),
+                expect_cell_types=list(expect_cell_types)
+                if expect_cell_types
+                else None,
+                expect_volume=expect_volume,
+                volume_rtol=volume_rtol,
+                expect_genus=expect_genus,
+            )
+        else:  # atlas
+            if _ilu.find_spec("playwright") is None:
+                return {
+                    "ok": False,
+                    "error": "playwright not installed - the atlas kind needs a browser check (pip install playwright)",
+                }
+            from lepy.vischeck.atlas import check_publish
+
+            if not target:
+                raise RunnerError("kind 'atlas' needs 'target' (a view directory)")
+            rep = check_publish(Path(target), allow=tuple(allow_l))
+        rep.apply_allow(allow_l)
+        findings = [
+            {
+                "rule_id": f.id,
+                "level": f.level,
+                "msg": f.msg,
+                "where": f.where,
+            }
+            for f in rep.findings
+        ]
+        return {
+            "ok": True,
+            "passed": rep.result == "pass",
+            "result": rep.result,
+            "findings": findings,
+            "stats": rep.stats,
+        }
+
+    @_logged
     def litz_winding_loss(
         self,
         n_strands: int,
@@ -1956,6 +2056,45 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         solver call; a bad L1 path, design or point raises."""
         try:
             return t.dab_design_space(design, l1_table, points, families, keep)
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def vischeck(
+        kind: str,
+        target: str | None = None,
+        boxes: dict | None = None,
+        container: dict | list | None = None,
+        tol: float | None = None,
+        expect_cell_types: list[str] | None = None,
+        expect_volume: float | dict | None = None,
+        volume_rtol: float | None = None,
+        expect_genus: int | dict | None = None,
+        allow: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Text checks of generated artifacts via lepy.vischeck - answer overlaps / cut off /
+        collisions / missing / scale? as text instead of looking at pictures.
+
+        kind 'boxes': boxes {name: (x0,y0,z0,x1,y1,z1)} inside a container (one box or {name: box})
+        - pure numpy, GEOM-ENVELOPE findings. kind 'report': target = markdown file path
+        (REP-PLACEHOLDER, REP-LIST-NOBLANK, raw math...). kind 'mesh': target = a vtu/vtk mesh with
+        optional expect_cell_types / expect_volume / volume_rtol / expect_genus (needs pyvista,
+        else degrades). kind 'atlas' needs playwright - degrades with a clear error when the dep is
+        missing, never a fake pass. Returns {ok, passed, result, findings: [{rule_id, level, msg,
+        where}], stats}; 'allow' tolerates listed rule ids."""
+        try:
+            return t.vischeck(
+                kind,
+                target,
+                boxes,
+                container,
+                tol,
+                expect_cell_types,
+                expect_volume,
+                volume_rtol,
+                expect_genus,
+                allow,
+            )
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
 

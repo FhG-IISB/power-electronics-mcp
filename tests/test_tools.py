@@ -140,6 +140,90 @@ def test_dab_design_space_rejects_invalid_inputs(tmp_path, label, overrides):
         T.dab_design_space(**base)
 
 
+def test_vischeck_boxes_containment(tmp_path):
+    # pure-numpy kind: a box that pokes out of its container must be found
+    r = T.vischeck(
+        "boxes",
+        boxes={"a": (0, 0, 0, 10, 10, 10), "b": (0, 0, 0, 10, 10, 12)},
+        container=(0, 0, 0, 10, 10, 10),
+    )
+    assert r["ok"] is True
+    ids = {f["rule_id"] for f in r["findings"]}
+    assert "GEOM-ENVELOPE" in ids
+    assert any(
+        "b" in f["where"] for f in r["findings"] if f["rule_id"] == "GEOM-ENVELOPE"
+    )
+
+
+def test_vischeck_boxes_clean(tmp_path):
+    r = T.vischeck(
+        "boxes",
+        boxes={"a": (0, 0, 0, 10, 10, 10)},
+        container=(0, 0, 0, 10, 10, 10),
+    )
+    assert r["ok"] is True
+    assert r["passed"] is True
+    assert r["findings"] == []
+
+
+def test_vischeck_report_markdown(tmp_path):
+    # a markdown report with an unfilled placeholder and a list following text
+    # without a blank line (REP-LIST-NOBLANK)
+    md = tmp_path / "rep.md"
+    md.write_text("# Title\n\nvalue: {{X}}\n- a\n- b\n")
+    r = T.vischeck("report", target=str(md))
+    assert r["ok"] is True
+    ids = {f["rule_id"] for f in r["findings"]}
+    assert "REP-PLACEHOLDER" in ids
+    assert "REP-LIST-NOBLANK" in ids
+    assert r["passed"] is False
+
+
+def test_vischeck_mesh_celltypes(tmp_path):
+    # a tiny tetra mesh must pass an expect_cell_types check (pyvista + meshio present)
+    import meshio
+    import numpy as np
+
+    pts = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], float)
+    cells = [("tetra", np.array([[0, 1, 2, 3]]))]
+    meshio.write_points_cells(tmp_path / "m.vtu", pts, cells)
+    r = T.vischeck(
+        "mesh",
+        target=str(tmp_path / "m.vtu"),
+        expect_cell_types=["tetra"],
+        expect_volume=1.0 / 6.0,
+        volume_rtol=1e-6,
+        expect_genus=0,
+    )
+    assert r["ok"] is True
+    assert r["passed"] is True, r["findings"]
+
+
+def test_vischeck_atlas_degrades_without_playwright(tmp_path):
+    # playwright is not installed here: the atlas kind must degrade honestly
+    import importlib.util
+
+    if importlib.util.find_spec("playwright") is not None:
+        pytest.skip("playwright present on this machine")
+    r = T.vischeck("atlas", target=str(tmp_path))
+    assert r["ok"] is False
+    assert "playwright" in r["error"].lower()
+
+
+@pytest.mark.parametrize(
+    "label,kwargs",
+    [
+        ("bad kind", {"kind": "nonsense"}),
+        ("boxes missing container", {"kind": "boxes", "boxes": {}}),
+        ("report missing target", {"kind": "report"}),
+        ("mesh missing target", {"kind": "mesh"}),
+    ],
+)
+def test_vischeck_rejects_invalid_inputs(label, kwargs):
+    with pytest.raises(RunnerError):
+        T.vischeck(**kwargs)
+
+
 def test_core_loss_n97_beats_3c97_both_waveforms():
     for waveform, d0 in (("sin", None), ("trapezoid", 0.5)):
         rn = T.core_loss("n97", 100e3, 0.1, 100.0, waveform=waveform, d0=d0)
