@@ -1682,6 +1682,89 @@ def test_layout_creepage_rejects_invalid_inputs(label, kwargs):
         T.layout_creepage(**kwargs)
 
 
+def test_magnetics_partial_l_filament_and_grover():
+    # Hoer-Love/Grover known answers (lepy test_layout.py, independent):
+    # - mutual of two very thin bars tends to the coaxial-filament value
+    # - the exact self inductance of a long thin bar matches Grover's formula
+    for d in (1e-3, 5e-3):
+        e = 1e-7
+        r = T.magnetics_partial_l(
+            kind="mutual",
+            bar_a={"x": 0.0, "y": 0.0, "z": 0.0, "wx": e, "wy": e, "l": 0.05},
+            bar_b={"x": d, "y": 0.0, "z": 0.0, "wx": e, "wy": e, "l": 0.05},
+        )
+        assert r["ok"] is True
+        fil = T.magnetics_partial_l(kind="filament", l_m=0.05, d_m=d)
+        assert r["L_h"] == pytest.approx(fil["L_h"], rel=1e-9)
+    bar = {"x": 0.0, "y": 0.0, "z": 0.0, "wx": 2e-3, "wy": 0.5e-3, "l": 0.5}
+    r_self = T.magnetics_partial_l(kind="self", bar=bar)
+    r_grover = T.magnetics_partial_l(kind="grover", l_m=0.5, w_m=2e-3, t_m=0.5e-3)
+    assert r_self["ok"] is True and r_grover["ok"] is True
+    assert r_self["L_h"] == pytest.approx(r_grover["L_h"], rel=1e-3)
+
+
+def test_magnetics_partial_l_loop_pair_below_plate():
+    # finite-strip go/return loop stays below the fringing-free parallel-plate
+    # value mu0*l*(gap + 2t/3)/w (lepy test_layout.py)
+    r = T.magnetics_partial_l(kind="loop", l_m=0.02, w_m=5e-3, t_m=35e-6, gap_m=0.2e-3)
+    assert r["ok"] is True
+    assert 0.85 * 1.1226e-9 < r["L_h"] < 1.1226e-9
+    # stacked vs side-by-side both valid; stacked loop has lower inductance
+    r_side = T.magnetics_partial_l(
+        kind="loop", l_m=0.02, w_m=5e-3, t_m=35e-6, gap_m=0.2e-3, stacked=False
+    )
+    assert r_side["ok"] is True and r_side["L_h"] > r["L_h"]
+
+
+@pytest.mark.parametrize(
+    "label,kwargs",
+    [
+        ("bad kind", {"kind": "bogus", "l_m": 1.0}),
+        ("self without bar", {"kind": "self"}),
+        (
+            "mutual missing bar",
+            {
+                "kind": "mutual",
+                "bar_a": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "wx": 1e-3,
+                    "wy": 1e-3,
+                    "l": 0.1,
+                },
+            },
+        ),
+        ("nonpositive dim", {"kind": "grover", "l_m": 0.0, "w_m": 2e-3, "t_m": 0.5e-3}),
+        ("filament zero distance", {"kind": "filament", "l_m": 0.05, "d_m": 0.0}),
+        (
+            "bad bar keys",
+            {
+                "kind": "self",
+                "bar": {"x": 0.0, "y": 0.0, "z": 0.0, "wx": 1e-3, "wy": 1e-3},
+            },
+        ),
+        (
+            "nonfinite bar",
+            {
+                "kind": "self",
+                "bar": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "wx": 1e-3,
+                    "wy": 1e-3,
+                    "l": float("nan"),
+                },
+            },
+        ),
+    ],
+)
+def test_magnetics_partial_l_rejects_invalid_inputs(label, kwargs):
+    with pytest.raises(RunnerError):
+        T.magnetics_partial_l(**kwargs)
+
+
 def test_elmer_magnetics_persists_outdir(tmp_path):
     # axisym run with out_dir: the mesh + summaries are written OUTSIDE the KB
     out = tmp_path / "run"

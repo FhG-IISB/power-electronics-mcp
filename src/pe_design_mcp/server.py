@@ -1793,6 +1793,100 @@ class Tools:
         }
 
     @_logged
+    def magnetics_partial_l(
+        self,
+        kind: str,
+        bar: dict | None = None,
+        bar_a: dict | None = None,
+        bar_b: dict | None = None,
+        l_m: float | None = None,
+        d_m: float | None = None,
+        w_m: float | None = None,
+        t_m: float | None = None,
+        gap_m: float | None = None,
+        stacked: bool = True,
+    ):
+        """Exact partial inductances of rectangular bars via lepy.layout.partial (Hoer & Love 1965; card layout-partial).
+
+        Bars are axis-aligned with current along +z: {x, y, z} = minimum corner, {wx, wy} cross-
+        section, l length (m). kind: 'self' (bar -> L_self), 'mutual' (bar_a, bar_b -> L_mutual),
+        'filament' (l_m, d_m - coaxial filaments, Grover/Ruehli), 'grover' (l_m, w_m, t_m - long
+        straight bar, valid l >> w + t), 'loop' (l_m, w_m, t_m, gap_m, stacked - go/return pair,
+        L_loop = 2(L_p - M)). All values in H (SI); the Hoer-Love sum is evaluated in mpmath (40
+        digits) because the 64-term cancellation is catastrophic in float64."""
+        from lepy.layout.partial import (
+            Bar,
+            filament_mutual,
+            grover_self,
+            loop_pair,
+            mutual,
+            self_l,
+        )
+
+        def _num(v, what, required=True):
+            if v is None:
+                if required:
+                    raise RunnerError(f"{what} is required for kind {kind!r}")
+                return None
+            try:
+                f = float(v)
+            except (TypeError, ValueError) as e:
+                raise RunnerError(f"{what} must be a number, got {v!r}") from e
+            if not np.isfinite(f):
+                raise RunnerError(f"{what} must be finite, got {v!r}")
+            return f
+
+        def _bar(d, what):
+            if d is None:
+                raise RunnerError(f"{what} is required for kind {kind!r}")
+            if not isinstance(d, dict):
+                raise RunnerError(f"{what} must be a dict")
+            for q in ("x", "y", "z", "wx", "wy", "l"):
+                if q not in d:
+                    raise RunnerError(f"{what}: missing key {q!r}")
+            vals = {
+                q: _num(d[q], f"{what}.{q}") for q in ("x", "y", "z", "wx", "wy", "l")
+            }
+            if vals["wx"] <= 0 or vals["wy"] <= 0 or vals["l"] <= 0:
+                raise RunnerError(f"{what}: wx/wy/l must be > 0")
+            return Bar(
+                vals["x"], vals["y"], vals["z"], vals["wx"], vals["wy"], vals["l"]
+            )
+
+        if kind == "self":
+            b = _bar(bar, "bar")
+            return {"ok": True, "L_h": float(self_l(b))}
+        if kind == "mutual":
+            b1, b2 = _bar(bar_a, "bar_a"), _bar(bar_b, "bar_b")
+            return {"ok": True, "L_h": float(mutual(b1, b2))}
+        if kind == "filament":
+            l, d = _num(l_m, "l_m"), _num(d_m, "d_m")
+            if l <= 0 or d <= 0:
+                raise RunnerError("l_m and d_m must be > 0")
+            return {"ok": True, "L_h": float(filament_mutual(l, d))}
+        if kind == "grover":
+            l, w, t = _num(l_m, "l_m"), _num(w_m, "w_m"), _num(t_m, "t_m")
+            if l <= 0 or w <= 0 or t <= 0:
+                raise RunnerError("l_m, w_m, t_m must be > 0")
+            return {"ok": True, "L_h": float(grover_self(l, w, t))}
+        if kind == "loop":
+            l, w, t, g = (
+                _num(l_m, "l_m"),
+                _num(w_m, "w_m"),
+                _num(t_m, "t_m"),
+                _num(gap_m, "gap_m"),
+            )
+            if l <= 0 or w <= 0 or t <= 0 or g <= 0:
+                raise RunnerError("l_m, w_m, t_m, gap_m must be > 0")
+            return {
+                "ok": True,
+                "L_h": float(loop_pair(l, w, t, g, stacked=bool(stacked))),
+            }
+        raise RunnerError(
+            f"kind must be one of self/mutual/filament/grover/loop, got {kind!r}"
+        )
+
+    @_logged
     def litz_winding_loss(
         self,
         n_strands: int,
@@ -3628,6 +3722,33 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         try:
             return t.layout_creepage(
                 mode, v_v, cls, solids, layers, outer, volts, volts_default_v, rules
+            )
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def magnetics_partial_l(
+        kind: str,
+        bar: dict | None = None,
+        bar_a: dict | None = None,
+        bar_b: dict | None = None,
+        l_m: float | None = None,
+        d_m: float | None = None,
+        w_m: float | None = None,
+        t_m: float | None = None,
+        gap_m: float | None = None,
+        stacked: bool = True,
+    ) -> dict[str, Any]:
+        """Exact partial inductances of rectangular bars via lepy.layout.partial (Hoer & Love 1965).
+
+        Axis-aligned bars with current along +z: {x, y, z} minimum corner, {wx, wy} cross-section,
+        l length (m). kind 'self' (bar), 'mutual' (bar_a, bar_b), 'filament' (l_m, d_m), 'grover'
+        (l_m, w_m, t_m - long bar, l >> w + t), 'loop' (l_m, w_m, t_m, gap_m, stacked). All values
+        in H (SI); the Hoer-Love 64-term sum runs in mpmath (40 digits) against float64
+        cancellation. Complements fasthenry/peec with an instant analytic path."""
+        try:
+            return t.magnetics_partial_l(
+                kind, bar, bar_a, bar_b, l_m, d_m, w_m, t_m, gap_m, stacked
             )
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
