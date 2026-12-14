@@ -8,7 +8,7 @@
         "command": ["/user_data/coelho/projects/active/pe-design-mcp/.venv/bin/python",
                     "-m", "pe_design_mcp.cli",
                     "--kb", "/user_data/coelho/LE-Workbench/le-kb"],
-        "env": {
+        "environment": {
           "LEPY_ELMER_PREFIX": "/user_data/coelho/opt/elmer-mumps"
         }
       }
