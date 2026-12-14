@@ -149,3 +149,52 @@ def test_check_passes_on_known_answers():
     calls, text = checker.parse_stream(FIXTURE.read_text(), KB)
     report, code = checker.run_check(exp, calls, text)
     assert code == 0, "\n".join(report)
+
+
+def test_get_path_nested():
+    r = {
+        "band": {"q50": 20.99},
+        "events": [{"cls": "zvs"}, {"cls": "hard"}],
+        "T": {"n1": 30.0},
+    }
+    assert checker._get_path(r, "band.q50") == 20.99
+    assert checker._get_path(r, "events.0.cls") == "zvs"
+    assert checker._get_path(r, "events.1.cls") == "hard"
+    assert checker._get_path(r, "T.n1") == 30.0
+    assert checker._get_path(r, "band.q99") is None
+    assert checker._get_path(r, "events.5.cls") is None
+    assert checker._get_path(r, "ok") is None
+
+
+def test_nested_expect_in_run_check():
+    exp = [
+        {
+            "tool": "thermal_uncertainty",
+            "args": {"model": {"match": "x + 10*y"}},
+            "expect": {"band.q50": {"lo": 15, "hi": 25}},
+        }
+    ]
+    calls = [
+        {
+            "name": "thermal_uncertainty",
+            "args": {"model": "x + 10*y", "n": 2000, "seed": 1},
+            "result": {
+                "ok": True,
+                "band": {"q5": 11.96, "q50": 20.99, "q95": 29.99},
+                "tornado": [
+                    {"name": "y", "out_at_lo": 10.0, "out_at_hi": 30.0, "swing": 20.0}
+                ],
+            },
+        }
+    ]
+    report, code = checker.run_check(exp, calls, "q50 = 20.99")
+    assert code == 0, "\n".join(report)
+    exp_bad = [
+        {
+            "tool": "thermal_uncertainty",
+            "args": {"model": {"match": "x + 10*y"}},
+            "expect": {"band.q50": {"lo": 100, "hi": 200}},
+        }
+    ]
+    _, code_bad = checker.run_check(exp_bad, calls, "q50 = 20.99")
+    assert code_bad != 0

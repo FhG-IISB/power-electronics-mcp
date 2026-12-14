@@ -146,6 +146,24 @@ def parse_stream(ndjson: str, kb: Path):
     return calls, "\n".join(text_parts)
 
 
+def _get_path(result: dict, path: str):
+    """Resolve a dotted expectation key (e.g. 'band.q50', 'events.0.cls') through
+    nested dicts and lists; None when any segment is missing."""
+    node = result
+    for seg in path.split("."):
+        if isinstance(node, dict) and seg in node:
+            node = node[seg]
+        elif isinstance(node, list) and seg.lstrip("-").isdigit():
+            i = int(seg)
+            if -len(node) <= i < len(node):
+                node = node[i]
+            else:
+                return None
+        else:
+            return None
+    return node
+
+
 def run_check(expectations: list[dict], calls: list[dict], final_text: str):
     report: list[str] = []
     code = 0
@@ -169,14 +187,13 @@ def run_check(expectations: list[dict], calls: list[dict], final_text: str):
         ]
         call = (ok_matches or [c for c in matches if _call_matches(exp, c)])[0]
         for key, spec in exp.get("expect", {}).items():
-            if key not in call["result"]:
+            val = _get_path(call["result"], key)
+            if val is None and key not in call["result"]:
                 report.append(f"FAIL {tool}: result missing key {key}")
                 code = 1
                 continue
-            if not _in_bounds(call["result"][key], spec):
-                report.append(
-                    f"FAIL {tool}: result {key}={call['result'][key]} outside {spec}"
-                )
+            if not _in_bounds(val, spec):
+                report.append(f"FAIL {tool}: result {key}={val} outside {spec}")
                 code = 1
                 continue
             if isinstance(spec, dict) and "lo" in spec and "hi" in spec:

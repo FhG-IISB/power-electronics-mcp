@@ -1,0 +1,66 @@
+# pe-design-mcp demo — VERIFY scenario (3 kW DAB)
+
+Verify the 3 kW DAB converter design (400/400 V, n = 1, L_sigma = 30 uH,
+100 kHz, SiC IMT65R020M2H, PQ40/40 N97) with field solvers, SPICE, layout
+checks and the delivery tools. Use the pe-design-mcp tools for every value.
+Never invent numbers; if a tool fails, say so. Report each answer with units.
+Write any output files under /user_data/coelho/tmp (scratch, kept only while
+the run lasts).
+
+## Phase A — field solvers and parasitics
+1. `elmer_magnetics` axisym for core "pq40_40_tdk", mu_r 1500, one 5-turn
+   winding passed as `conductors` = r-z meridian disks around r 12..16 mm at
+   z 6 mm (radius 0.2 mm, metres), cases {"sc": {"p": 1.0}}, axisym True:
+   report L = 2W/I^2 in uH.
+2. `fasthenry_parasitics` for a simple commutation loop: sigma 5.8e7 S/m
+   (copper), frequencies [100e3], two straight segments (n1 p1, n2 p2; and
+   n2 p2, n3 p3) forming a 10 mm x 5 mm loop, w 1 mm, h 35 um, nodes at the
+   corners (metres), port (p1, p3): report R_ohm and L_H.
+3. `peec_parasitics` for the same loop as 3D boxes: a 10 x 5 x 0.035 mm copper
+   loop, 100 kHz, h 1 mm: report the parasitic R and L.
+4. `fastcap_capacitance` for two parallel plates 10 x 10 mm at 1 mm in air:
+   report C (compare to the analytic parallel-plate value eps0*A/d).
+5. `capacitance_reference` kind "love_disks" for two coaxial disks of radius
+   10 mm at 1 mm (n 400): report C in F.
+
+## Phase B — SPICE verification
+6. `rac_ladder` for R_ac(f) = 1e-3*(1 + 10.6*(f/150e3)^2) over f 1 kHz..6 MHz,
+   L_target 30 uH: report fit_max_rel_err. Then `ngspice_dab_sps` at 400/400 V,
+   n 1, 100 kHz, L 30 uH, p_nom 2000 W WITH the Rac ladder (pass the fitted
+   R/L): report P_out, winding_model and P_wdg.
+
+## Phase C — thermal FEM
+7. `elmer_thermal` for a 20 x 20 x 1 mm copper block (k 385 W/(m K)), a top
+   face flux of 2500 W/m2 on "zmax:cu", a bottom robin h 50 W/(m2 K) at
+   0 C on "zmin:cu", probe at (10, 10, 0.5) mm: report the probe temperature
+   in C (steady state q/h = 50 K, copper drop ~0.007 K).
+
+## Phase D — layout and compliance
+8. `layout_drc` for a small board: parts a (2..7, 2..5, 0..1 mm) and b
+   (9..14, 2..5, 0..1 mm) on a 20 x 10 mm board, clearance 0.5 mm: report
+   passed and any violations (the parts are 2 mm apart and inside the edges,
+   so the layout must pass).
+9. `layout_creepage` mode "ipc2221" for a peak voltage of 600 V: report
+   min_spacing_mm.
+10. `kicad_planar_winding` for a planar winding (12 turns, inner radius 3 mm,
+    outer 8 mm, conductor width 0.4 mm, 1.6 mm FR4): write to an out_dir under
+    /user_data/coelho/tmp and report the DRC result.
+
+## Phase E — datasheet digitising
+11. Create a small SVG with the shell at /user_data/coelho/tmp/curve.svg
+    containing a path element `<path d="M10,200 L100,110 L190,20"
+    fill="none" stroke="black" stroke-width="2"/>` inside an svg tag with
+    viewBox "0 0 200 220", then `datasheet_curves` on it: report the
+    digitised stroke points (expect three points).
+
+## Phase F — delivery
+12. `viz_report` with rows of the key design values (phase, quantity, value,
+    unit) and columns [phase, quantity, value, unit], title "3 kW DAB design
+    summary", writing to an out_dir under /user_data/coelho/tmp: report
+    n_rows and the written file.
+13. Create a small markdown report at /user_data/coelho/tmp/report.md with the
+    shell (a title line and a two-column table), then `vischeck` kind "report"
+    on it: report passed and the cell types.
+
+Final answer: one table per phase with every reported value and its units,
+and the paths of the files written.

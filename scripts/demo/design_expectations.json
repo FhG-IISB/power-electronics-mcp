@@ -1,0 +1,108 @@
+[
+  {"tool": "material_lookup", "args": {"material": {"match": "n97"}}, "expect": {"material": {"match": "n97"}}},
+  {
+    "tool": "magnetics_cores",
+    "args": {"core": {"match": "pq40_40_tdk"}, "material": {"match": "n97"}},
+    "expect": {"ok": true, "A_e_m2": {"lo": 1e-4, "hi": 5e-4}}
+  },
+  {
+    "tool": "core_loss",
+    "args": {"material": {"match": "n97"}, "f_hz": {"lo": 95000, "hi": 105000}, "b_pk_t": {"lo": 0.09, "hi": 0.11}, "t_c": {"lo": 95, "hi": 105}, "waveform": {"match": "sin"}},
+    "expect": {"P_v": {"lo": 41500, "hi": 43100}}
+  },
+  {
+    "tool": "core_loss",
+    "args": {"material": {"match": "n97"}, "f_hz": {"lo": 95000, "hi": 105000}, "b_pk_t": {"lo": 0.09, "hi": 0.11}, "t_c": {"lo": 95, "hi": 105}, "waveform": {"match": "trapezoid"}, "d0": {"lo": 0.45, "hi": 0.55}},
+    "expect": {"P_v": {"lo": 56000, "hi": 60000}}
+  },
+  {
+    "tool": "magnetics_bias_loss",
+    "args": {"rows": "any", "kind": {"match": "tri0.5"}, "t_c": {"lo": 88, "hi": 92}, "f0_hz": {"lo": 140000, "hi": 160000}, "f_hz": {"lo": 140000, "hi": 160000}, "b_pk_t": {"lo": 0.035, "hi": 0.045}},
+    "expect": {"pv_w_per_m3": {"lo": 270, "hi": 320}, "local_alpha": {"lo": 1.65, "hi": 1.75}, "local_beta": {"lo": 2.55, "hi": 2.65}}
+  },
+  {
+    "tool": "core_loss_pwl",
+    "args": {"material": {"match": "3c97"}, "f_hz": {"lo": 90000, "hi": 110000}},
+    "expect": {"P_v_w_per_m3": {"lo": 65000, "hi": 80000}}
+  },
+  {
+    "tool": "litz_winding_loss",
+    "args": {"n_strands": {"lo": 700, "hi": 900}, "d_strand_um": {"lo": 90, "hi": 110}, "d_bundle_mm": {"lo": 1.8, "hi": 2.2}, "length_m": {"lo": 1.8, "hi": 2.2}, "f_hz": {"lo": 140000, "hi": 160000}, "h2_int": {"lo": 0.9e-4, "hi": 1.1e-4}},
+    "expect": {"R_ac_over_R_dc": {"lo": 1.3, "hi": 2.0}, "R_prox_ohm": {"lo": 5e-6, "hi": 1e-5}}
+  },
+  {
+    "tool": "magnetics_foil_loss",
+    "args": {"layers": "any", "i_p_a": {"lo": 9, "hi": 11}, "f_hz": {"lo": 0.5, "hi": 2.0}},
+    "expect": {"P_pri": {"lo": 0.10, "hi": 0.15}, "P_sec": {"lo": 0.10, "hi": 0.15}}
+  },
+  {
+    "tool": "magnetics_partial_l",
+    "args": {"kind": {"match": "grover"}, "l_m": {"lo": 0.45, "hi": 0.55}},
+    "expect": {"L_h": {"lo": 600e-9, "hi": 700e-9}}
+  },
+  {
+    "tool": "rac_ladder",
+    "args": {"f_hz": "any", "r_ohm": "any", "l_target_h": {"lo": 20e-6, "hi": 40e-6}},
+    "expect": {"fit_max_rel_err": {"lo": 0, "hi": 0.011}, "L_main_h": {"lo": 5e-6, "hi": 25e-6}}
+  },
+  {
+    "tool": "dab_phi_solve",
+    "args": {"v1_v": {"lo": 380, "hi": 420}, "v2_v": {"lo": 380, "hi": 420}, "l_uh": {"lo": 25, "hi": 35}, "f_hz": {"lo": 90000, "hi": 110000}, "p_target_w": {"lo": 2900, "hi": 3100}},
+    "expect": {"phi_rad": {"lo": 0.39, "hi": 0.42}, "p_analytic_w": {"lo": 2950, "hi": 3050}}
+  },
+  {
+    "tool": "dab_operating_point",
+    "args": {"v1_v": {"lo": 380, "hi": 420}, "v2_v": {"lo": 380, "hi": 420}, "l_uh": {"lo": 25, "hi": 35}, "f_hz": {"lo": 90000, "hi": 110000}, "phi_rad": {"lo": 0.39, "hi": 0.43}},
+    "expect": {"P_out": {"lo": 2900, "hi": 3200}, "P_cond": {"lo": 4, "hi": 12}, "P_sw": {"lo": 0.1, "hi": 0.6}, "v_r_max_rel": {"lo": 0, "hi": 0.05}}
+  },
+  {
+    "tool": "dab_modulation",
+    "args": {"mode": {"match": "optimise"}, "family": {"match": "TPS"}, "objective": {"match": "Irms"}, "p_target_w": {"lo": 600, "hi": 750}},
+    "expect": {"Irms_a": {"lo": 2, "hi": 5}}
+  },
+  {
+    "tool": "devices_zvs",
+    "args": {"v_bus": {"lo": 380, "hi": 420}},
+    "expect": {"ok": true, "events.0.cls": {"match": "zvs"}}
+  },
+  {
+    "tool": "switch_loss",
+    "args": {"part": {"match": "IMT65R020M2H"}, "i_a": {"lo": 10, "hi": 20}, "v_v": {"lo": 380, "hi": 420}},
+    "expect": {"E_on_J": {"lo": 5e-5, "hi": 1e-4}, "E_off_J": {"lo": 1e-6, "hi": 2e-6}}
+  },
+  {
+    "tool": "gatedrive_design",
+    "args": {"kind": {"match": "rc_step"}, "v_drive_v": {"lo": 13, "hi": 17}},
+    "expect": {"v_gate_v": {"lo": 5, "hi": 20}, "tau_s": {"lo": 1e-9, "hi": 1e-7}}
+  },
+  {
+    "tool": "gatedrive_victim",
+    "args": {"c_gs_f": {"lo": 2e-9, "hi": 3e-9}, "c_gd_f": {"lo": 0.8e-9, "hi": 1.2e-9}, "partner_dvdt_vps": {"lo": 4e9, "hi": 6e9}, "partner_v_swing_v": {"lo": 350, "hi": 450}},
+    "expect": {"peak_v_gs": {"lo": 3, "hi": 7}}
+  },
+  {
+    "tool": "thermal_zth",
+    "args": {"t_s": "any", "z_kw": "any"},
+    "expect": {"max_fit_rel_err": {"lo": 0, "hi": 0.02}, "Cc_JperK": {"lo": 9, "hi": 11}}
+  },
+  {
+    "tool": "thermal_spreading",
+    "args": {"a_m": {"lo": 0.03, "hi": 0.05}, "b_m": {"lo": 0.02, "hi": 0.04}, "h_bottom": {"lo": 1400, "hi": 1600}},
+    "expect": {"R_thermal_kpw.0.0": {"lo": 0.78, "hi": 0.90}}
+  },
+  {
+    "tool": "thermal_grid",
+    "args": {"flux": "any", "robin": "any"},
+    "expect": {"mean_t_c.flux:src": {"lo": 0.78, "hi": 0.90}, "converged": true}
+  },
+  {
+    "tool": "thermal_electrothermal",
+    "args": {"r_th_kw": "any"},
+    "expect": {"ok": true, "converged": true, "T.n1": {"lo": 29, "hi": 31}}
+  },
+  {
+    "tool": "thermal_uncertainty",
+    "args": {"model": {"match": "x + 10*y"}, "n": {"lo": 1000, "hi": 3000}},
+    "expect": {"band.q50": {"lo": 15, "hi": 25}, "tornado.0.name": {"match": "y"}}
+  }
+]

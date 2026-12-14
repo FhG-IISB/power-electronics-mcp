@@ -1,0 +1,72 @@
+[
+  {
+    "tool": "elmer_magnetics",
+    "args": {"core": {"key": "core", "match": "pq40_40_tdk"}, "mu_r": {"lo": 1400, "hi": 1600}, "axisym": true},
+    "expect": {"ok": true, "L_H": {"lo": 1e-6, "hi": 30e-6}}
+  },
+  {
+    "tool": "fasthenry_parasitics",
+    "args": {"sigma": {"lo": 5e7, "hi": 6.5e7}},
+    "expect": {"ok": true, "R_ohm.0": {"lo": 5e-3, "hi": 1e-2}, "L_H.0": {"lo": 5e-9, "hi": 15e-9}}
+  },
+  {
+    "tool": "peec_parasitics",
+    "args": {"f_hz": {"lo": 500, "hi": 2000}},
+    "expect": {"ok": true, "R_ohm": {"lo": 1.5e-4, "hi": 2.5e-4}, "L_H": {"lo": 2e-9, "hi": 4e-9}}
+  },
+  {
+    "tool": "fastcap_capacitance",
+    "args": {"conductors": "any"},
+    "expect": {"ok": true, "C_farad.a.a": {"lo": 5e-13, "hi": 5e-12}}
+  },
+  {
+    "tool": "capacitance_reference",
+    "args": {"kind": {"match": "love_disks"}},
+    "expect": {"ok": true, "C_f": {"lo": 2e-12, "hi": 5e-12}}
+  },
+  {
+    "tool": "rac_ladder",
+    "args": {"f_hz": "any", "r_ohm": "any", "l_target_h": {"lo": 20e-6, "hi": 40e-6}},
+    "expect": {"fit_max_rel_err": {"lo": 0, "hi": 0.011}}
+  },
+  {
+    "tool": "ngspice_dab_sps",
+    "args": {"vin_v": {"lo": 380, "hi": 420}, "vout_v": {"lo": 380, "hi": 420}, "p_nom_w": {"lo": 1900, "hi": 2100}, "f_hz": {"lo": 90000, "hi": 110000}, "l_sig_uh": {"lo": 25, "hi": 35}},
+    "expect": {"P_out": {"lo": 1900, "hi": 2100}, "winding_model": "rac-ladder", "P_wdg": {"lo": 0.2, "hi": 2.0}}
+  },
+  {
+    "tool": "elmer_thermal",
+    "args": {"bodies": "any"},
+    "expect": {"ok": true, "probes_degC.0": {"lo": 49, "hi": 51}}
+  },
+  {
+    "tool": "layout_drc",
+    "args": {"clearance_mm": {"lo": 0.4, "hi": 0.6}},
+    "expect": {"ok": true, "passed": true}
+  },
+  {
+    "tool": "layout_creepage",
+    "args": {"mode": {"match": "ipc2221"}, "v_v": {"lo": 550, "hi": 650}},
+    "expect": {"min_spacing_mm": {"lo": 0.4, "hi": 0.6}}
+  },
+  {
+    "tool": "kicad_planar_winding",
+    "args": {"out_dir": "any"},
+    "expect": {"ok": true}
+  },
+  {
+    "tool": "datasheet_curves",
+    "args": {"svg_path": "any"},
+    "expect": {"ok": true}
+  },
+  {
+    "tool": "viz_report",
+    "args": {"out_dir": "any", "columns": "any"},
+    "expect": {"ok": true, "n_rows": {"lo": 1, "hi": 20}}
+  },
+  {
+    "tool": "vischeck",
+    "args": {"kind": {"match": "report"}, "target": "any"},
+    "expect": {"ok": true, "passed": true}
+  }
+]

@@ -1,0 +1,88 @@
+# pe-design-mcp demo — DESIGN scenario (3 kW DAB)
+
+Design the power stage and thermal system of a 3 kW isolated DAB converter:
+primary/secondary 400/400 V, n = 1, L_sigma = 30 uH, f = 100 kHz, SiC devices
+IMT65R020M2H, core PQ40/40 in N97. Use the pe-design-mcp tools for every value.
+Never invent numbers; if a tool fails, say so. Report each answer with units.
+
+Work through the phases in order. Use `execute` with the pe-design-mcp MCP tools.
+
+## Phase A — core selection
+1. `material_lookup` for material "n97": report the material overview.
+2. `magnetics_cores` for core "pq40_40_tdk" at 100 kHz, 0.1 T, material "n97",
+   100 C: report Ae (effective area) and the core.
+
+## Phase B — core loss at the operating point
+3. `core_loss` N97 at 100 kHz, 0.1 T, 100 C, waveform "sin": report P_v in W/m3.
+4. `core_loss` N97 at 100 kHz, 0.1 T, 100 C, waveform "trapezoid" with d0 = 0.5:
+   report P_v in W/m3 and which waveform is worse.
+5. Build a synthetic DC-bias loss dataset and query `magnetics_bias_loss`:
+   dataset from P_v = kH * 2e-3 * f^1.7 * B^2.6 at DC biases H = 0/15/30/45 A/m
+   with kH = 1.0/1.3/1.9/2.6, Duty_P = Duty_N = 0.5, Temperature = 90 C,
+   frequencies 112/126/141/159/178/200 kHz, B from 0.015 to 0.1 T (8 points,
+   log-spaced). Query kind "tri0.5", t_c 90, f0_hz 150e3, at 150 kHz, 0.04 T,
+   bias 0: report P_v in W/m3 and the local alpha/beta.
+6. `core_loss_pwl` for material "3c97" on a 3-level flux waveform at 100 kHz
+   with Bpk = 0.1 T and zero-volt fraction D0 = 0.5 (ramps of duration
+   Tp*(1-D0)/2, plateaus of Tp*D0/2, t_c 50 C, f_hz 100e3): report P_v in W/m3.
+
+## Phase C — winding loss
+7. `litz_winding_loss` for 800 strands of 0.1 mm diameter in a 2 mm bundle,
+   2 m winding length, 150 kHz, h2_int = 1e-4: report R_dc_per_m, R_prox_ohm,
+   R_ac_ohm and R_ac/R_dc.
+8. `magnetics_foil_loss` for two foil layers P/S (z 0 and 0.3 mm, copper
+   thickness 70 um), 10 A primary, 1 Hz, l 0.1 m, b 10 mm, rho 1.7e-8:
+   report P_pri and P_sec (they approach the DC value 0.5*rho*l/(b*t)*I^2).
+9. `magnetics_partial_l` kind "grover" for a 0.5 m straight bar of 2 x 0.5 mm
+   cross-section: report L in nH.
+
+## Phase D — Rac ladder (for the SPICE check)
+10. `rac_ladder` for the winding's R_ac(f): f from 1 kHz to 6 MHz with
+    R(f) = 1e-3 * (1 + 10.6*(f/150e3)^2) (7 points), L_target 30 uH: report
+    fit_max_rel_err and L_main.
+
+## Phase E — DAB power stage
+11. `dab_phi_solve` for 400/400 V, n 1, L 30 uH, 100 kHz, target 3000 W:
+    report phi_rad and p_analytic_w.
+12. `dab_operating_point` at that phi, 400/400 V, n 1, L 30 uH, 100 kHz,
+    dev IMT65R020M2H both sides, kh 1 kl 1, dead 100 ns: report P_in, P_out,
+    P_cond, P_sw and v_r_max_rel.
+13. `dab_modulation` mode "optimise" for the converter (v1 400, v2 640 -> d 1.6,
+    L 30 uH, 100 kHz) at p = 0.1 * P_b (P_b = V1^2/(8 f L)), family "TPS",
+    objective "Irms": report a1_deg, a2_deg, phi_rad, Irms_a, and compare its
+    Irms to the SPS phase at the same power (use mode "sps_phi" then
+    "evaluate") - report the Irms gain.
+
+## Phase F — ZVS and device loss
+14. `devices_zvs` on a hand-built half-bridge pair: t from 0 to 10 us (101
+    points), v_bus 400 V; Q1 conducts 1..4 us, Q2 conducts 6..9 us; Q2's vds is
+    400 V until 4 us then discharges linearly to 0 V by 5 us and stays 0; Q1's
+    vds = v_bus - vds_Q2. Report the class of the Q2 turn-on edge.
+15. `switch_loss` for IMT65R020M2H at 15 A, 400 V, 100 C: report the switching
+    energies and the losses.
+
+## Phase G — gate drive
+16. `gatedrive_design` kind "turn_on" for v_drive 15 V, R_g 2 ohm, Qg/Ciss
+    typical for IMT65R020M2H (use c_gs ~ 2.5 nF, c_gd ~ 1 nF): report the
+    waveform key points.
+17. `gatedrive_victim` with c_gs 2.5 nF, c_gd 1 nF, partner_dvdt 5 V/ns,
+    partner_v_swing 400 V: report the peak victim v_gs.
+
+## Phase H — thermal
+18. `thermal_zth` fitting Z(t) = 1 - exp(-t/10) over t in [1e-3, 100] s: report
+    max_fit_rel_err and the Cauer capacitances.
+19. `thermal_spreading` for a 40 x 30 mm, 4 mm thick aluminium plate (k 200),
+    h 1500 W/(m2 K) on the bottom, 1 W over a 10 x 8 mm source centred at
+    (14, 12) mm: report R_thermal_kpw.
+20. `thermal_grid` for the same plate (boxes: al 0..40 x 0..30 x 0..4 mm, src
+    9..19 x 8..16 x 3.95..4 mm, k 200, h_max 0.5, flux 1 W on src zmax, robin
+    h 1500 on al zmin, domain 0..40 x 0..30 x 0..4 mm): report the heated-face
+    mean temperature and compare it to step 19's R (they should agree to ~3 %).
+21. `thermal_electrothermal` node model: r_th 0.5 K/W, p_fixed 10 W, k_per_k
+    0.01 W/K, t_ref 25 C, t_amb 25 C, starting 25 C: report the fixed-point
+    temperatures.
+22. `thermal_uncertainty` with params x normal (nominal 1.0, spread 0.1) and y
+    uniform (1..3), model "x + 10*y", n 2000, seed 1: report the 5/50/95 band
+    and the tornado ranking.
+
+Final answer: one table per phase with every reported value and its units.
