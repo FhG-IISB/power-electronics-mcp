@@ -6,5 +6,6 @@ Design check for a 3 kW DAB (400/400 V, n=1, L_sigma 30 uH, 100 kHz, IMT65R020M2
 (d) Fit the Rac ladder for that winding's R_ac(f) (f from 1 kHz to 6 MHz, R(f) = 1e-3 * (1 + 10.6*(f/150e3)^2), L_target 30 uH), then simulate the 400/400 V point at 2000 W in ngspice WITH the Rac ladder. Report P_out and P_wdg.
 (e) Thermal Zth: fit Z(t) = 1 - exp(-t/10) over t in [1e-3, 100] s. Report max_fit_rel_err and the Cauer capacitances.
 (f) Field step: PQ40/40 core (pq40_40_tdk), mu_r 1500, one 5-turn winding as r-z meridian disks around r 12-16 mm at z 6 mm (radius 0.2 mm, metres), a single case with 1 A-turn, axisym True. Report L = 2W/I^2.
+(g) Design-space step: use dab_design_space with the SiC reference design (400/400 V, n=1, L 13.77 uH, 200 kHz, dev IMT65R020M2H, core n97) and a level-1 table at /user_data/coelho/tmp/pe-dm-l1.npz that you CREATE with the shell (np.savez: keys d, p_rel, fam, a1, a2, phi, ok; d = n*V2/V1, p_rel = P/(d*V1^2/(8*f*L)), families SPS+TPS, phi 0.3/0.4, ok True) and LEAVE in place - one operating point at 3000 W. Report the SPS phi and P_loss.
 
 Use the pe-design-mcp tools for every value. Never invent numbers. Report each answer with units. If a tool fails, say so.

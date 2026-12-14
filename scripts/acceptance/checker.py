@@ -25,26 +25,15 @@ from pathlib import Path
 NUMBER_RE = re.compile(r"-?\d[\d,]*(?:\.\d+)?(?:[eE][+-]?\d+)?")
 PCT_RE = re.compile(r"-?\d[\d,]*(?:\.\d+)?\s*%")
 
+# Derive from the Tools methods (the @tool wrappers call t.<name>) so the
+# list can never drift again - it silently dropped new tools, hiding real
+# acceptance failures (2026-12: elmer_magnetics was called but filtered out).
+from pe_design_mcp.server import Tools as _Tools
+
 TOOL_NAMES = {
-    "core_loss",
-    "material_lookup",
-    "dab_operating_point",
-    "dab_phi_solve",
-    "heatsink_sizing",
-    "switch_loss",
-    "litz_winding_loss",
-    "rac_ladder",
-    "thermal_zth",
-    "peec_parasitics",
-    "fastcap_capacitance",
-    "fasthenry_parasitics",
-    "elmer_thermal",
-    "elmer_magnetics",
-    "gatedrive_design",
-    "magnetics_cores",
-    "kicad_planar_winding",
-    "viz_report",
-    "ngspice_dab_sps",
+    n
+    for n in dir(_Tools)
+    if not n.startswith("_") and callable(getattr(_Tools, n, None))
 }
 
 
