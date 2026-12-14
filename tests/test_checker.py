@@ -41,7 +41,7 @@ def test_parse_extracts_executed_calls():
 
 def test_parse_extracts_final_text():
     _, text = checker.parse_stream(FIXTURE.read_text(), KB)
-    assert "42.31" in text  # N97 sine core loss reported (kW/m3)
+    assert "42,312" in text  # N97 sine core loss reported (W/m3)
     assert "P_wdg" in text  # winding loss reported
 
 

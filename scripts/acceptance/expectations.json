@@ -43,5 +43,21 @@
     "tool": "dab_design_space",
     "args": {"points": "any", "l1_table": "any"},
     "expect": {"ok": true}
+  },
+  {
+    "tool": "magnetics_bias_loss",
+    "args": {
+      "rows": "any",
+      "kind": {"match": "tri0.5"},
+      "t_c": {"lo": 88, "hi": 92},
+      "f0_hz": {"lo": 140000, "hi": 160000},
+      "f_hz": {"lo": 140000, "hi": 160000},
+      "b_pk_t": {"lo": 0.035, "hi": 0.045}
+    },
+    "expect": {
+      "pv_w_per_m3": {"lo": 270, "hi": 320},
+      "local_alpha": {"lo": 1.65, "hi": 1.75},
+      "local_beta": {"lo": 2.55, "hi": 2.65}
+    }
   }
 ]

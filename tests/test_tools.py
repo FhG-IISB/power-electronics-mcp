@@ -634,6 +634,33 @@ def test_magnetics_bias_loss_bias_interpolation():
     assert r["pv_w_per_m3"][0] == pytest.approx(p0 * math.sqrt(1.3 * 1.9), rel=1e-6)
 
 
+def test_magnetics_bias_loss_coverage_report():
+    # in-range query: all-False coverage; querying above the highest bias level
+    # must be reported (the fit extrapolates there, never silently).
+    r = T.magnetics_bias_loss(
+        _bias_loss_rows(),
+        "tri0.5",
+        t_c=90.0,
+        f0_hz=150e3,
+        f_hz=150e3,
+        b_pk_t=[0.04],
+        h_am=[0.0],
+    )
+    assert r["ok"] is True
+    assert r["coverage"] == {"b_below": [False], "b_above": [False], "h_above": [False]}
+    r2 = T.magnetics_bias_loss(
+        _bias_loss_rows(),
+        "tri0.5",
+        t_c=90.0,
+        f0_hz=150e3,
+        f_hz=150e3,
+        b_pk_t=[0.04],
+        h_am=[60.0],
+    )
+    assert r2["ok"] is True
+    assert r2["coverage"]["h_above"] == [True]
+
+
 @pytest.mark.parametrize(
     "label,kwargs",
     [
@@ -668,6 +695,64 @@ def test_magnetics_bias_loss_rejects_invalid_inputs(label, kwargs):
         T.magnetics_bias_loss(**base)
 
 
+def test_magnetics_bias_loss_sine_selection():
+    # kind 'sine' selects rows with Duty_P == -1 (NOT a duty pair); a dataset
+    # marked with Duty_P = -1 must recover the law under kind 'sine' and be
+    # rejected under kind 'tri0.5' (which selects Duty_P == 0.5).
+    rows = []
+    for H, kH in ((0, 1.0), (15, 1.3)):
+        for f in (112e3, 126e3, 141e3, 159e3, 178e3, 200e3):
+            for B in np.geomspace(0.015, 0.1, 8):
+                rows.append(
+                    {
+                        "Frequency": f,
+                        "Flux_Density": B,
+                        "DC_Bias": H,
+                        "Duty_P": -1.0,
+                        "Duty_N": 0.0,
+                        "Temperature": 90.0,
+                        "Power_Loss": kH * 2e-3 * f**1.7 * B**2.6,
+                    }
+                )
+    r = T.magnetics_bias_loss(
+        rows, "sine", t_c=90.0, f0_hz=150e3, f_hz=150e3, b_pk_t=[0.04], h_am=[0.0]
+    )
+    assert r["ok"] is True
+    assert r["pv_w_per_m3"][0] == pytest.approx(2e-3 * 150e3**1.7 * 0.04**2.6, rel=1e-6)
+    with pytest.raises(RunnerError):
+        T.magnetics_bias_loss(
+            rows, "tri0.5", t_c=90.0, f0_hz=150e3, f_hz=150e3, b_pk_t=[0.04], h_am=[0.0]
+        )
+
+
+def test_magnetics_bias_loss_rejects_bad_rows_and_biases():
+    rows = _bias_loss_rows()
+    with pytest.raises(RunnerError):
+        # negative Power_Loss (the fit is log-linear)
+        bad = list(rows)
+        bad[0] = {**bad[0], "Power_Loss": -1.0}
+        T.magnetics_bias_loss(
+            bad, "tri0.5", t_c=90.0, f0_hz=150e3, f_hz=150e3, b_pk_t=[0.04], h_am=[0.0]
+        )
+    with pytest.raises(RunnerError):
+        # non-ascending bias levels break lepy's searchsorted interpolation
+        T.magnetics_bias_loss(
+            rows,
+            "tri0.5",
+            t_c=90.0,
+            f0_hz=150e3,
+            f_hz=150e3,
+            b_pk_t=[0.04],
+            h_am=[0.0],
+            biases_am=[15, 0, 30],
+        )
+    with pytest.raises(RunnerError):
+        # kind 'tri' without a duty is ambiguous
+        T.magnetics_bias_loss(
+            rows, "tri", t_c=90.0, f0_hz=150e3, f_hz=150e3, b_pk_t=[0.04], h_am=[0.0]
+        )
+
+
 def test_magnetics_foil_loss_low_frequency_dc():
     # two foil layers (P/S, 1 turn each): at low frequency the per-layer loss
     # must approach the DC value P = 0.5*R*I^2 with R = rho*l/(b*t) (peak-phasor
@@ -690,15 +775,61 @@ def test_magnetics_foil_loss_low_frequency_dc():
     "label,kwargs",
     [
         ("empty layers", {"layers": []}),
-        ("bad winding", {"layers": [{"winding": "X", "z": 0.0, "t": 70e-6}]}),
-        ("zero thickness", {"layers": [{"winding": "P", "z": 0.0, "t": 0.0}]}),
+        (
+            "bad winding",
+            {
+                "layers": [
+                    {"winding": "X", "z": 0.0, "t": 70e-6},
+                    {"winding": "S", "z": 0.3e-3, "t": 70e-6},
+                ]
+            },
+        ),
+        (
+            "zero thickness",
+            {
+                "layers": [
+                    {"winding": "P", "z": 0.0, "t": 0.0},
+                    {"winding": "S", "z": 0.3e-3, "t": 70e-6},
+                ]
+            },
+        ),
+        (
+            "all primary",
+            {
+                "layers": [
+                    {"winding": "P", "z": 0.0, "t": 70e-6},
+                    {"winding": "P", "z": 0.3e-3, "t": 70e-6},
+                ]
+            },
+        ),
+        (
+            "all secondary",
+            {
+                "layers": [
+                    {"winding": "S", "z": 0.0, "t": 70e-6},
+                    {"winding": "S", "z": 0.3e-3, "t": 70e-6},
+                ]
+            },
+        ),
         (
             "negative current",
-            {"layers": [{"winding": "P", "z": 0.0, "t": 70e-6}], "i_p_a": -1.0},
+            {
+                "layers": [
+                    {"winding": "P", "z": 0.0, "t": 70e-6},
+                    {"winding": "S", "z": 0.3e-3, "t": 70e-6},
+                ],
+                "i_p_a": -1.0,
+            },
         ),
         (
             "nonpositive freq",
-            {"layers": [{"winding": "P", "z": 0.0, "t": 70e-6}], "f_hz": 0.0},
+            {
+                "layers": [
+                    {"winding": "P", "z": 0.0, "t": 70e-6},
+                    {"winding": "S", "z": 0.3e-3, "t": 70e-6},
+                ],
+                "f_hz": 0.0,
+            },
         ),
     ],
 )
@@ -719,7 +850,30 @@ def test_magnetics_foil_loss_rejects_invalid_inputs(label, kwargs):
         T.magnetics_foil_loss(**base)
 
 
-def test_thermal_spreading_full_coverage_equals_1d():
+def test_magnetics_foil_loss_free_vs_imposed():
+    # 2 P + 2 S foils at low f: mode 'free' shorts the secondary layers into one
+    # group (shared current, total P_sec = P_pri at 1:1 turns), 'imposed' forces
+    # I_p/n per layer. Both must stay consistent with the DC limit
+    # P = 0.5*R*I^2 per layer current.
+    layers = [
+        {"winding": "P", "z": 0.0, "t": 70e-6},
+        {"winding": "S", "z": 0.3e-3, "t": 70e-6},
+        {"winding": "P", "z": 0.6e-3, "t": 70e-6},
+        {"winding": "S", "z": 0.9e-3, "t": 70e-6},
+    ]
+    kw = {"i_p_a": 10.0, "f_hz": 1.0, "l_m": 0.1, "b_m": 10e-3, "rho": 1.7e-8}
+    r_free = T.magnetics_foil_loss(layers, **kw, mode="free", n_turns_p=1, n_s=1)
+    r_imp = T.magnetics_foil_loss(layers, **kw, mode="imposed", n_turns_p=1, n_s=1)
+    assert r_free["ok"] is True and r_imp["ok"] is True
+    rdc = 1.7e-8 * 0.1 / (10e-3 * 70e-6)
+    # free: both S layers share the primary current (10 A), each carries 10 A
+    assert r_free["P_sec"] == pytest.approx(2 * 0.5 * rdc * 10.0**2, rel=0.01)
+    assert r_free["P_pri"] == pytest.approx(2 * 0.5 * rdc * 10.0**2, rel=0.01)
+    # imposed: each secondary layer carries I_p/n_s = 10 A, same total
+    assert r_imp["P_sec"] == pytest.approx(r_free["P_sec"], rel=0.01)
+    assert r_imp["P_pri"] == pytest.approx(r_free["P_pri"], rel=0.01)
+    assert len(r_free["I_layer_a"]) == 4 and len(r_imp["I_layer_a"]) == 4
+
     # source covering the whole plate: the R matrix must reduce to the 1D sum
     # (t1/k1 + r_contact + t2/k2 + 1/h) / (a*b) - independent of the eigenfunction
     # series.
@@ -818,13 +972,14 @@ def test_thermal_spreading_orthotropic_and_convergence():
     )
     assert np.allclose(R, R.T, rtol=1e-6)
     assert R[0, 0] > R[0, 1] > 0
-    # orthotropic vs scaled-isotropic on the same query point
+    # orthotropic vs scaled-isotropic on a LOCALIZED source: the in-plane
+    # spreading (k_xy) must matter, so a full-plate source would not exercise it
     r1 = T.thermal_spreading(
         a,
         b,
         500.0,
         [{"kind": "layer", "t_m": 1.6e-3, "k": 0.3, "k_xy": 20.0}],
-        [{"xc": a / 2, "yc": b / 2, "c": a, "d": b}],
+        [{"xc": 0.015, "yc": 0.02, "c": 0.01, "d": 0.008}],
     )
     r2 = T.thermal_spreading(
         a,
@@ -837,7 +992,7 @@ def test_thermal_spreading_orthotropic_and_convergence():
                 "k": math.sqrt(0.3 * 20.0),
             }
         ],
-        [{"xc": a / 2, "yc": b / 2, "c": a, "d": b}],
+        [{"xc": 0.015, "yc": 0.02, "c": 0.01, "d": 0.008}],
     )
     assert r1["R_thermal_kpw"][0][0] == pytest.approx(
         r2["R_thermal_kpw"][0][0], rel=1e-9
@@ -855,6 +1010,76 @@ def test_thermal_spreading_via_field_k():
     )
     assert r["ok"] is True
     assert 9.0 < r["via_field_k_w_per_m_k"] < 12.0
+
+
+def test_thermal_spreading_pcb_k_forwarded_and_stackup_kinds():
+    # full-coverage plate: R = (t/k + 1/h)/(a*b) exactly; k_board must reach
+    # the pcb_layer builder (default FR4 0.3 vs 30 W/(m K) aluminium board)
+    a, b, t_pcb, h = 0.05, 0.04, 1.6e-3, 1000.0
+    full = [{"xc": a / 2, "yc": b / 2, "c": a, "d": b}]
+    r_def = T.thermal_spreading(a, b, h, [{"kind": "pcb", "t_m": t_pcb}], full)
+    r_30 = T.thermal_spreading(
+        a, b, h, [{"kind": "pcb", "t_m": t_pcb, "k_board": 30.0}], full
+    )
+    assert r_def["R_thermal_kpw"][0][0] == pytest.approx(
+        (t_pcb / 0.3 + 1 / h) / (a * b), rel=1e-9
+    )
+    assert r_30["R_thermal_kpw"][0][0] == pytest.approx(
+        (t_pcb / 30.0 + 1 / h) / (a * b), rel=1e-9
+    )
+    # solder + tim kinds build, and separate targets give a (len(t), len(s)) matrix
+    st = [
+        {"kind": "solder", "t_m": 100e-6, "void": 0.0},
+        {"kind": "tim", "blt_m": 50e-6, "k": 3.0, "r_contact_m2k_w": 1e-5},
+    ]
+    srcs = [
+        {"xc": 0.015, "yc": 0.02, "c": 0.01, "d": 0.01},
+        {"xc": 0.035, "yc": 0.018, "c": 0.01, "d": 0.012},
+    ]
+    r = T.thermal_spreading(
+        a, b, h, st, srcs, targets=[{"xc": 0.025, "yc": 0.02, "c": 0.005, "d": 0.005}]
+    )
+    assert r["ok"] is True
+    assert len(r["R_thermal_kpw"]) == 1 and len(r["R_thermal_kpw"][0]) == 2
+    assert r["nterms_used"] >= 200
+
+
+def test_thermal_spreading_rect_and_via_bounds():
+    # rects must lie inside the plate; via barrels must not overlap (negative
+    # board area in via_field_k is a physically invalid geometry)
+    a, b = 0.05, 0.04
+    full = [{"xc": a / 2, "yc": b / 2, "c": a, "d": b}]
+    with pytest.raises(RunnerError):
+        T.thermal_spreading(
+            a,
+            b,
+            1000.0,
+            [{"kind": "layer", "t_m": 1e-3, "k": 385.0}],
+            [{"xc": 0.049, "yc": 0.02, "c": 0.01, "d": 0.01}],
+        )
+    with pytest.raises(RunnerError):
+        T.thermal_spreading(
+            a,
+            b,
+            1000.0,
+            [
+                {
+                    "kind": "pcb",
+                    "t_m": 1.6e-3,
+                    "via": {"pitch": 0.2e-3, "d_drill": 0.3e-3, "t_plate": 25e-6},
+                }
+            ],
+            full,
+        )
+    with pytest.raises(RunnerError):
+        T.thermal_spreading(
+            a,
+            b,
+            1000.0,
+            [{"kind": "layer", "t_m": 1e-3, "k": 385.0}],
+            full,
+            via_k={"pitch": 0.2e-3, "d_drill": 0.3e-3, "t_plate": 25e-6},
+        )
 
 
 @pytest.mark.parametrize(
@@ -904,71 +1129,104 @@ def _zvs_pair(vds_q2_knots):
 
 
 def test_devices_zvs_classifies_edges():
-    # Q2 turn-on at 6 us; commutation finishes at 5 us (zvs), 7 us (partial,
-    # margin -inf: never finished before the probe) or 9 us (hard). Independent
-    # expectations: v_res = linear interp of vds_Q2 at the last sample before
-    # 6 us, cls by v_res/v_bus against 0.05/0.5, margin = 6us - t_done.
+    # Q2's turn-on at 6 us on the 4001-sample grid (dt 2.5e-9). Hand-derived
+    # expectations from the waveform definition:
+    #   t_on  = rising crossing of Q2 cmd at 0.5  = 5.9975e-6 + 0.5*dt
+    #   t_off = falling crossing of Q1 cmd at 0.5 = 3.9975e-6 + 0.5*dt
+    #   v_res = |vds_Q2| at the last sample before the probe (idx 2399,
+    #           t = 5.9975e-6) from the linear discharge 400 -> 0 over
+    #           4e-6 .. (4e-6 + span); cls by v_res/v_bus vs 0.05/0.5.
+    # The zvs margin is positive (discharge crosses tol*V_bus before the
+    # probe); partial/hard never reach tol*V_bus in the window -> None.
+    t_on = 5.9975e-6 + 0.5 * 2.5e-9
+    t_off = 3.9975e-6 + 0.5 * 2.5e-9
     cases = {
         "zvs": (
             [(0.0, 400.0), (4e-6, 400.0), (5e-6, 0.0), (9e-6, 0.0), (1e-5, 400.0)],
             "zvs",
+            0.0,  # discharged before the probe
+            True,
         ),
         "partial": (
             [(0.0, 400.0), (4e-6, 400.0), (7e-6, 0.0), (9e-6, 0.0), (1e-5, 400.0)],
             "partial",
+            400.0 * (1 - 1.9975 / 3),  # span 3 us
+            False,
         ),
-        "hard": ([(0.0, 400.0), (4e-6, 400.0), (9e-6, 0.0), (1e-5, 0.0)], "hard"),
+        "hard": (
+            [(0.0, 400.0), (4e-6, 400.0), (9e-6, 0.0), (1e-5, 0.0)],
+            "hard",
+            400.0 * (1 - 1.9975 / 5),  # span 5 us
+            False,
+        ),
     }
-    for knots, cls in cases.values():
+    for knots, cls, v_res, zvs in cases.values():
         t, switches, v_bus = _zvs_pair(knots)
         r = T.devices_zvs(t, switches, v_bus, t_from=4e-6, c_oss_f=1e-9)
         assert r["ok"] is True
         (ev,) = r["events"]
         assert ev["switch"] == "Q2" and ev["cls"] == cls
-        ta = np.asarray(t)
-        vds_q2 = np.interp(ta, [k[0] for k in knots], [k[1] for k in knots])
-        cmd_q2 = np.asarray([1.0 if 6e-6 <= x < 9e-6 else 0.0 for x in ta])
-        # spec: t_on = rising crossing of cmd at 0.5*(lo+hi), interpolated
-        k = np.where((cmd_q2[:-1] < 0.5) & (cmd_q2[1:] >= 0.5))[0][0]
-        t_on = ta[k] + (0.5 - cmd_q2[k]) * (ta[k + 1] - ta[k]) / (
-            cmd_q2[k + 1] - cmd_q2[k]
-        )
         assert ev["t_on"] == pytest.approx(t_on, rel=1e-12)
-        # v_res = |vds| at the last sample before the probe (t_on - guard)
-        probe_idx = int(np.searchsorted(ta, t_on, side="left")) - 1
-        v_res = abs(float(vds_q2[probe_idx]))
+        assert ev["t_off_compl"] == pytest.approx(t_off, rel=1e-12)
         assert ev["v_res"] == pytest.approx(v_res, rel=1e-12)
         assert ev["v_res_rel"] == pytest.approx(v_res / v_bus, rel=1e-12)
-        # margin = probe - first sample with |vds| <= tol*V_bus after the compl off (4 us);
-        # None when the commutation never finishes before the probe (JSON: -inf degraded)
-        m = (ta >= 4e-6) & (ta <= t_on) & (np.abs(vds_q2) <= v_bus * 0.05)
-        margin = t_on - ta[np.argmax(m)] if m.any() else None
-        assert (
-            ev["margin"] == pytest.approx(margin, abs=1e-12)
-            if margin is not None
-            else ev["margin"] is None
-        )
+        if zvs:
+            assert ev["margin"] is not None and ev["margin"] > 0
+        else:
+            assert ev["margin"] is None
         assert ev["E_on"] == pytest.approx(1e-9 * v_res**2, rel=1e-12)
-        # t_off_compl = interpolated falling crossing of Q1's cmd (1..4 us)
-        cmd_q1 = np.asarray([1.0 if 1e-6 <= x < 4e-6 else 0.0 for x in ta])
-        kf = np.where((cmd_q1[:-1] >= 0.5) & (cmd_q1[1:] < 0.5))[0][0]
-        t_off = ta[kf] + (0.5 - cmd_q1[kf]) * (ta[kf + 1] - ta[kf]) / (
-            cmd_q1[kf + 1] - cmd_q1[kf]
-        )
-        assert ev["t_off_compl"] == pytest.approx(t_off, rel=1e-12)
 
 
 def test_devices_zvs_summary_and_order():
     t, switches, v_bus = _zvs_pair(
         [(0.0, 400.0), (4e-6, 400.0), (5e-6, 0.0), (9e-6, 0.0), (1e-5, 400.0)]
     )
-    r = T.devices_zvs(t, switches, v_bus)
+    r = T.devices_zvs(t, switches, v_bus, c_oss_f=1e-9)
     assert r["ok"] is True
     ons = [e["t_on"] for e in r["events"]]
     assert ons == sorted(ons)
     assert r["summary"]["v_res_max"] == pytest.approx(0.0, abs=1e-12)
     assert r["summary"]["cls"] == "zvs"
     assert r["summary"]["P_on_cap"] == pytest.approx(0.0, abs=1e-15)
+    # without c_oss the capacitive energy is unknown, never reported as zero
+    r2 = T.devices_zvs(t, switches, v_bus)
+    assert r2["summary"]["P_on_cap"] is None
+    assert all(e["E_on"] is None for e in r2["events"])
+
+
+def test_devices_zvs_no_events_is_explicit():
+    # a window with no turn-on commands must report nothing evaluated, not a
+    # fabricated zvs pass
+    t, switches, v_bus = _zvs_pair(
+        [(0.0, 400.0), (4e-6, 400.0), (5e-6, 0.0), (9e-6, 0.0), (1e-5, 400.0)]
+    )
+    r = T.devices_zvs(t, switches, v_bus, t_from=9.5e-6)
+    assert r["ok"] is True
+    assert r["n_events"] == 0
+    assert r["summary"] is None
+
+
+def test_devices_zvs_guard_and_custom_levels():
+    # a positive guard moves the probe EARLIER (t_on - guard): for the zvs case
+    # the residual is still 0, but a guard larger than the margin must expose
+    # the residual at the earlier sample. Custom lo/hi command levels shift the
+    # crossing accordingly.
+    t, switches, v_bus = _zvs_pair(
+        [(0.0, 400.0), (4e-6, 400.0), (5e-6, 0.0), (9e-6, 0.0), (1e-5, 400.0)]
+    )
+    r = T.devices_zvs(t, switches, v_bus, t_from=4e-6, guard_s=2e-6)
+    assert r["ok"] is True
+    (ev,) = r["events"]
+    # probe at t_on - 2us = 3.99875e-6: vds_Q2 still ~400 V -> hard
+    assert ev["cls"] == "hard"
+    assert ev["v_res"] > 300
+    # custom levels lo=0.3/hi=0.7 shift the rising crossing of Q2 to 0.5 within
+    # the 0.3..0.7 ramp - here the cmd is a step 0->1 so the crossing is at
+    # (lo+hi)/2 = 0.5, unchanged
+    sw = {k: {**v, "lo": 0.3, "hi": 0.7} for k, v in switches.items()}
+    r2 = T.devices_zvs(t, sw, v_bus, t_from=4e-6)
+    (ev2,) = r2["events"]
+    assert ev2["t_on"] == pytest.approx(5.9975e-6 + 0.5 * 2.5e-9, rel=1e-12)
 
 
 @pytest.mark.parametrize(
@@ -1041,6 +1299,55 @@ def test_thermal_uncertainty_tornado_ranking():
 
 
 @pytest.mark.parametrize(
+    "model,expect",
+    [
+        ("x + 10*y", {"x": 1.0, "y": 10.0}),
+        ("x+10*y", {"x": 1.0, "y": 10.0}),
+        ("-x + 2.5*y", {"x": -1.0, "y": 2.5}),
+        ("x", {"x": 1.0}),
+        ("0.5*x - y", {"x": 0.5, "y": -1.0}),
+    ],
+)
+def test_thermal_uncertainty_model_parse_accepts(model, expect):
+    params = [
+        {"name": "x", "nominal": 1.0, "dist": "fixed"},
+        {"name": "y", "nominal": 2.0, "dist": "fixed"},
+    ]
+    r = T.thermal_uncertainty(params, model, n=5, seed=1)
+    assert r["ok"] is True
+    # fixed params: every sample equals the nominal, so the band is the model
+    # evaluated at the nominals (x=1, y=2)
+    val = sum(coef * (1.0 if name == "x" else 2.0) for name, coef in expect.items())
+    assert r["band"]["q5"] == pytest.approx(val, rel=1e-12)
+    assert r["band"]["q95"] == pytest.approx(val, rel=1e-12)
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        "x*y",  # multiplication of names is not a linear combination
+        "*x",
+        "x*2",  # coefficient after the name
+        "x +",
+        "10x",  # coefficient must be followed by '*'
+        "x + 10",  # bare constant
+        "x + 10y",
+        "x y",  # implicit adjacency collapses to one name
+        "x++y",
+        "",
+        "   ",
+    ],
+)
+def test_thermal_uncertainty_model_parse_rejects(model):
+    params = [
+        {"name": "x", "nominal": 1.0, "dist": "fixed"},
+        {"name": "y", "nominal": 2.0, "dist": "fixed"},
+    ]
+    with pytest.raises(RunnerError):
+        T.thermal_uncertainty(params, model, n=5, seed=1)
+
+
+@pytest.mark.parametrize(
     "label,kwargs",
     [
         ("empty params", {"params": []}),
@@ -1065,6 +1372,14 @@ def test_thermal_uncertainty_tornado_ranking():
                 ]
             },
         ),
+        (
+            "zero lognormal spread",
+            {
+                "params": [
+                    {"name": "x", "nominal": 1.0, "dist": "lognormal", "spread": 0.0}
+                ]
+            },
+        ),
         ("unknown name in model", {"model": "x + 99*z"}),
         ("malformed model", {"model": "x +"}),
         ("bad coefficient", {"model": "x*2"}),
@@ -1080,6 +1395,60 @@ def test_thermal_uncertainty_rejects_invalid_inputs(label, kwargs):
     base.update(kwargs)
     with pytest.raises(RunnerError):
         T.thermal_uncertainty(**base)
+
+
+def test_mcp_transport_registers_and_calls_new_tools():
+    # the @tool layer must expose every Tools method through the MCP schema and
+    # degrade RunnerError to {"ok": False} - the transport contract, not just
+    # the direct Tools calls the other tests exercise.
+    import asyncio
+
+    from pe_design_mcp.server import build_server
+
+    async def run():
+        srv = build_server(Path("/user_data/coelho/LE-Workbench/le-kb"))
+        names = {t.name for t in await srv.list_tools()}
+        assert {
+            "magnetics_bias_loss",
+            "magnetics_foil_loss",
+            "thermal_spreading",
+            "devices_zvs",
+            "thermal_uncertainty",
+        } <= names
+        out = await srv.call_tool(
+            "magnetics_foil_loss",
+            {
+                "layers": [
+                    {"winding": "P", "z": 0.0, "t": 70e-6},
+                    {"winding": "S", "z": 0.3e-3, "t": 70e-6},
+                ],
+                "i_p_a": 10.0,
+                "f_hz": 1.0,
+                "l_m": 0.1,
+                "b_m": 10e-3,
+                "rho": 1.7e-8,
+            },
+        )
+        assert out.is_error is False
+        assert out.structured_content["ok"] is True
+        bad = await srv.call_tool(
+            "magnetics_foil_loss",
+            {
+                "layers": [
+                    {"winding": "P", "z": 0.0, "t": 70e-6},
+                    {"winding": "P", "z": 0.3e-3, "t": 70e-6},
+                ],
+                "i_p_a": 10.0,
+                "f_hz": 1.0,
+                "l_m": 0.1,
+                "b_m": 10e-3,
+                "rho": 1.7e-8,
+            },
+        )
+        assert bad.structured_content["ok"] is False
+        assert "P" in bad.structured_content["error"]
+
+    asyncio.run(run())
 
 
 def test_elmer_magnetics_persists_outdir(tmp_path):

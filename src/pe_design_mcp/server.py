@@ -1065,11 +1065,14 @@ class Tools:
         """Bias-aware ferrite core loss via lepy.magnetics.magnet_model (card potcore-loss).
 
         rows: the measured/simulated loss dataset, one dict per point with columns Frequency [Hz],
-        Flux_Density [T] (AC peak), DC_Bias [A/m], Duty_P/Duty_N (0.5/0.5 sine or the duty pair),
-        Temperature [degC], Power_Loss [W/m3]. kind: 'sine' or 'tri<D>' (e.g. tri0.5) - selects the
-        duty rows. f0_hz: the model's reference frequency band centre; queries at f_hz / b_pk_t /
-        h_am return P_v interpolated log-linearly in DC bias H. Returns P_v per query point plus the
-        local Steinmetz exponents (alpha, beta) at bias 0."""
+        Flux_Density [T] (AC peak), DC_Bias [A/m], Duty_P/Duty_N, Temperature [degC],
+        Power_Loss [W/m3]. kind: 'sine' selects rows with Duty_P == -1; 'tri<D>' (e.g. tri0.5)
+        selects the duty pair Duty_P = D, Duty_N = 1-D. f0_hz: the model's reference frequency
+        band centre; queries at f_hz / b_pk_t / h_am return P_v interpolated log-linearly in DC
+        bias H. Returns P_v per query point, the local Steinmetz exponents (alpha, beta) at the
+        LOWEST bias level, and a coverage report (query points outside the measured B range /
+        above the highest bias level - the fit extrapolates there). Positive quantities
+        (f, B, P) must be > 0; biases_am strictly ascending when given."""
         import pandas as pd
         from lepy.magnetics.magnet_model import MagnetModel
 
@@ -1100,8 +1103,15 @@ class Tools:
             for c in sorted(cols):
                 if not np.isfinite(float(r[c])):
                     raise RunnerError(f"row {i}: column {c!r} must be finite")
+            for c in ("Frequency", "Flux_Density", "Power_Loss"):
+                if float(r[c]) <= 0:
+                    raise RunnerError(f"row {i}: column {c!r} must be > 0")
         if not isinstance(kind, str) or not (kind == "sine" or kind.startswith("tri")):
             raise RunnerError(f"kind must be 'sine' or 'tri<D>', got {kind!r}")
+        if kind != "sine" and not (
+            len(kind) > 3 and kind[3:].replace(".", "").isdigit()
+        ):
+            raise RunnerError(f"kind {kind!r}: 'tri<D>' needs a duty D, e.g. tri0.5")
         f0 = _num(f0_hz, "f0_hz")
         if f0 <= 0:
             raise RunnerError("f0_hz must be > 0")
@@ -1134,20 +1144,44 @@ class Tools:
             raise RunnerError("f_hz/b_pk_t must match; h_am must be scalar or match")
         H = ha if ha.size == ba.size else np.full_like(ba, ha[0])
         df = pd.DataFrame(rows)
-        biases = tuple(float(x) for x in biases_am) if biases_am else (0, 15, 30, 45)
-        M = MagnetModel(df, kind, _num(t_c, "t_c"), f0, f_band=f_band, biases=biases)
+        if biases_am is not None:
+            if not biases_am:
+                raise RunnerError("biases_am must be a non-empty list")
+            biases = []
+            for x in biases_am:
+                b = _num(x, "biases_am")
+                if b < 0:
+                    raise RunnerError("biases_am must be >= 0")
+                biases.append(b)
+            if any(biases[i] >= biases[i + 1] for i in range(len(biases) - 1)):
+                raise RunnerError(
+                    "biases_am must be strictly ascending (lepy searchsorted)"
+                )
+        else:
+            biases = (0, 15, 30, 45)
+        M = MagnetModel(
+            df, kind, _num(t_c, "t_c"), f0, f_band=f_band, biases=tuple(biases)
+        )
         if len(M.levels) == 0:
             raise RunnerError(
                 "no bias levels with >= 12 rows in the dataset - check rows/kind/T/f0"
             )
         pv = np.asarray(M.pv(fa, ba, H), float)
+        if not np.all(np.isfinite(pv)):
+            raise RunnerError("fit produced non-finite P_v at the query points")
         _k, a, b = M.local(float(fa[0]), np.asarray([float(ba[0])], float))
+        cov = M.coverage(ba, H)
         return {
             "ok": True,
             "pv_w_per_m3": [float(x) for x in pv],
             "local_alpha": float(a[0]),
             "local_beta": float(b[0]),
             "bias_levels_am": [float(x) for x in M.levels],
+            "coverage": {
+                "b_below": [bool(x) for x in cov["B_below"]],
+                "b_above": [bool(x) for x in cov["B_above"]],
+                "h_above": [bool(x) for x in cov["H_above"]],
+            },
         }
 
     @_logged
@@ -1196,6 +1230,8 @@ class Tools:
             if t <= 0:
                 raise RunnerError(f"layer {i}: t must be > 0")
             lp.append((w, z, t))
+        if not any(w == "P" for w, _, _ in lp) or not any(w == "S" for w, _, _ in lp):
+            raise RunnerError("layers must contain at least one 'P' and one 'S' foil")
         Ip = _num(i_p_a, "i_p_a")
         f = _num(f_hz, "f_hz")
         lm = _num(l_m, "l_m")
@@ -1239,18 +1275,20 @@ class Tools:
         bottom, each entry one of {kind: layer, t_m, k, k_xy?}, {kind: contact, r_m2k_w},
         {kind: solder, t_m?, void?}, {kind: tim, blt_m, k, r_contact_m2k_w?},
         {kind: pcb, t_m, cu_fraction?, via?{pitch, d_drill, t_plate}, k_board?, k_board_xy?}.
-        sources/targets: [{xc, yc, c, d}] (m) uniform heat sources, targets default = sources.
-        Returns the R matrix (K/W, mean excess over target i per W over source j), the single-
-        source spreading breakdown (R_1d, R_s) when len(sources) == 1, and via_field_k (W/(m K))
-        when the via_k query is given. converged: term-doubling until relative change < rtol."""
-        from lepy.thermal.layers import pcb_layer, solder, tim, via_field_k
+        sources/targets: [{xc, yc, c, d}] (m) uniform heat sources (rects must lie inside the
+        plate), targets default = sources. Returns the R matrix (K/W, mean excess over target i
+        per W over source j), the single-source spreading breakdown (R_1d, R_s - sums exactly to
+        the self resistance), via_field_k (W/(m K)) on a via_k query, and the convergence status.
+        converged: term-doubling until relative change < rtol; converged=False reports whether the
+        rtol was met at the given nterms."""
+        from lepy.thermal.layers import K, pcb_layer, solder, tim, via_field_k
         from lepy.thermal.spreading import (
             Contact,
             Layer,
             Rect,
             rmatrix,
             rmatrix_converged,
-            spreading_resistance,
+            stack_impedance,
         )
 
         def _num(v, what):
@@ -1311,11 +1349,20 @@ class Tools:
             elif kind == "pcb":
                 t = _num(x.get("t_m"), f"stack {i} t_m")
                 cf = _num(x.get("cu_fraction", 0.0), f"stack {i} cu_fraction")
+                k_board = x.get("k_board")
+                k_board_xy = x.get("k_board_xy")
                 via = x.get("via")
                 if t <= 0 or not (0.0 <= cf <= 1.0):
                     raise RunnerError(
                         f"stack {i}: pcb t_m > 0 and 0 <= cu_fraction <= 1"
                     )
+                if k_board is not None and _num(k_board, f"stack {i} k_board") <= 0:
+                    raise RunnerError(f"stack {i}: k_board must be > 0")
+                if (
+                    k_board_xy is not None
+                    and _num(k_board_xy, f"stack {i} k_board_xy") <= 0
+                ):
+                    raise RunnerError(f"stack {i}: k_board_xy must be > 0")
                 if via is not None:
                     vp = _num(via.get("pitch"), f"stack {i} via.pitch")
                     vd = _num(via.get("d_drill"), f"stack {i} via.d_drill")
@@ -1324,8 +1371,23 @@ class Tools:
                         raise RunnerError(
                             f"stack {i}: via pitch/d_drill/t_plate must be > 0"
                         )
+                    if vd / 2 + vt > vp / 2:
+                        raise RunnerError(
+                            f"stack {i}: via barrels overlap (d_drill/2 + t_plate > pitch/2)"
+                        )
                     via = {"pitch": vp, "d_drill": vd, "t_plate": vt}
-                st.append(pcb_layer(t, cf, via, name=name))
+                st.append(
+                    pcb_layer(
+                        t,
+                        cf,
+                        via,
+                        k_board=K["fr4"] if k_board is None else float(k_board),
+                        k_board_xy=K["fr4_xy"]
+                        if k_board_xy is None
+                        else float(k_board_xy),
+                        name=name,
+                    )
+                )
             else:
                 raise RunnerError(f"stack {i}: unknown kind {kind!r}")
 
@@ -1339,8 +1401,8 @@ class Tools:
                 )
                 if c <= 0 or d <= 0:
                     raise RunnerError(f"{what} {j}: c/d must be > 0")
-                if xc < 0 or xc > a or yc < 0 or yc > b:
-                    raise RunnerError(f"{what} {j}: source centre outside the plate")
+                if xc - c / 2 < 0 or xc + c / 2 > a or yc - d / 2 < 0 or yc + d / 2 > b:
+                    raise RunnerError(f"{what} {j}: rect must lie inside the plate")
                 out.append(Rect(xc, yc, c, d, str(x.get("name", ""))))
             return out
 
@@ -1348,23 +1410,31 @@ class Tools:
         tgt = None if targets is None else _rects(targets, "targets")
         if converged:
             R, n_used = rmatrix_converged(a, b, st, h, src, tgt, nterms=nt, rtol=rtol)
+            reached = n_used < 3200
         else:
             R, n_used = rmatrix(a, b, st, h, src, tgt, nterms=nt), nt
+            reached = True
         out: dict = {
             "ok": True,
             "R_thermal_kpw": [[float(x) for x in row] for row in np.atleast_2d(R)],
             "nterms_used": int(n_used),
+            "converged": bool(reached),
         }
         if len(src) == 1:
-            _Rt, R1, Rs = spreading_resistance(a, b, st, h, src[0], nterms=nt)
-            out["R_1d_kpw"] = float(R1)
-            out["R_s_kpw"] = float(Rs)
+            z0 = float(stack_impedance(np.asarray([0.0]), st, h)[0])
+            r1 = z0 / (a * b)
+            out["R_1d_kpw"] = float(r1)
+            out["R_s_kpw"] = float(float(R[0, 0]) - r1)
         if via_k is not None:
             vp = _num(via_k.get("pitch"), "via_k.pitch")
             vd = _num(via_k.get("d_drill"), "via_k.d_drill")
             vt = _num(via_k.get("t_plate"), "via_k.t_plate")
             if vp <= 0 or vd <= 0 or vt <= 0:
                 raise RunnerError("via_k pitch/d_drill/t_plate must be > 0")
+            if vd / 2 + vt > vp / 2:
+                raise RunnerError(
+                    "via_k: barrels overlap (d_drill/2 + t_plate > pitch/2)"
+                )
             out["via_field_k_w_per_m_k"] = float(via_field_k(vp, vd, vt))
         return out
 
@@ -1384,11 +1454,12 @@ class Tools:
         t_s: common time axis (s). switches: {name: {vds (V), cmd (logic 0/1), compl=<complementary
         switch name>, lo=0, hi=1}} - arrays on t_s. v_bus: bus voltage (V). For every turn-on command
         (rising crossing at 0.5*(lo+hi)) the tool reports v_res = |v_ds| at the last sample before
-        t_on - guard, the commutation margin (dead-time reserve; -inf when the commutation never
-        finishes, None when the complement turned off outside the data window), the class
-        (zvs/partial/hard by v_res vs tol/0.5 of V_bus) and the capacitive turn-on energy
-        (C_oss * v_res^2). Returns per-edge events plus a worst-case summary (per switch, v_res_max,
-        margin_min, P_on_cap over the whole window)."""
+        t_on - guard, the commutation margin (dead-time reserve; None when the commutation never
+        finishes before the probe or the complement turned off outside the data window - JSON has no
+        -inf), the class (zvs/partial/hard by v_res vs tol/0.5 of V_bus) and the capacitive turn-on
+        energy (C_oss * v_res^2, None without c_oss). Returns per-edge events plus a worst-case
+        summary (per switch, v_res_max, margin_min, P_on_cap - None without c_oss). A window with no
+        turn-on commands returns n_events 0 and summary None."""
         from lepy.devices.zvs import evaluate, summary
 
         def _num(v, what):
@@ -1450,6 +1521,13 @@ class Tools:
                 else float(d["margin"])
             )
             events.append(d)
+        if not events:
+            return {
+                "ok": True,
+                "events": [],
+                "n_events": 0,
+                "summary": None,
+            }
         summ = summary(evs, duration=float(t[-1] - t[0]))
         per = {
             k: {
@@ -1463,6 +1541,7 @@ class Tools:
         out = {
             "ok": True,
             "events": events,
+            "n_events": len(events),
             "summary": {
                 "per_switch": per,
                 "v_res_max": float(summ.get("v_res_max", 0.0)),
@@ -1470,7 +1549,7 @@ class Tools:
                 if not np.isfinite(summ.get("margin_min", float("inf")))
                 else float(summ["margin_min"]),
                 "cls": summ.get("cls", "zvs"),
-                "P_on_cap": float(summ.get("P_on_cap", 0.0)),
+                "P_on_cap": None if c_oss is None else float(summ.get("P_on_cap", 0.0)),
             },
         }
         return out
@@ -1529,6 +1608,8 @@ class Tools:
             hi = None if p.get("hi") is None else _num(p.get("hi"), f"{name} hi")
             if spread < 0:
                 raise RunnerError(f"param {name!r}: spread must be >= 0")
+            if dist == "lognormal" and spread <= 0:
+                raise RunnerError(f"param {name!r}: lognormal needs spread > 0")
             if dist in ("uniform", "triangular"):
                 if lo is None or hi is None or hi <= lo:
                     raise RunnerError(f"param {name!r}: {dist} needs lo < hi")
@@ -1537,22 +1618,24 @@ class Tools:
             ps.append(Param(name, nominal, dist, spread, lo, hi))
         if not isinstance(model, str) or not model.strip():
             raise RunnerError("model must be a non-empty linear-combination string")
-        term = _re.compile(
-            r"([+-]?)\s*([0-9]*\.?[0-9]*)\s*(?:\*\s*)?([A-Za-z_][A-Za-z0-9_]*)"
-        )
-        coeffs, pos = {}, 0
-        for m in term.finditer(model):
-            if model[pos : m.start()].strip():
-                raise RunnerError(
-                    f"model {model!r}: unexpected text {model[pos : m.start()]!r}"
-                )
-            sign, coef, name = m.group(1), m.group(2), m.group(3)
+        s = _re.sub(r"\s+", "", model)
+        if not s.startswith(("+", "-")):
+            s = "+" + s
+        parts = _re.split(r"([+-])", s)
+        coeffs = {}
+        for i in range(1, len(parts), 2):
+            sign, body = parts[i], parts[i + 1]
+            m = _re.fullmatch(
+                r"(?:(\d+(?:\.\d+)?|\.\d+)\*)?([A-Za-z_][A-Za-z0-9_]*)", body
+            )
+            if m is None:
+                raise RunnerError(f"model {model!r}: bad term {body!r}")
+            coef, name = m.group(1), m.group(2)
             if name not in seen:
                 raise RunnerError(f"model {model!r}: unknown parameter {name!r}")
-            c = 1.0 if coef in ("", ".") else float(coef)
+            c = 1.0 if coef is None else float(coef)
             coeffs[name] = coeffs.get(name, 0.0) + (-c if sign == "-" else c)
-            pos = m.end()
-        if not coeffs or model[pos:].strip():
+        if not coeffs:
             raise RunnerError(
                 f"model {model!r} must be a linear combination like 'x + 10*y'"
             )
@@ -3276,12 +3359,14 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         """Bias-aware ferrite core loss via lepy.magnetics.magnet_model (card potcore-loss).
 
         rows: one dict per measured point - columns Frequency [Hz], Flux_Density [T] (AC peak),
-        DC_Bias [A/m], Duty_P/Duty_N (0.5/0.5 for sine, or the duty pair for tri<D>), Temperature
-        [degC], Power_Loss [W/m3]. kind: 'sine' or 'tri<D>' selects the duty rows; f0_hz the
+        DC_Bias [A/m], Duty_P/Duty_N, Temperature [degC], Power_Loss [W/m3]. kind: 'sine' selects
+        rows with Duty_P == -1; 'tri<D>' selects the duty pair Duty_P = D, Duty_N = 1-D. f0_hz the
         reference frequency band centre. Queries at f_hz / b_pk_t / h_am return P_v interpolated
         log-linearly in DC bias H (beyond the last level: linear extrapolation of ln P). Returns
-        P_v per query point plus the local Steinmetz exponents at bias 0. Every row validated;
-        a dataset with <12 rows per bias level raises."""
+        P_v per query point, the local Steinmetz exponents at the LOWEST bias level, and a
+        coverage report (points outside the measured B range / above the highest bias level -
+        extrapolated). f/B/P must be > 0; biases_am strictly ascending when given; a dataset with
+        <12 rows per bias level raises."""
         try:
             return t.magnetics_bias_loss(
                 rows, kind, t_c, f0_hz, f_hz, b_pk_t, h_am, f_band, biases_am
@@ -3333,9 +3418,10 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         a_m/b_m plate size (m); h_bottom bottom film coefficient (W/(m2 K), > 0). stack top -> bottom:
         {kind: layer, t_m, k, k_xy?}, {kind: contact, r_m2k_w}, {kind: solder, t_m?, void?},
         {kind: tim, blt_m, k, r_contact_m2k_w?}, {kind: pcb, t_m, cu_fraction?, via?{pitch, d_drill,
-        t_plate}}. sources/targets [{xc, yc, c, d}] (m), targets default = sources. Returns the R
-        matrix (K/W) plus, for one source, the R_1d/R_s spreading breakdown; via_k query returns the
-        via-field effective k (W/(m K)). converged: term-doubling until relative change < rtol."""
+        t_plate}, k_board?, k_board_xy?}. sources/targets [{xc, yc, c, d}] (m) must lie inside the
+        plate, targets default = sources. Returns the R matrix (K/W), the single-source R_1d/R_s
+        breakdown (sums exactly to the self resistance), the via-field effective k on a via_k query,
+        and the convergence status. converged: term-doubling until relative change < rtol."""
         try:
             return t.thermal_spreading(
                 a_m,
