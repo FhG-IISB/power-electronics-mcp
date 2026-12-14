@@ -89,6 +89,27 @@ def _arr(x):
     return None if x is None else np.asarray(x, float)
 
 
+def _patch_signal_for_worker_threads():
+    """gmsh.initialize() calls signal.signal(), which raises outside the main thread; the MCP SDK
+    runs tool calls in worker threads (anyio.to_thread), so signal.signal must be a no-op there
+    (signals only ever arrive on the main thread anyway). Idempotent, one patch per process."""
+    import signal as _signal
+    import threading as _threading
+
+    if getattr(_patch_signal_for_worker_threads, "_done", False):
+        return
+    main = _threading.main_thread()
+    real_signal = _signal.signal
+
+    def _safe_signal(signum, handler):
+        if _threading.current_thread() is main:
+            return real_signal(signum, handler)
+        return None
+
+    _signal.signal = _safe_signal
+    _patch_signal_for_worker_threads._done = True
+
+
 @dataclass
 class Tools:
     kb: Path
@@ -101,6 +122,7 @@ class Tools:
         if os.environ.get("PATH", "").find("/opt/ngspice47/bin") < 0:
             os.environ["PATH"] = "/opt/ngspice47/bin:" + os.environ.get("PATH", "")
         install_ngspice_sandbox(Path(__file__).resolve().parent / "sandbox")
+        _patch_signal_for_worker_threads()
 
     @_logged
     def core_loss(
@@ -1179,6 +1201,9 @@ class Tools:
                         i_t = float(next(iter(nis.values())))
                         w["L_H"] = float(2 * d["W"] / i_t**2)
                     out[case_name] = w
+                l_h = None
+                if all(len(cases[n]) == 1 for n in cases):
+                    l_h = out[next(iter(out))]["L_H"]
             except ElmerPhysicsError as e:
                 return {"ok": False, "error": f"magcheck gate failed: {e}", "cases": {}}
             except (SifError, ElmerRunError, ElmerBusy) as e:
@@ -1190,6 +1215,7 @@ class Tools:
             return {
                 "ok": True,
                 "cases": out,
+                "L_H": l_h,
                 "axisym": axisym,
                 "gates": gates,
                 "solve_s": round(_time.time() - t0, 1),

@@ -91,3 +91,49 @@ def test_sandbox_enabled_missing_bwrap_degrades(tmp_path, monkeypatch):
     )
     with pytest.warns(UserWarning):
         assert install_ngspice_sandbox(tmp_path) is False
+
+
+def test_gmsh_tools_work_in_worker_thread():
+    # The MCP SDK runs tool calls in worker threads (anyio.to_thread); gmsh.initialize()
+    # calls signal.signal() which raises outside the main thread. The server patches
+    # signal.signal at init so elmer_thermal/elmer_magnetics work through the transport.
+    # Regression: this failed through MCP while direct calls passed.
+    import threading
+
+    from pe_design_mcp.server import Tools
+
+    t = Tools("/user_data/coelho/LE-Workbench/le-kb")
+    out: dict = {}
+
+    def run():
+        r = t.elmer_thermal(
+            [
+                {
+                    "name": "cu",
+                    "x0": 0.0,
+                    "x1": 20.0,
+                    "y0": 0.0,
+                    "y1": 20.0,
+                    "z0": 0.0,
+                    "z1": 1.0,
+                }
+            ],
+            {"cu": 385.0},
+            {},
+            [
+                {"name": "src", "targets": ["zmax:cu"], "flux_w_m2": 2500.0},
+                {"name": "bot", "targets": ["zmin:cu"], "h_wm2k": 50.0, "t_ext_c": 0.0},
+            ],
+            [[10.0, 10.0, 0.5]],
+        )
+        out["r"] = r
+
+    th = threading.Thread(target=run)
+    th.start()
+    th.join(timeout=120)
+    assert not th.is_alive(), "elmer_thermal hung in worker thread"
+    r = out["r"]
+    if r.get("ok") is False and "Elmer" in r.get("error", ""):
+        pytest.skip("Elmer not available on this machine")
+    assert r["ok"] is True
+    assert r["probes_degC"]["0"] == pytest.approx(50.0, abs=0.5)

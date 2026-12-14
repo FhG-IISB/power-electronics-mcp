@@ -35,6 +35,15 @@ TOOL_NAMES = {
     "litz_winding_loss",
     "rac_ladder",
     "thermal_zth",
+    "peec_parasitics",
+    "fastcap_capacitance",
+    "fasthenry_parasitics",
+    "elmer_thermal",
+    "elmer_magnetics",
+    "gatedrive_design",
+    "magnetics_cores",
+    "kicad_planar_winding",
+    "viz_report",
     "ngspice_dab_sps",
 }
 
@@ -164,7 +173,12 @@ def run_check(expectations: list[dict], calls: list[dict], final_text: str):
             )
             code = 1
             continue
-        call = next(c for c in matches if _call_matches(exp, c))
+        ok_matches = [
+            c
+            for c in matches
+            if _call_matches(exp, c) and c["result"].get("ok") is not False
+        ]
+        call = (ok_matches or [c for c in matches if _call_matches(exp, c)])[0]
         for key, spec in exp.get("expect", {}).items():
             if key not in call["result"]:
                 report.append(f"FAIL {tool}: result missing key {key}")

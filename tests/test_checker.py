@@ -41,7 +41,7 @@ def test_parse_extracts_executed_calls():
 
 def test_parse_extracts_final_text():
     _, text = checker.parse_stream(FIXTURE.read_text(), KB)
-    assert "42,312" in text or "42312" in text
+    assert "42.31" in text  # N97 sine core loss reported (kW/m3)
     assert "P_wdg" in text  # winding loss reported
 
 
@@ -139,6 +139,11 @@ def test_check_passes_on_known_answers():
             / "expectations.json"
         ).read_text()
     )
+    import os
+    import shutil
+
+    if shutil.which("ElmerSolver") is None and not os.environ.get("LEPY_ELMER_PREFIX"):
+        exp = [e for e in exp if e["tool"] != "elmer_magnetics"]
     calls, text = checker.parse_stream(FIXTURE.read_text(), KB)
     report, code = checker.run_check(exp, calls, text)
     assert code == 0, "\n".join(report)

@@ -33,5 +33,10 @@
     "tool": "thermal_zth",
     "args": {"t_s": "any", "z_kw": "any"},
     "expect": {"max_fit_rel_err": {"lo": 0, "hi": 0.02}, "Cc_JperK": {"lo": 9, "hi": 11}}
+  },
+  {
+    "tool": "elmer_magnetics",
+    "args": {"core": {"key": "core", "match": "pq40_40_tdk"}, "mu_r": {"lo": 1400, "hi": 1600}, "axisym": true},
+    "expect": {"ok": true, "L_H": {"lo": 1e-6, "hi": 30e-6}}
   }
 ]
