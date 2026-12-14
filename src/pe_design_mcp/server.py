@@ -1050,6 +1050,107 @@ class Tools:
         }
 
     @_logged
+    def magnetics_bias_loss(
+        self,
+        rows: list[dict],
+        kind: str,
+        t_c: float,
+        f0_hz: float,
+        f_hz: float | list,
+        b_pk_t: float | list,
+        h_am: float | list = 0.0,
+        f_band: float = 1.45,
+        biases_am: list | None = None,
+    ):
+        """Bias-aware ferrite core loss via lepy.magnetics.magnet_model (card potcore-loss).
+
+        rows: the measured/simulated loss dataset, one dict per point with columns Frequency [Hz],
+        Flux_Density [T] (AC peak), DC_Bias [A/m], Duty_P/Duty_N (0.5/0.5 sine or the duty pair),
+        Temperature [degC], Power_Loss [W/m3]. kind: 'sine' or 'tri<D>' (e.g. tri0.5) - selects the
+        duty rows. f0_hz: the model's reference frequency band centre; queries at f_hz / b_pk_t /
+        h_am return P_v interpolated log-linearly in DC bias H. Returns P_v per query point plus the
+        local Steinmetz exponents (alpha, beta) at bias 0."""
+        import pandas as pd
+        from lepy.magnetics.magnet_model import MagnetModel
+
+        def _num(v, what):
+            try:
+                f = float(v)
+            except (TypeError, ValueError) as e:
+                raise RunnerError(f"{what} must be a number, got {v!r}") from e
+            if not np.isfinite(f):
+                raise RunnerError(f"{what} must be finite, got {v!r}")
+            return f
+
+        if not rows:
+            raise RunnerError("rows must be a non-empty list")
+        cols = {
+            "Frequency",
+            "Flux_Density",
+            "DC_Bias",
+            "Duty_P",
+            "Duty_N",
+            "Temperature",
+            "Power_Loss",
+        }
+        for i, r in enumerate(rows):
+            missing = cols - set(r)
+            if missing:
+                raise RunnerError(f"row {i}: missing columns {sorted(missing)}")
+            for c in sorted(cols):
+                if not np.isfinite(float(r[c])):
+                    raise RunnerError(f"row {i}: column {c!r} must be finite")
+        if not isinstance(kind, str) or not (kind == "sine" or kind.startswith("tri")):
+            raise RunnerError(f"kind must be 'sine' or 'tri<D>', got {kind!r}")
+        f0 = _num(f0_hz, "f0_hz")
+        if f0 <= 0:
+            raise RunnerError("f0_hz must be > 0")
+        if _num(f_band, "f_band") <= 1.0:
+            raise RunnerError("f_band must be > 1")
+        fa = np.atleast_1d(
+            np.asarray(
+                [_num(x, "f_hz") for x in (f_hz if isinstance(f_hz, list) else [f_hz])],
+                float,
+            )
+        )
+        ba = np.atleast_1d(
+            np.asarray(
+                [
+                    _num(x, "b_pk_t")
+                    for x in (b_pk_t if isinstance(b_pk_t, list) else [b_pk_t])
+                ],
+                float,
+            )
+        )
+        ha = np.atleast_1d(
+            np.asarray(
+                [_num(x, "h_am") for x in (h_am if isinstance(h_am, list) else [h_am])],
+                float,
+            )
+        )
+        if np.any(fa <= 0) or np.any(ba <= 0):
+            raise RunnerError("f_hz and b_pk_t must all be > 0")
+        if fa.size != ba.size or (ha.size != 1 and ha.size != ba.size):
+            raise RunnerError("f_hz/b_pk_t must match; h_am must be scalar or match")
+        H = ha if ha.size == ba.size else np.full_like(ba, ha[0])
+        df = pd.DataFrame(rows)
+        biases = tuple(float(x) for x in biases_am) if biases_am else (0, 15, 30, 45)
+        M = MagnetModel(df, kind, _num(t_c, "t_c"), f0, f_band=f_band, biases=biases)
+        if len(M.levels) == 0:
+            raise RunnerError(
+                "no bias levels with >= 12 rows in the dataset - check rows/kind/T/f0"
+            )
+        pv = np.asarray(M.pv(fa, ba, H), float)
+        _k, a, b = M.local(float(fa[0]), np.asarray([float(ba[0])], float))
+        return {
+            "ok": True,
+            "pv_w_per_m3": [float(x) for x in pv],
+            "local_alpha": float(a[0]),
+            "local_beta": float(b[0]),
+            "bias_levels_am": [float(x) for x in M.levels],
+        }
+
+    @_logged
     def litz_winding_loss(
         self,
         n_strands: int,
@@ -2720,6 +2821,34 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         violations with rule ids; a clean layout passes. Pure Python."""
         try:
             return t.layout_drc(placed_parts, board, clearance_mm, edge_part_min_mm)
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def magnetics_bias_loss(
+        rows: list[dict],
+        kind: str,
+        t_c: float,
+        f0_hz: float,
+        f_hz: float | list,
+        b_pk_t: float | list,
+        h_am: float | list = 0.0,
+        f_band: float = 1.45,
+        biases_am: list | None = None,
+    ) -> dict[str, Any]:
+        """Bias-aware ferrite core loss via lepy.magnetics.magnet_model (card potcore-loss).
+
+        rows: one dict per measured point - columns Frequency [Hz], Flux_Density [T] (AC peak),
+        DC_Bias [A/m], Duty_P/Duty_N (0.5/0.5 for sine, or the duty pair for tri<D>), Temperature
+        [degC], Power_Loss [W/m3]. kind: 'sine' or 'tri<D>' selects the duty rows; f0_hz the
+        reference frequency band centre. Queries at f_hz / b_pk_t / h_am return P_v interpolated
+        log-linearly in DC bias H (beyond the last level: linear extrapolation of ln P). Returns
+        P_v per query point plus the local Steinmetz exponents at bias 0. Every row validated;
+        a dataset with <12 rows per bias level raises."""
+        try:
+            return t.magnetics_bias_loss(
+                rows, kind, t_c, f0_hz, f_hz, b_pk_t, h_am, f_band, biases_am
+            )
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
 

@@ -578,6 +578,95 @@ def test_layout_drc_rejects_invalid_inputs(label, kwargs):
         T.layout_drc(**base)
 
 
+def _bias_loss_rows():
+    # dataset built from a known law P_v = kH * 2e-3 * f^1.7 * B^2.6 with bias
+    # multipliers 1.0/1.3/1.9/2.6 at H = 0/15/30/45 (KB magnet_model test).
+    rows = []
+    for H, kH in ((0, 1.0), (15, 1.3), (30, 1.9), (45, 2.6)):
+        for f in (112e3, 126e3, 141e3, 159e3, 178e3, 200e3):
+            for B in np.geomspace(0.015, 0.1, 8):
+                rows.append(
+                    {
+                        "Frequency": f,
+                        "Flux_Density": B,
+                        "DC_Bias": H,
+                        "Duty_P": 0.5,
+                        "Duty_N": 0.5,
+                        "Temperature": 90.0,
+                        "Power_Loss": kH * 2e-3 * f**1.7 * B**2.6,
+                    }
+                )
+    return rows
+
+
+def test_magnetics_bias_loss_known_answer():
+    # MagnetModel must recover the underlying Steinmetz+bias law (independent:
+    # P_v = 2e-3*f^1.7*B^2.6, log-linear in H with sqrt(1.3*1.9) at H = 22.5).
+    r = T.magnetics_bias_loss(
+        _bias_loss_rows(),
+        "tri0.5",
+        t_c=90.0,
+        f0_hz=150e3,
+        f_hz=150e3,
+        b_pk_t=[0.04],
+        h_am=[0.0],
+    )
+    assert r["ok"] is True
+    p0 = 2e-3 * 150e3**1.7 * 0.04**2.6
+    assert r["pv_w_per_m3"][0] == pytest.approx(p0, rel=1e-6)
+    assert r["local_alpha"] == pytest.approx(1.7, abs=1e-6)
+    assert r["local_beta"] == pytest.approx(2.6, abs=1e-6)
+
+
+def test_magnetics_bias_loss_bias_interpolation():
+    r = T.magnetics_bias_loss(
+        _bias_loss_rows(),
+        "tri0.5",
+        t_c=90.0,
+        f0_hz=150e3,
+        f_hz=150e3,
+        b_pk_t=[0.04],
+        h_am=[22.5],
+    )
+    assert r["ok"] is True
+    p0 = 2e-3 * 150e3**1.7 * 0.04**2.6
+    assert r["pv_w_per_m3"][0] == pytest.approx(p0 * math.sqrt(1.3 * 1.9), rel=1e-6)
+
+
+@pytest.mark.parametrize(
+    "label,kwargs",
+    [
+        ("empty rows", {"rows": []}),
+        ("missing column", {"rows": [{"Frequency": 1e3, "Flux_Density": 0.1}]}),
+        ("bad kind", {"rows": _bias_loss_rows(), "kind": "square"}),
+        ("nonpositive f0", {"rows": _bias_loss_rows(), "kind": "tri0.5", "f0_hz": 0.0}),
+        (
+            "bad bias rows",
+            {
+                "rows": _bias_loss_rows(),
+                "kind": "tri0.5",
+                "f0_hz": 150e3,
+                "b_pk_t": -0.1,
+                "h_am": [0.0],
+            },
+        ),
+    ],
+)
+def test_magnetics_bias_loss_rejects_invalid_inputs(label, kwargs):
+    base = {
+        "rows": _bias_loss_rows(),
+        "kind": "tri0.5",
+        "t_c": 90.0,
+        "f0_hz": 150e3,
+        "f_hz": 150e3,
+        "b_pk_t": [0.04],
+        "h_am": [0.0],
+    }
+    base.update(kwargs)
+    with pytest.raises(RunnerError):
+        T.magnetics_bias_loss(**base)
+
+
 def test_elmer_magnetics_persists_outdir(tmp_path):
     # axisym run with out_dir: the mesh + summaries are written OUTSIDE the KB
     out = tmp_path / "run"
