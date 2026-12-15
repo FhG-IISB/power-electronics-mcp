@@ -230,7 +230,13 @@ def test_prep_fixture_files_materializes_referenced_writes(tmp_path):
 
 
 def test_minify_fixture_keeps_calls_text_and_feed_writes():
-    svg = str(Path(__file__).resolve().parents[1] / "scripts" / "demo" / "assets" / "curve.svg")
+    svg = str(
+        Path(__file__).resolve().parents[1]
+        / "scripts"
+        / "demo"
+        / "assets"
+        / "curve.svg"
+    )
     write = {
         "type": "tool_use",
         "part": {
@@ -345,4 +351,58 @@ def test_nested_expect_in_run_check():
         }
     ]
     _, code_bad = checker.run_check(exp_bad, calls, "q50 = 20.99")
+    assert code_bad != 0
+
+
+def test_extract_split_cell_scientific():
+    # mantissa and ×10 power in separate table cells + superscript minus
+    text = "| 3 | R (peec) | 1.851 | ×10⁻⁴ Ω |"
+    nums = checker.extract_numbers(text)
+    assert any(abs(n - 1.851e-4) < 1e-9 for n in nums)
+    # adjacent superscript-minus form still parses once
+    nums2 = checker.extract_numbers("P_v = 4.231×10⁴ W/m³")
+    assert nums2.count(42310.0) == 1
+
+
+def test_get_path_wildcard_flattens_leaves():
+    r = {
+        "C_farad": {
+            "pa": {"pa": 1.3e-12, "pb": -1.1e-12},
+            "pb": {"pa": -1.1e-12, "pb": 1.3e-12},
+        }
+    }
+    leaves = checker._get_path(r, "C_farad.*")
+    assert 1.3e-12 in leaves and -1.1e-12 in leaves
+    assert checker._get_path({"a": 1}, "missing.*") is None
+    assert checker._get_path({}, "x.*") is None
+
+
+def test_run_check_prefers_result_passing_attempt():
+    # the model iterated: first attempt wrong units (garbage), second correct
+    exp = [
+        {
+            "tool": "thermal_grid",
+            "args": {"flux": "any"},
+            "expect": {"mean": {"lo": 0.78, "hi": 0.9}, "converged": True},
+        }
+    ]
+    calls = [
+        {
+            "name": "thermal_grid",
+            "args": {"flux": [{"q": 1}]},
+            "result": {"ok": True, "mean": 556132.0, "converged": True},
+        },
+        {
+            "name": "thermal_grid",
+            "args": {"flux": [{"q": 1}]},
+            "result": {"ok": True, "mean": 0.847, "converged": True},
+        },
+    ]
+    report, code = checker.run_check(exp, calls, "mean 0.847")
+    assert code == 0, "\n".join(report)
+    # all attempts wrong -> the failure is reported against the first attempt
+    calls_bad = [
+        dict(c, result={"ok": True, "mean": 1.0, "converged": True}) for c in calls
+    ]
+    _, code_bad = checker.run_check(exp, calls_bad, "1.0")
     assert code_bad != 0

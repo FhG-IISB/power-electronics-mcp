@@ -165,8 +165,8 @@
     "hi": 2.2
    },
    "length_m": {
-    "lo": 1.8,
-    "hi": 2.2
+    "lo": 2.4,
+    "hi": 3.0
    },
    "f_hz": {
     "lo": 140000,
@@ -542,6 +542,121 @@
    "n_charts": {
     "lo": 1,
     "hi": 10
+   }
+  }
+ },
+ {
+  "tool": "transformer_design",
+  "args": {
+   "core": {
+    "match": "pq40_40_tdk"
+   },
+   "material": {
+    "match": "n97"
+   },
+   "v1_v": {
+    "lo": 380,
+    "hi": 420
+   },
+   "f_hz": {
+    "lo": 90000,
+    "hi": 110000
+   },
+   "b_pk_target_t": {
+    "lo": 0.05,
+    "hi": 0.2
+   },
+   "l_sigma_uh": {
+    "lo": 25,
+    "hi": 35
+   }
+  },
+  "expect": {
+   "ok": true,
+   "n_turns_pri": {
+    "lo": 40,
+    "hi": 70
+   },
+   "b_pk_actual_t": {
+    "lo": 0.05,
+    "hi": 0.15
+   },
+   "l_m_h": {
+    "lo": 0.005,
+    "hi": 0.05
+   },
+   "l_m_vs_l_sigma_ok": true,
+   "winding_length_pri_m": {
+    "lo": 2.0,
+    "hi": 4.0
+   }
+  }
+ },
+ {
+  "tool": "efficiency_summary",
+  "args": {
+   "p_out_w": {
+    "lo": 2500,
+    "hi": 3500
+   }
+  },
+  "expect": {
+   "ok": true,
+   "p_loss_w": {
+    "lo": 5,
+    "hi": 50
+   },
+   "eta": {
+    "lo": 0.99,
+    "hi": 1.0
+   }
+  }
+ },
+ {
+  "tool": "heatsink_sizing",
+  "args": {
+   "p_w": {
+    "lo": 5,
+    "hi": 50
+   }
+  },
+  "expect": {
+   "ok": true,
+   "R_sa_KperW": {
+    "lo": 1,
+    "hi": 15
+   },
+   "T_base_C": {
+    "lo": 30,
+    "hi": 120
+   }
+  }
+ },
+ {
+  "tool": "efficiency_summary",
+  "args": {
+   "p_out_w": {
+    "lo": 2500,
+    "hi": 3500
+   },
+   "r_sa_kw": {
+    "lo": 1,
+    "hi": 15
+   },
+   "r_th_jc_kw": {
+    "lo": 0.3,
+    "hi": 0.4
+   },
+   "t_amb_c": {
+    "lo": 20,
+    "hi": 30
+   }
+  },
+  "expect": {
+   "ok": true,
+   "t_j_c": {
+    "lo": 40,
+    "hi": 120
    }
   }
  }

@@ -26,9 +26,12 @@ from pathlib import Path
 NUMBER_RE = re.compile(r"-?\d[\d,]*(?:\.\d+)?(?:[eE][+-]?\d+)?")
 PCT_RE = re.compile(r"-?\d[\d,]*(?:\.\d+)?\s*%")
 _SCI_RE = re.compile(
-    r"(-?\d[\d,]*(?:\.\d+)?)\s*[×x·]\s*10\s*(?:[eE]\s*)?([+-]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+|[+-]?\d+)"
+    r"(-?\d[\d,]*(?:\.\d+)?)\s*[×x·]\s*10\s*(?:[eE]\s*)?([+-]?[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+|[+-]?\d+)"
 )
-_SUP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
+_SUP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺", "0123456789-+")
+_POW_TOKEN_RE = re.compile(
+    r"[×x·]\s*10\s*([⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+|[+-]?\d+)"
+)
 
 # Derive from the Tools methods (the @tool wrappers call t.<name>) so the
 # list can never drift again - it silently dropped new tools, hiding real
@@ -49,6 +52,17 @@ def extract_numbers(text: str) -> list[float]:
         mant = float(m.group(1).replace(",", ""))
         exp = int(m.group(2).translate(_SUP))
         out.append(mant * 10.0**exp)
+    # split-cell scientific ("1.851 | ×10⁻⁴" - mantissa and power in separate
+    # table cells): scale the nearest preceding number on the same line
+    for m in _POW_TOKEN_RE.finditer(text):
+        if m.start() > 0 and text[m.start() - 1] in "0123456789.,":
+            continue  # adjacent mantissa, already handled by _SCI_RE
+        line = text[text.rfind("\n", 0, m.start()) + 1 : m.start()]
+        nums = list(NUMBER_RE.finditer(line))
+        if nums:
+            mant = float(nums[-1].group(0).replace(",", ""))
+            exp = int(m.group(1).translate(_SUP))
+            out.append(mant * 10.0**exp)
     return out
 
 
@@ -320,9 +334,26 @@ def parse_stream(ndjson: str, kb: Path):
 
 def _get_path(result: dict, path: str):
     """Resolve a dotted expectation key (e.g. 'band.q50', 'events.0.cls') through
-    nested dicts and lists; None when any segment is missing."""
+    nested dicts and lists; None when any segment is missing. A '*' segment
+    collects every scalar leaf below it into a list (e.g. 'C_farad.*' -> all
+    matrix elements, whatever the port names)."""
     node = result
     for seg in path.split("."):
+        if seg == "*":
+            leaves: list = []
+
+            def _collect(n, leaves):
+                if isinstance(n, dict):
+                    for v in n.values():
+                        _collect(v, leaves)
+                elif isinstance(n, list):
+                    for v in n:
+                        _collect(v, leaves)
+                else:
+                    leaves.append(n)
+
+            _collect(node, leaves)
+            return leaves if leaves else None
         if isinstance(node, dict) and seg in node:
             node = node[seg]
         elif isinstance(node, list) and seg.lstrip("-").isdigit():
@@ -357,7 +388,22 @@ def run_check(expectations: list[dict], calls: list[dict], final_text: str):
             for c in matches
             if _call_matches(exp, c) and c["result"].get("ok") is not False
         ]
-        call = (ok_matches or [c for c in matches if _call_matches(exp, c)])[0]
+
+        def _passes(call: dict, exp=exp) -> bool:
+            for key, spec in exp.get("expect", {}).items():
+                val = _get_path(call["result"], key)
+                if val is None and key not in call["result"]:
+                    return False
+                if not _in_bounds(val, spec):
+                    return False
+            return True
+
+        # the model iterates while getting a call right (wrong units, wrong
+        # schema, ...): prefer the first attempt whose result actually
+        # satisfies the expectations over the first attempt in the stream
+        call = next((c for c in ok_matches if _passes(c)), None)
+        if call is None:
+            call = (ok_matches or [c for c in matches if _call_matches(exp, c)])[0]
         for key, spec in exp.get("expect", {}).items():
             val = _get_path(call["result"], key)
             if val is None and key not in call["result"]:

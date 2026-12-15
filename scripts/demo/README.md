@@ -1,19 +1,22 @@
 # pe-design-mcp demo — run the full toolset end to end
 
-One demo scenario (**`demo.md`**) exercises the 41 pe-design-mcp tools in a
+One demo scenario (**`demo.md`**) exercises the 43 pe-design-mcp tools in a
 coherent 3 kW DAB converter design (400/400 V, n=1, L_sigma 30 uH, 100 kHz,
 SiC IMT65R020M2H, PQ40/40 N97), in two parts:
 
-- **Part 1 — design** (steps 1–25): magnetics, DAB power stage, gate drive,
-  thermal, design delivery (material/core, core loss incl. DC bias and iGSE,
-  litz/foil/planar winding, Rac ladder, phase solve, operating point,
-  modulation optimisation, ZVS, switch loss, gate drive design + victim, Zth,
-  spreading, grid, electro-thermal, uncertainty, report + HTML dashboard).
-- **Part 2 — verification** (steps 26–39): field solvers, SPICE, layout,
-  verification delivery (elmer magnetics, fasthenry, peec, fastcap,
-  capacitance reference, ngspice with the Rac ladder, elmer thermal, layout
-  DRC + creepage, kicad planar winding, datasheet curve digitising, LE-Atlas
-  bundle + report + HTML dashboard with the PCB render and |B| field render).
+- **Part 1 — design** (steps 1–26): magnetics, DAB power stage, gate drive,
+  thermal, design delivery (material/core, transformer design N/L_m/MLT, core
+  loss incl. DC bias and iGSE, litz/foil/planar winding, Rac ladder, phase
+  solve, operating point, modulation optimisation, efficiency closure +
+  heat-sink sizing, ZVS, switch loss, gate drive design + victim, Zth,
+  spreading, grid, electro-thermal, uncertainty, report + vischeck).
+- **Part 2 — verification** (steps 27–40): field solvers, SPICE, layout,
+  verification delivery (elmer magnetics of the designed winding, fasthenry,
+  peec, fastcap, capacitance reference, ngspice at the design point with the
+  Rac ladder, elmer thermal, layout DRC + creepage, kicad planar winding,
+  datasheet curve digitising, LE-Atlas bundle + report + ONE final HTML
+  dashboard with BOTH parts' tables/charts plus the PCB render and |B| field
+  render).
 
 The two halves also exist separately as **`design.md`** and **`verify.md`** —
 they are the source of the recorded fixtures (see Replayable below).
@@ -125,13 +128,16 @@ dir).
 ### Regenerate a fixture (after a scenario/expectation change)
 
 ```bash
-# live opencode run (takes ~15-25 min); writes latest.ndjson, then promote it
+# 1. live opencode run (takes ~15-25 min); capture the raw stream
 LEPY_ELMER_PREFIX=$HOME/opt/elmer-mumps \
   .venv/bin/python scripts/acceptance/checker.py \
     --scenario scripts/demo/design.md \
     --expectations scripts/demo/design_expectations.json \
     --fixture scripts/demo/runs/design_fixture.ndjson
-cp scripts/acceptance/runs/latest.ndjson scripts/demo/runs/design_fixture.ndjson
+#    (live mode runs `opencode run --auto` and writes scripts/demo/runs/latest.ndjson)
+# 2. promote: minify (drop shell/KB-read noise) + redact the home path
+.venv/bin/python scripts/acceptance/promote_fixture.py \
+  scripts/demo/runs/latest.ndjson scripts/demo/runs/design_fixture.ndjson
 ```
 
 Then re-run the `--check-fixture` command to confirm the new fixture passes.

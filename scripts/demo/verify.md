@@ -9,11 +9,17 @@ the run lasts). Use the shell ONLY for a step that explicitly says so; every
 other value and file comes from a pe-design-mcp tool.
 
 ## Phase A — field solvers and parasitics
-1. `elmer_magnetics` axisym for core "pq40_40_tdk", mu_r 1500, one 5-turn
-   winding passed as `conductors` = r-z meridian disks around r 12..16 mm at
-   z 6 mm (radius 0.2 mm, metres), cases {"sc": {"p": 1.0}}, axisym True,
-   out_dir <scratch>/demo_verify/elmer (persists the run for the field render):
-   report L = 2W/I^2 in uH.
+1. `elmer_magnetics` axisym for core "pq40_40_tdk", mu_r 1500, the DESIGNED
+   primary winding: the 5 r-z meridian disks around r 12..16 mm at z 6 mm
+   (radius 0.2 mm, metres) are ONE winding region carrying the designed
+   N = 53 turns at 1 A - pass cases {"sc": {"p": 53.0}} (the case value is the
+   winding's total amp-turns). out_dir <scratch>/demo_verify/elmer (persists
+   the run for the field render). The tool reports L_H = 2W/(N*I)^2, i.e. the
+   PER-TURN^2 inductance (A_L): report it as A_L in uH/turn^2, the stored
+   energy W, and the total magnetising inductance L_m = A_L * N^2. Cross-check
+   A_L against the datasheet value 4500 nH/turn^2 (they should agree to ~10 %)
+   and L_m against the design value N^2 * A_L = 12.6 mH - both must be far
+   above L_sigma = 30 uH.
 2. `fasthenry_parasitics` for a simple commutation loop: sigma 5.8e7 S/m
    (copper), frequencies [100e3], two straight segments (n1 p1, n2 p2; and
    n2 p2, n3 p3) forming a 10 mm x 5 mm loop, w 1 mm, h 35 um, nodes at the
@@ -33,8 +39,8 @@ other value and file comes from a pe-design-mcp tool.
 ## Phase B — SPICE verification
 6. `rac_ladder` for R_ac(f) = 1e-3*(1 + 10.6*(f/150e3)^2) over f 1 kHz..6 MHz,
    L_target 30 uH: report fit_max_rel_err. Then `ngspice_dab_sps` at 400/400 V,
-   n 1, 100 kHz, L 30 uH, p_nom 2000 W WITH the Rac ladder (pass the fitted
-   R/L): report P_out, winding_model and P_wdg.
+   n 1, 100 kHz, L 30 uH, p_nom 3000 W (the DESIGN point) WITH the Rac ladder
+   (pass the fitted R/L): report P_out, winding_model and P_wdg.
 
 ## Phase C — thermal FEM
 7. `elmer_thermal` for a 20 x 20 x 1 mm copper block (k 385 W/(m K)), a top
@@ -74,10 +80,12 @@ other value and file comes from a pe-design-mcp tool.
     Layout and compliance (DRC passed, creepage min_spacing_mm, kicad DRC),
     each with rows {key, value, unit} taken from the tool results (values with
     units, e.g. key "L", value "4.45", unit "uH"). Add a conclusion naming the
-    cross-checks that agreed (elmer L vs analytic, peec R vs DC resistance,
-    ngspice P_out vs p_nom). design_report writes report.md itself - do NOT
-    create report.md with the shell. Then `vischeck` kind "report" on the
-    written report.md: report passed and any findings.
+    cross-checks that agreed (elmer A_L vs datasheet A_L and L_m vs the design
+    L_m, peec R vs DC resistance, ngspice P_out vs p_nom) and noting that the
+    fasthenry/peec/fastcap/planar-winding steps are tool SANITY checks on toy
+    geometries, not verification of the converter design. design_report writes
+    report.md itself - do NOT create report.md with the shell. Then `vischeck`
+    kind "report" on the written report.md: report passed and any findings.
 14. `design_html` into <scratch>/demo_verify/report with the same title and
     sections as step 13, plus charts: a bar of peec R vs the DC resistance
     (step 3), a bar of ngspice P_out vs p_nom (step 6), and a line of the

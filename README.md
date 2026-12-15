@@ -6,7 +6,7 @@ tool definitions.
 
 ## What's in the box
 
-- **41 typed MCP tools** (magnetics, core loss, DAB power stage, gate drive, thermal,
+- **43 typed MCP tools** (magnetics, core loss, transformer design, DAB power stage, gate drive, thermal,
   field solvers via Elmer, SPICE via ngspice, layout DRC/creepage, KiCad, PEEC/FastHenry/
   FastCap parasitics, datasheet digitising, reports).
 - **lepy** at `libs/lepy/` — the power-electronics library, canonical in this
@@ -109,6 +109,6 @@ blobs.
 
 ## Status
 
-41 tools with known-answer tests, write-gated outputs, hardening knobs, and two
+43 tools with known-answer tests, write-gated outputs, hardening knobs, and two
 self-checking demo scenarios (design 22/22, verify 14/14). Open-sourced from the
 internal le-kb workbench; the full knowledge base stays internal.

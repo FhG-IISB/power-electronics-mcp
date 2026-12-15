@@ -349,6 +349,7 @@ class Tools:
             raise RunnerError("orientation must be 'vertical'")
         tb = hs.solve_Tb(p_w, ta_c)
         return {
+            "ok": True,
             "T_base_C": float(tb),
             "R_sa_KperW": float(hs.R_sa(tb, ta_c)),
             "h_conv": float(hs.h_conv(tb, ta_c)),
@@ -4415,6 +4416,155 @@ class Tools:
         out["winding_model"] = winding_model
         return out
 
+    @_logged
+    def transformer_design(
+        self,
+        core: str,
+        v1_v: float,
+        f_hz: float,
+        b_pk_target_t: float,
+        n_ratio: float = 1.0,
+        l_sigma_uh: float | None = None,
+        material: str = "n97",
+        build_m: float = 1e-3,
+    ):
+        """Transformer turns, flux and magnetising inductance for a full-bridge winding on a bundled PQ core.
+
+        N_pri = V1 / (4 * B_pk * A_e * f) for the symmetric +-V1 square wave (B swings -B_pk..+B_pk per half
+        period); B_pk reported for the rounded turn count. L_m = N^2 * A_L (ungapped A_L from the core YAML,
+        e.g. N97 4500 nH). Mean turn length MLT = pi * (post diameter + build); winding length = N * MLT.
+        l_sigma_uh (e.g. the DAB series inductance): also returns L_m/L_sigma and whether L_m >> L_sigma
+        (>= 5x, so the magnetising branch does not disturb power transfer)."""
+        import re as _re
+
+        import yaml as _yaml
+        from lepy.magnetics.cores import PQCore
+
+        if not _re.fullmatch(r"[A-Za-z0-9_-]+", core):
+            raise RunnerError(
+                f"core name {core!r} must be a plain name ([A-Za-z0-9_-]+) - use e.g. 'pq40_40_tdk'"
+            )
+        base = self.kb / "components" / "magnetics" / "cores" / "pq"
+        yaml_path = (base / f"{core}.yaml").resolve()
+        if not yaml_path.is_relative_to(base.resolve()) or not yaml_path.is_file():
+            raise RunnerError(
+                f"core {core!r} not found in the bundled PQ core data (pq40_40_tdk, pq50_50_tdk)"
+            )
+        c = PQCore.from_yaml(yaml_path)
+        v1 = float(v1_v)
+        f = float(f_hz)
+        b_t = float(b_pk_target_t)
+        nr = float(n_ratio)
+        if v1 <= 0 or f <= 0 or b_t <= 0 or nr <= 0:
+            raise RunnerError("v1_v, f_hz, b_pk_target_t and n_ratio must all be > 0")
+        if c.A_e <= 0:
+            raise RunnerError(f"core {core!r}: no effective area in the KB")
+        b_max = v1 / (4 * c.A_e * f)  # one turn = the largest reachable flux density
+        if b_t > b_max:
+            raise RunnerError(
+                f"b_pk_target_t {b_t:.4g} not reachable on {core!r}: one turn already gives "
+                f"{b_max:.4g} T (lower B_pk or pick a bigger core)"
+            )
+        n_pri = max(1, round(v1 / (4 * b_t * c.A_e * f)))
+        n_sec = max(1, round(n_pri / nr))
+        b_actual = v1 / (4 * n_pri * c.A_e * f)
+        y = _yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
+        al = None
+        for row in y.get("AL_table_ungapped", []) or []:
+            if str(row.get("material", "")).lower() == str(material).lower():
+                al = row.get("AL_nH")
+        if al is None:
+            mats = sorted(
+                str(r.get("material")) for r in y.get("AL_table_ungapped", []) or []
+            )
+            raise RunnerError(
+                f"material {material!r} not in the ungapped A_L table of {core!r} "
+                f"(available: {', '.join(mats) or 'none'})"
+            )
+        l_m = float(n_pri**2) * float(al) * 1e-9
+        mlt = float(np.pi * (c.F + build_m))
+        out = {
+            "ok": True,
+            "core": c.name,
+            "material": material,
+            "n_turns_pri": n_pri,
+            "n_turns_sec": n_sec,
+            "b_pk_actual_t": float(b_actual),
+            "A_e_m2": float(c.A_e),
+            "l_m_h": float(l_m),
+            "i_m_a": float(v1 / (2 * np.pi * f * l_m)),
+            "mlt_m": float(mlt),
+            "winding_length_pri_m": float(n_pri * mlt),
+            "winding_length_sec_m": float(n_sec * mlt),
+            "source": c.source,
+        }
+        if l_sigma_uh is not None:
+            l_s = float(l_sigma_uh) * 1e-6
+            if l_s <= 0:
+                raise RunnerError("l_sigma_uh must be > 0")
+            out["l_sigma_h"] = l_s
+            out["l_m_l_sigma_ratio"] = float(l_m / l_s)
+            out["l_m_vs_l_sigma_ok"] = bool(l_m >= 5 * l_s)
+        return out
+
+    @_logged
+    def efficiency_summary(
+        self,
+        p_out_w: float,
+        p_cond_w: float,
+        p_sw_w: float,
+        p_core_w: float,
+        p_wdg_w: float,
+        t_amb_c: float | None = None,
+        r_th_jc_kw: float | None = None,
+        r_sa_kw: float | None = None,
+    ):
+        """Sum a converter loss breakdown into input power and efficiency, plus (optionally) junction temperature.
+
+        P_loss = P_cond + P_sw + P_core + P_wdg; P_in = P_out + P_loss; eta = P_out / P_in. When t_amb_c,
+        r_th_jc_kw and r_sa_kw are ALL given: T_j = T_amb + P_loss * (R_th_jc + R_sa) (get R_sa from
+        heatsink_sizing). Pass all three thermal parameters or none - a partial set raises."""
+        vals = {
+            "p_out_w": p_out_w,
+            "p_cond_w": p_cond_w,
+            "p_sw_w": p_sw_w,
+            "p_core_w": p_core_w,
+            "p_wdg_w": p_wdg_w,
+        }
+        for k, v in vals.items():
+            try:
+                f = float(v)
+            except (TypeError, ValueError) as e:
+                raise RunnerError(f"{k} must be a number, got {v!r}") from e
+            if not np.isfinite(f) or f < 0:
+                raise RunnerError(f"{k} must be a finite number >= 0, got {v!r}")
+            vals[k] = f
+        if vals["p_out_w"] <= 0:
+            raise RunnerError("p_out_w must be > 0")
+        p_loss = vals["p_cond_w"] + vals["p_sw_w"] + vals["p_core_w"] + vals["p_wdg_w"]
+        p_in = vals["p_out_w"] + p_loss
+        out = {
+            "ok": True,
+            "p_loss_w": float(p_loss),
+            "p_in_w": float(p_in),
+            "eta": float(vals["p_out_w"] / p_in),
+            "p_cond_w": vals["p_cond_w"],
+            "p_sw_w": vals["p_sw_w"],
+            "p_core_w": vals["p_core_w"],
+            "p_wdg_w": vals["p_wdg_w"],
+        }
+        thermal = (t_amb_c, r_th_jc_kw, r_sa_kw)
+        if any(x is not None for x in thermal):
+            if any(x is None for x in thermal):
+                raise RunnerError(
+                    "t_amb_c, r_th_jc_kw and r_sa_kw must be given together (all or none)"
+                )
+            ta, rjc, rsa = (float(x) for x in thermal)
+            if rjc < 0 or rsa < 0:
+                raise RunnerError("r_th_jc_kw and r_sa_kw must be >= 0")
+            out["t_j_c"] = float(ta + p_loss * (rjc + rsa))
+        return out
+
 
 def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
     try:
@@ -5617,6 +5767,61 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
                 switch,
                 rac_f_hz,
                 rac_r_ohm,
+            )
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def transformer_design(
+        core: str,
+        v1_v: float,
+        f_hz: float,
+        b_pk_target_t: float,
+        n_ratio: float = 1.0,
+        l_sigma_uh: float | None = None,
+        material: str = "n97",
+        build_m: float = 1e-3,
+    ) -> dict[str, Any]:
+        """Transformer turns, flux and magnetising inductance for a full-bridge winding on a bundled PQ core.
+
+        N_pri = V1 / (4 * B_pk * A_e * f) for the symmetric +-V1 square wave (B swings -B_pk..+B_pk per half
+        period); B_pk reported for the rounded turn count. L_m = N^2 * A_L (ungapped A_L from the core YAML,
+        e.g. N97 4500 nH). Mean turn length MLT = pi * (post diameter + build); winding length = N * MLT.
+        l_sigma_uh (e.g. the DAB series inductance) -> L_m/L_sigma and whether L_m >> L_sigma (>= 5x). Raises
+        when the core/material is unknown or B_pk is unreachable on the core."""
+        try:
+            return t.transformer_design(
+                core, v1_v, f_hz, b_pk_target_t, n_ratio, l_sigma_uh, material, build_m
+            )
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def efficiency_summary(
+        p_out_w: float,
+        p_cond_w: float,
+        p_sw_w: float,
+        p_core_w: float,
+        p_wdg_w: float,
+        t_amb_c: float | None = None,
+        r_th_jc_kw: float | None = None,
+        r_sa_kw: float | None = None,
+    ) -> dict[str, Any]:
+        """Sum a converter loss breakdown into input power and efficiency, plus (optionally) junction temperature.
+
+        P_loss = P_cond + P_sw + P_core + P_wdg; eta = P_out / (P_out + P_loss). With t_amb_c, r_th_jc_kw and
+        r_sa_kw ALL given: T_j = T_amb + P_loss * (R_th_jc + R_sa) (get R_sa from heatsink_sizing). Pass all
+        three thermal parameters or none; a partial set raises."""
+        try:
+            return t.efficiency_summary(
+                p_out_w,
+                p_cond_w,
+                p_sw_w,
+                p_core_w,
+                p_wdg_w,
+                t_amb_c,
+                r_th_jc_kw,
+                r_sa_kw,
             )
         except RunnerError as e:
             return {"ok": False, "error": str(e)}

@@ -4541,3 +4541,56 @@ def test_kicad_drc_failure_not_reported_as_pass(tmp_path, monkeypatch):
     assert r["ok"] is True
     assert r["drc"]["ok"] is None  # not a clean pass
     assert "failed" in r["drc"]["detail"] or "exit" in r["drc"]["detail"]
+
+
+def test_transformer_design_pq40():
+    r = T.transformer_design("pq40_40_tdk", 400.0, 100e3, 0.1, l_sigma_uh=30.0)
+    assert r["ok"] is True
+    assert r["n_turns_pri"] == 53
+    assert r["n_turns_sec"] == 53
+    assert r["b_pk_actual_t"] == pytest.approx(0.0998, rel=0.01)
+    assert r["l_m_h"] == pytest.approx(53**2 * 4500e-9, rel=1e-9)
+    assert r["l_m_l_sigma_ratio"] == pytest.approx(53**2 * 4500e-9 / 30e-6, rel=1e-9)
+    assert r["l_m_vs_l_sigma_ok"] is True
+    assert r["mlt_m"] == pytest.approx(math.pi * (14.9e-3 + 1e-3), rel=1e-9)
+    assert r["winding_length_pri_m"] == pytest.approx(53 * r["mlt_m"], rel=1e-9)
+    assert 0.04 < r["i_m_a"] < 0.06  # magnetising current ~50 mA, negligible vs 11 A
+
+
+def test_transformer_design_rounding_and_lm_scaling():
+    r_lo = T.transformer_design("pq40_40_tdk", 400.0, 100e3, 0.1)
+    r_hi = T.transformer_design("pq40_40_tdk", 400.0, 100e3, 0.05)
+    assert r_hi["n_turns_pri"] == 106  # 105.8 rounds up vs 52.9 -> 53
+    assert r_hi["l_m_h"] == pytest.approx(4.0 * r_lo["l_m_h"], rel=1e-9)  # L_m ~ N^2
+
+
+def test_transformer_design_errors():
+    with pytest.raises(RunnerError):
+        T.transformer_design("pq40_40_tdk", 400.0, 100e3, 10.0)  # B_pk unreachable
+    with pytest.raises(RunnerError):
+        T.transformer_design("no_such_core", 400.0, 100e3, 0.1)
+    with pytest.raises(RunnerError):
+        T.transformer_design("pq40_40_tdk", 400.0, 100e3, 0.1, material="nope")
+    with pytest.raises(RunnerError):
+        T.transformer_design("pq40_40_tdk", 400.0, 100e3, 0.1, l_sigma_uh=-1.0)
+
+
+def test_efficiency_summary():
+    r = T.efficiency_summary(3044.0, 7.28, 0.27, 1.27, 3.9)
+    assert r["ok"] is True
+    assert r["p_loss_w"] == pytest.approx(7.28 + 0.27 + 1.27 + 3.9, rel=1e-9)
+    assert r["p_in_w"] == pytest.approx(3044.0 + r["p_loss_w"], rel=1e-9)
+    assert r["eta"] == pytest.approx(3044.0 / r["p_in_w"], rel=1e-9)
+    r2 = T.efficiency_summary(
+        3044.0, 7.28, 0.27, 1.27, 3.9, t_amb_c=25.0, r_th_jc_kw=0.34, r_sa_kw=5.0
+    )
+    assert r2["t_j_c"] == pytest.approx(25.0 + r2["p_loss_w"] * (0.34 + 5.0), rel=1e-9)
+
+
+def test_efficiency_summary_errors():
+    with pytest.raises(RunnerError):
+        T.efficiency_summary(0.0, 1.0, 1.0, 1.0, 1.0)  # p_out must be > 0
+    with pytest.raises(RunnerError):
+        T.efficiency_summary(10.0, 1.0, 1.0, 1.0, 1.0, t_amb_c=25.0)  # partial thermal
+    with pytest.raises(RunnerError):
+        T.efficiency_summary(10.0, 1.0, 1.0, -1.0, 1.0)  # negative loss
