@@ -11,7 +11,8 @@ other value and file comes from a pe-design-mcp tool.
 ## Phase A — field solvers and parasitics
 1. `elmer_magnetics` axisym for core "pq40_40_tdk", mu_r 1500, one 5-turn
    winding passed as `conductors` = r-z meridian disks around r 12..16 mm at
-   z 6 mm (radius 0.2 mm, metres), cases {"sc": {"p": 1.0}}, axisym True:
+   z 6 mm (radius 0.2 mm, metres), cases {"sc": {"p": 1.0}}, axisym True,
+   out_dir <scratch>/demo_verify/elmer (persists the run for the field render):
    report L = 2W/I^2 in uH.
 2. `fasthenry_parasitics` for a simple commutation loop: sigma 5.8e7 S/m
    (copper), frequencies [100e3], two straight segments (n1 p1, n2 p2; and
@@ -77,6 +78,13 @@ other value and file comes from a pe-design-mcp tool.
     ngspice P_out vs p_nom). design_report writes report.md itself - do NOT
     create report.md with the shell. Then `vischeck` kind "report" on the
     written report.md: report passed and any findings.
+14. `design_html` into <scratch>/demo_verify/report with the same title and
+    sections as step 13, plus charts: a bar of peec R vs the DC resistance
+    (step 3), a bar of ngspice P_out vs p_nom (step 6), and a line of the
+    Rac-ladder R_ac(f) (the step-6 points). pcb_path = the
+    planar_winding.kicad_pcb from step 10; field_dirs = [<scratch>/
+    demo_verify/elmer] (the elmer run from step 1). Report the written path,
+    n_charts, images and any degraded components.
 
 Final answer: one table per phase with every reported value and its units,
 and the paths of the files written.

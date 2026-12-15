@@ -27,8 +27,11 @@ while the run lasts).
    log-spaced). Query kind "tri0.5", t_c 90, f0_hz 150e3, at 150 kHz, 0.04 T,
    bias 0: report P_v in W/m3 and the local alpha/beta.
 6. `core_loss_pwl` for material "3c97" on a 3-level flux waveform at 100 kHz
-   with Bpk = 0.1 T and zero-volt fraction D0 = 0.5 (ramps of duration
-   Tp*(1-D0)/2, plateaus of Tp*D0/2, t_c 50 C, f_hz 100e3): report P_v in W/m3.
+   with Bpk = 0.1 T and zero-volt fraction D0 = 0.5: EXACT points t_s
+   [0, 2.5e-6, 5e-6, 7.5e-6, 1e-5] s and b_s [-0.1, 0.1, 0.1, -0.1, -0.1] T
+   (the symmetric 3-level: ramp -0.1 -> +0.1, plateau, ramp +0.1 -> -0.1,
+   plateau - starting at -0.1, NOT 0), t_c 50 C, f_hz 100e3: report P_v in
+   W/m3.
 
 ## Phase C — winding loss
 7. `litz_winding_loss` for 800 strands of 0.1 mm diameter (d_strand_um = 100,
@@ -77,7 +80,9 @@ while the run lasts).
     max_fit_rel_err and the Cauer capacitances.
 19. `thermal_spreading` for a 40 x 30 mm, 4 mm thick aluminium plate (k 200),
     h 1500 W/(m2 K) on the bottom, 1 W over a 10 x 8 mm source centred at
-    (14, 12) mm: report R_thermal_kpw.
+    (14, 12) mm: the source c/d are the FULL extents (c 10 mm, d 8 mm - NOT
+    half-extents; half-extents give 1.124 K/W, the full-extent answer is
+    0.842 K/W): report R_thermal_kpw.
 20. `thermal_grid` for the same plate (boxes: al 0..40 x 0..30 x 0..4 mm, src
     9..19 x 8..16 x 3.95..4 mm, k 200, h_max_mm 0.5, flux 1 W on src zmax
     with the flux UNNAMED so its face key defaults to "flux:src", robin h
@@ -104,6 +109,12 @@ while the run lasts).
     n_sections, n_rows and the written path.
 24. `vischeck` kind "report" on the written report.md: report passed and any
     findings.
+25. `design_html` into out_dir <scratch>/demo_design/report with the same title
+    "3 kW DAB design summary" and the same sections as step 23, plus charts:
+    a bar of P_v sin vs trapezoid (step 3/4), a line of the Rac-ladder R_ac(f)
+    (the step-10 points), and a bar of the spreading vs grid R cross-check
+    (steps 19/20). Add the same conclusion. Report the written path, n_charts,
+    images and any degraded components.
 
 Final answer: one table per phase with every reported value and its units,
-and the path of the written report.
+and the paths of the written report and demo.html.

@@ -1,6 +1,6 @@
 # pe-design-mcp demo — run the full toolset end to end
 
-Two self-checking demo scenarios exercise the 40 pe-design-mcp tools in a
+Two self-checking demo scenarios exercise the 41 pe-design-mcp tools in a
 coherent 3 kW DAB converter design (400/400 V, n=1, L_sigma 30 uH, 100 kHz,
 SiC IMT65R020M2H, PQ40/40 N97):
 
@@ -44,7 +44,15 @@ Three artifacts, only the first two are the "report":
    someone. It is deterministic: `design_report` formats it, so quality does
    not depend on the model's markdown. `vischeck` (kind `report`) verifies it
    in the same run.
-3. **The LE-Atlas bundle** — `viz_report` writes
+3. **`demo.html`** — written by the `design_html` tool into the same report
+   dir. A single self-contained interactive page (inline CSS/JS, images
+   embedded as base64, no external assets — works offline from `file://`):
+   the per-phase tables, charts of the key results, and the KiCad PCB render /
+   elmer |B| field renders where available. Copy it to your machine and open
+   it in any browser — this is the showcase artifact. Each optional render
+   degrades independently (a missing kicad-cli/elmer run shows a placeholder,
+   reported in the tool's `degraded` list).
+4. **The LE-Atlas bundle** — `viz_report` writes
    `sweep_report_<n>.js` (`window.registerSweep({...})`) for the browser
    viewer at the LE-Atlas model viewer (`GUIDE.md` inside). It is a
    parallel-coordinates dataset of your rows, not a human-readable report; use

@@ -4345,6 +4345,147 @@ def test_design_report_rejects_invalid_inputs(tmp_path):
             T.design_report(**args)
 
 
+def test_design_html_writes_self_contained(tmp_path):
+    out = tmp_path / "html"
+    r = T.design_html(
+        str(out),
+        "3 kW DAB design summary",
+        [{"heading": "Core", "rows": [{"key": "Ae", "value": "189", "unit": "mm2"}]}],
+        charts=[
+            {"kind": "bar", "title": "P_v", "x": ["sin", "trap"], "y": [42.3, 58.2]}
+        ],
+        conclusion="done.",
+    )
+    assert r["ok"] is True
+    assert r["n_sections"] == 1 and r["n_rows"] == 1 and r["n_charts"] == 1
+    html = Path(r["path"])
+    assert html.is_file() and html.suffix == ".html"
+    text = html.read_text()
+    assert "3 kW DAB design summary" in text
+    assert "189" in text and "mm2" in text
+    assert "done." in text
+    assert "data:image/png;base64," in text  # chart embedded inline
+    assert "http://" not in text and "https://" not in text  # fully self-contained
+    assert len(list(out.glob("*.html"))) == 1
+
+
+def test_design_html_pcb_render(tmp_path):
+    from kiutils.board import Board
+
+    kd = tmp_path / "k"
+    T.kicad_planar_winding(str(kd), 12, 0.4, 0.4, 3.0, 8.0)
+    pcb = kd / "planar_winding.kicad_pcb"
+    assert Board.from_file(str(pcb)) is not None
+    r = T.design_html(
+        str(tmp_path / "html"),
+        "v",
+        [{"heading": "A", "rows": [{"key": "k", "value": "1", "unit": "-"}]}],
+        pcb_path=str(pcb),
+    )
+    assert r["ok"] is True
+    assert r["images"]["pcb"] is True
+    assert "data:image/png;base64," in Path(r["path"]).read_text()
+    # graceful degrade: a missing pcb file never breaks the page
+    r2 = T.design_html(
+        str(tmp_path / "h2"),
+        "v",
+        [{"heading": "A", "rows": [{"key": "k", "value": "1", "unit": "-"}]}],
+        pcb_path=str(tmp_path / "nope.kicad_pcb"),
+    )
+    assert r2["ok"] is True and "pcb" in r2["degraded"]
+    assert r2["images"]["pcb"] is False
+    assert Path(r2["path"]).is_file()
+
+
+def test_design_html_field_render(tmp_path):
+    import pyvista as pv
+
+    run = tmp_path / "run"
+    (run / "m").mkdir(parents=True)
+    img = pv.ImageData(dimensions=(5, 5, 5), spacing=(1e-3, 1e-3, 1e-3))
+    ug = img.cast_to_unstructured_grid()
+    rng = np.random.default_rng(1)
+    ug.point_data["magnetic flux density e_1 (T)"] = rng.random((ug.n_points, 3))
+    ug.save(str(run / "m" / "res_p_t0001.vtu"))
+    (run / "m" / "mesh.names").write_text("!bodies\n$1=core\n")
+    r = T.design_html(
+        str(tmp_path / "html"),
+        "v",
+        [{"heading": "A", "rows": [{"key": "k", "value": "1", "unit": "-"}]}],
+        field_dirs=[str(run)],
+    )
+    assert r["ok"] is True
+    assert r["images"]["fields"] == 1
+    assert "data:image/png;base64," in Path(r["path"]).read_text()
+    # degrade: a dir without results -> field placeholder, page still ok
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    r2 = T.design_html(
+        str(tmp_path / "h2"),
+        "v",
+        [{"heading": "A", "rows": [{"key": "k", "value": "1", "unit": "-"}]}],
+        field_dirs=[str(empty)],
+    )
+    assert (
+        r2["ok"] is True and r2["images"]["fields"] == 0 and "fields" in r2["degraded"]
+    )
+
+
+@pytest.mark.parametrize(
+    "label,overrides",
+    [
+        ("empty sections", {"sections": []}),
+        (
+            "bad chart kind",
+            {"charts": [{"kind": "pie", "title": "t", "x": [1], "y": [2]}]},
+        ),
+        (
+            "chart x/y mismatch",
+            {"charts": [{"kind": "line", "title": "t", "x": [1, 2], "y": [1]}]},
+        ),
+        (
+            "chart non-finite",
+            {
+                "charts": [
+                    {"kind": "line", "title": "t", "x": [1, float("nan")], "y": [1, 2]}
+                ]
+            },
+        ),
+        (
+            "chart too short",
+            {"charts": [{"kind": "line", "title": "t", "x": [1], "y": [2]}]},
+        ),
+        ("bad pcb type", {"pcb_path": 42}),
+        ("kb out_dir", {"out_dir": str(KB)}),
+    ],
+)
+def test_design_html_rejects_invalid_inputs(tmp_path, label, overrides):
+    base = {
+        "out_dir": str(tmp_path / "out"),
+        "title": "t",
+        "sections": [
+            {"heading": "A", "rows": [{"key": "k", "value": "v", "unit": "W"}]}
+        ],
+    }
+    base.update(overrides)
+    with pytest.raises(RunnerError):
+        T.design_html(**base)
+
+
+def test_design_html_refuses_symlink_artifact(tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    target = out / "demo.html"
+    target.symlink_to(tmp_path / "elsewhere")
+    (tmp_path / "elsewhere").write_text("x")
+    with pytest.raises(RunnerError):
+        T.design_html(
+            str(out),
+            "t",
+            [{"heading": "A", "rows": [{"key": "k", "value": "v", "unit": "W"}]}],
+        )
+
+
 def test_kicad_winding_is_connected_spiral(tmp_path):
     # F3: the generated winding must be a connected spiral on F.Cu (not collinear radial stubs),
     # honor outer_r/copper, and round-trip via kiutils
