@@ -4066,14 +4066,25 @@ class Tools:
 
         import pyvista as pv
 
-        files = sorted(glob.glob(str(Path(run_dir) / "m" / "res_*_t0001.vtu")))
+        files = sorted(glob.glob(str(Path(run_dir) / "m" / "*_t0001.vtu")))
         if not files:
             raise RunnerError(f"no elmer result vtu in {run_dir}")
-        g = pv.read(files[0])
-        key = [k for k in g.point_data if "magnetic flux density e" in k.lower()]
-        if not key:
-            raise RunnerError("no magnetic flux density in the result")
-        mag = np.linalg.norm(np.asarray(g.point_data[key[0]]), axis=1) * 1e3
+        g = pv.read(files[0]).linear_copy()
+        keys = list(g.point_data)
+        bkey = [k for k in keys if "magnetic flux density e" in k.lower()]
+        if bkey:
+            mag = np.linalg.norm(np.asarray(g.point_data[bkey[0]]), axis=1) * 1e3
+        elif "potential" in keys:
+            a = np.asarray(g.point_data["potential"], float)
+            d = g.compute_derivative(scalars="potential", gradient=True).point_data[
+                "gradient"
+            ]
+            r = np.asarray(g.points)[:, 0]
+            br = -d[:, 1]
+            bz = d[:, 0] + np.divide(a, r, out=np.zeros_like(a), where=np.abs(r) > 1e-9)
+            mag = np.hypot(br, bz) * 1e3
+        else:
+            raise RunnerError("no magnetic flux density or potential in the result")
         g.point_data["|B| mT"] = mag
         pl = pv.Plotter(off_screen=True, window_size=[720, 560])
         pl.add_mesh(
@@ -4081,7 +4092,7 @@ class Tools:
             scalars="|B| mT",
             cmap="plasma",
             show_scalar_bar=True,
-            scalar_bar_args={"title": "|B| (mT)"},
+            scalar_bar_args={"title": "|B| (mT per A)"},
         )
         pl.camera_position = "iso"
         with tempfile.TemporaryDirectory() as td:

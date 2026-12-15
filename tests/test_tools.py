@@ -4408,14 +4408,20 @@ def test_design_html_field_render(tmp_path):
     ug.point_data["magnetic flux density e_1 (T)"] = rng.random((ug.n_points, 3))
     ug.save(str(run / "m" / "res_p_t0001.vtu"))
     (run / "m" / "mesh.names").write_text("!bodies\n$1=core\n")
+    run2 = tmp_path / "run2"
+    (run2 / "m").mkdir(parents=True)
+    ug2 = img.cast_to_unstructured_grid().linear_copy()
+    x = np.asarray(ug2.points)[:, 0]
+    ug2.point_data["potential"] = 0.1 * x  # A = 0.1*r -> constant Bz, Br = 0
+    ug2.save(str(run2 / "m" / "sc_t0001.vtu"))
     r = T.design_html(
         str(tmp_path / "html"),
         "v",
         [{"heading": "A", "rows": [{"key": "k", "value": "1", "unit": "-"}]}],
-        field_dirs=[str(run)],
+        field_dirs=[str(run), str(run2)],
     )
     assert r["ok"] is True
-    assert r["images"]["fields"] == 1
+    assert r["images"]["fields"] == 2
     assert "data:image/png;base64," in Path(r["path"]).read_text()
     # degrade: a dir without results -> field placeholder, page still ok
     empty = tmp_path / "empty"
