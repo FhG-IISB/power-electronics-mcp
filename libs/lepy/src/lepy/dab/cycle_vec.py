@@ -1,6 +1,6 @@
 """Vectorised periodic DAB model with transitions (level 2 of dab-modulation 2026-11) — many operating points at once.
 
-Same physics and gate-window convention as lepy.dab.cycle (D-051, verified ±10 % vs SPICE), but
+Same physics and gate-window convention as lepy.dab.cycle (verified ±10 % vs SPICE), but
   - event stepping: while every leg is clamped (switch on or diode) the current is linear → jump to the next gate event
     (or to a current zero crossing that releases a diode clamp); small steps only while a node floats;
   - node dynamics in the charge domain: q = k·(Q_oss(v) − Q_oss(V − v)) (exact for nonlinear C_oss, no C(v) stiffness);

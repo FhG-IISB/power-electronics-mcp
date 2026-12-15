@@ -1,4 +1,4 @@
-"""Closed-form references for gate-loop coupling (gate-drive P5, stage 0; independent of the ODE model in victim.py).
+"""Closed-form references for gate-loop coupling (independent of the ODE model in victim.py).
 
 Purpose: exact solutions of the LINEAR gate-loop cases used to verify lepy.gatedrive.victim and ngspice netlists:
   rc_step         RC gate loop, driver step                         v = V(1 − e^(−t/RC))
@@ -8,7 +8,7 @@ Purpose: exact solutions of the LINEAR gate-loop cases used to verify lepy.gated
   cs_step         common-source L, constant di/dt D for T           LC v'' + RC v' + v = −L_cs·D,  L = L_G + L_cs
   cm_ramp         common-mode current of a series C–R–L driven by a voltage ramp S:  LC i'' + RC i' + i = C·S
 All second-order cases use `second_order` (characteristic roots, complex arithmetic; not valid exactly at critical damping).
-Units SI. Origin: 2026-11_gate-drive stage 0.
+Units SI.
 """
 from __future__ import annotations
 

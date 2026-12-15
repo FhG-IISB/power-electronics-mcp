@@ -1,4 +1,4 @@
-"""Fast model of the OFF device's gate during a partner edge (parasitic turn-on / negative undershoot) — gate-drive P5.
+"""Fast model of the OFF device's gate during a partner edge (parasitic turn-on / negative undershoot).
 
 Purpose: v_GS(t) of the switched-off transistor ("victim") for an imposed v_DS(t) and i_D(t) of its own drain (piecewise linear),
          with nonlinear C_GD(v_DG), C_GS, R_G,int, external R_G,off + driver sink, gate-loop L, common-source L inside the gate loop
@@ -12,8 +12,7 @@ Equations (states v_gs, i_g, v_c):
 Sign of i_d: drain → source through the device (positive = forward). The victim freewheeling in its diode carries i_d < 0.
 Limits: no channel current (valid while v_gs < V_th — that is the acceptance region), gate diode only as optional piecewise-linear
         clamp (`diode`, GaN GIT: ~3.0 V/10 Ω forward, ~−11 V/65 Ω reverse from DS diagrams 11/12), driver sink ideal resistor (no current limit), v_ds/i_d imposed (no feedback of the victim on the edge).
-Verified: stage 0 of 2026-11_gate-drive (analytic.py closed forms + ngspice, verification/V0_*.md).
-Units SI. Origin: 2026-11_gate-drive stage 0/2.
+Units SI.
 """
 from __future__ import annotations
 

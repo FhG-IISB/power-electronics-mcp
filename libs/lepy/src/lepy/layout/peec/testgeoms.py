@@ -1,5 +1,4 @@
-# Origin: 2026-11_fft-peec/verification/geoms.py (after archiving: archive/2026-11_fft-peec/verification/geoms.py); KB package lepy.layout.peec (fft-peec stage 5)
-"""Test geometries with closed-form references for the FFT-PEEC solver (SPEC §4 stages 0/1). Units SI (m).
+"""Test geometries with closed-form references for the FFT-PEEC solver (spec §4 stages 0/1). Units SI (m).
 Convention: x-elements run between voxel CENTRES → a bar of N voxel columns has the electrical length (N − 1)·h between its end
 electrodes (end columns = supernodes). References use that length."""
 from __future__ import annotations

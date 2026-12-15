@@ -4,9 +4,8 @@ Verify the 3 kW DAB converter design (400/400 V, n = 1, L_sigma = 30 uH,
 100 kHz, SiC IMT65R020M2H, PQ40/40 N97) with field solvers, SPICE, layout
 checks and the delivery tools. Use the pe-design-mcp tools for every value.
 Never invent numbers; if a tool fails, say so. Report each answer with units.
-Write any output files under a scratch dir such as /user_data/coelho/tmp
-(adjust to your machine's scratch dir, e.g. $HOME/tmp; kept only while the
-run lasts). Use the shell ONLY for a step that explicitly says so; every
+Write any output files under a scratch dir (e.g. $HOME/tmp; kept only while
+the run lasts). Use the shell ONLY for a step that explicitly says so; every
 other value and file comes from a pe-design-mcp tool.
 
 ## Phase A — field solvers and parasitics
@@ -67,7 +66,7 @@ other value and file comes from a pe-design-mcp tool.
     summary", writing to an out_dir under <scratch>: report
     n_rows and the written file.
 13. `design_report` into <scratch>/demo_verify/report (scratch = your
-    machine's scratch dir, e.g. /user_data/coelho/tmp on this machine) with title
+    machine's scratch dir, e.g. $HOME/tmp) with title
     "3 kW DAB verification summary" and sections: Field solvers and parasitics
     (L elmer, R/L fasthenry, R/L peec, C fastcap, C love_disks), SPICE
     verification (fit_max_rel_err, P_out, P_wdg), Thermal FEM (probe T),

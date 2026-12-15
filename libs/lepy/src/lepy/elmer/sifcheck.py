@@ -1,4 +1,4 @@
-"""Static checker for Elmer .sif files — catches the known pitfalls of tool.elmer before a run.
+"""Static checker for Elmer .sif files — catches the known pitfalls of the Elmer runner before a run.
 
 Checks (each one was a real failure in an earlier project):
   E-TYPE   numeric value without type for a keyword Elmer does not know (`AV {e} = 0`, `Linear System Divergence Limit = 1e20`)
@@ -13,7 +13,7 @@ Checks (each one was a real failure in an earlier project):
   W-BODY   `Body i` with `Target Bodies(1) = j`, j ≠ i → VTU GeometryIds follow the Body section index, not the mesh body.
   W-ITER   harmonic WhitneyAV with an iterative method other than BiCGStabl.
   W-TYPE   array with explicit size (`Polyline Coordinates(2,3) = …`) without type — worked in past runs, `Real` is safer.
-  W-ABORT  WhitneyAV with `Linear System Abort Not Converged = False` hides non-convergence (modeling.elmer-mag-silent-core-error).
+  W-ABORT  WhitneyAV with `Linear System Abort Not Converged = False` hides non-convergence.
   W-AMS-SINGULAR  static WhitneyAV with Hypre AMS without `AMS Singular Matrix = Logical True`.
   W-AMS-METHOD    Hypre AMS with BiCGStab (unstable on curl-curl; use PCG).
   W-STATIC-NOPREC static WhitneyAV with unpreconditioned iterative solver (slow/fragile at high μr).
@@ -299,7 +299,7 @@ def check(sif: str | Path, keywords: str | None = None, elmer_prefix: str | Path
             kn, vl = _norm(k.split(":", 1)[-1]), v.strip('"').lower()
             if is_coilsolver and not has_prefix:
                 if kn == "normalize coil current" and _is_true(v):
-                    issues.append(Issue("W-COIL-NORM", ln, "CoilSolver 'Normalize Coil Current = True' forces constant |J| and drops NI on variable-thickness windings (−42.8 % in D-005) → set Logical False and verify with Ampère gate"))
+                    issues.append(Issue("W-COIL-NORM", ln, "CoilSolver 'Normalize Coil Current = True' forces constant |J| and drops NI on variable-thickness windings (−42.8 %) → set Logical False and verify with Ampère gate"))
                 elif kn == "coil closed" and _is_true(v):
                     coil_closed = True
                 elif kn == "narrow interface" and _is_true(v):
@@ -339,7 +339,7 @@ def check(sif: str | Path, keywords: str | None = None, elmer_prefix: str | Path
                 elif kn == "fix input current density" and _is_false(v):
                     jfix_explicit_false = True
                 elif (harmonic or static_av) and kn == "linear system abort not converged" and _is_false(v):
-                    issues.append(Issue("W-ABORT", ln, "Linear System Abort Not Converged = False hides non-convergence (modeling.elmer-mag-silent-core-error)"))
+                    issues.append(Issue("W-ABORT", ln, "Linear System Abort Not Converged = False hides non-convergence"))
             if harmonic and kn == "linear system preconditioning" and vl.startswith("ilu"):
                 issues.append(Issue("E-ILU", ln, "harmonic WhitneyAV with ILU diverges → 'Linear System Preconditioning = None' + BiCGStabl(4)"))
             if harmonic and kn == "linear system iterative method" and not has_prefix and vl != "bicgstabl":
@@ -371,7 +371,7 @@ def check(sif: str | Path, keywords: str | None = None, elmer_prefix: str | Path
     n_bf = sum(1 for kind, *_ in secs if kind == "body force")
     if circuits and n_bf > 1:
         issues.append(Issue("W-CIRC", 0, f"circuit solver with {n_bf} Body Force sections → all circuit sources into ONE body force "
-                                         "(D-017: other circuits got 0 A silently); check component currents after the run"))
+                                         "(other circuits got 0 A silently); check component currents after the run"))
     for kind, num, l0, kv in secs:
         if kind == "body" and num is not None:
             ln, v = val_of(kv, "target bodies")

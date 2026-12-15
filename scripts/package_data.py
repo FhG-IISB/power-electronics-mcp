@@ -7,8 +7,6 @@ import os
 import shutil
 from pathlib import Path
 
-SRC_DEFAULT = "/user_data/coelho/LE-Workbench/le-kb"
-
 FILES = [
     "components/magnetics/cores/pq/card.md",
     "components/magnetics/cores/pq/pq40_40_tdk.yaml",
@@ -29,12 +27,14 @@ DIRS = [
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="package_data", description=__doc__)
     ap.add_argument(
-        "--src", type=Path, default=Path(os.environ.get("LEPY_SRC_KB", SRC_DEFAULT))
+        "--src", type=Path, default=Path(os.environ.get("LEPY_SRC_KB", "")) or None
     )
     ap.add_argument(
         "--dst", type=Path, default=Path(__file__).resolve().parents[1] / "data"
     )
     a = ap.parse_args(argv)
+    if a.src is None:
+        raise SystemExit("set LEPY_SRC_KB or pass --src (path to a le-kb checkout)")
     src = a.src.resolve()
     if not (src / "components").is_dir():
         raise SystemExit(f"source KB has no components/ dir: {src}")

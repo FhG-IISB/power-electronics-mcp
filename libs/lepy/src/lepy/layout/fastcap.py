@@ -4,7 +4,7 @@ Geometry = triangle/quad panel surfaces. Conductors: closed surfaces (or single-
 permittivity of the SURROUNDING medium. Dielectric interfaces: surfaces between two media. FastCap's D line
 "D file eps1 eps2 … xref yref zref": eps1 is the permittivity on the side of the reference point, decided PER PANEL
 → the reference point must lie on the same side of every panel: for a closed convex body use an interior point
-(a far outside point lies behind the back panels → wrong side → C 245 % off; switchcell-bot V0.3b coated sphere).
+(a far outside point lies behind the back panels → wrong side → C 245 % off).
 Units: SI in the API (m); FastCap itself is unit-agnostic in length and returns C in pF for metre input …
 we write metres and read the matrix in the printed unit (the header states it).
 
@@ -76,7 +76,7 @@ class Problem:
         """Run FastCap; returns the Maxwell capacitance matrix in F (rows/cols = conductor_names())."""
         wd = self.write(workdir)
         if shutil.which(exe) is None:
-            raise FileNotFoundError(f"{exe} not on PATH (build per kb/tools/fastcap/card.md)")
+            raise FileNotFoundError(f"{exe} not on PATH (build the FastCap tool first)")
         args = [exe, "-lproblem.lst", f"-o{order}", f"-t{tol:g}", *extra_args]
         r = subprocess.run(args, cwd=wd, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
         (wd / "fastcap.log").write_text(r.stdout + r.stderr)
@@ -162,7 +162,7 @@ def _spacing(n: int, graded: bool) -> np.ndarray:
 
 def box(x0, y0, z0, dx, dy, dz, n=(1, 1, 1), graded: bool = False) -> np.ndarray:
     """Closed box surface as triangles, n = divisions per axis; graded=True clusters panels towards the edges
-    (switchcell-bot V0.3-b: uniform panels on buried plates converged slowly, −3 % vs Elmer at 60×60)."""
+    (uniform panels on buried plates converged slowly, −3 % vs Elmer at 60×60)."""
     def face(o, u, v, nu, nv):
         tr = []
         su, sv = _spacing(nu, graded), _spacing(nv, graded)

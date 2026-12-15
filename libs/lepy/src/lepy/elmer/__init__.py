@@ -1,4 +1,4 @@
-"""lepy.elmer — run Elmer with mechanised pitfall checks and magnetics physics gates (tool.elmer, B-042).
+"""lepy.elmer — run Elmer with mechanised pitfall checks and magnetics physics gates.
 
 Use solve()/convert_mesh() instead of calling ElmerSolver directly.
 """

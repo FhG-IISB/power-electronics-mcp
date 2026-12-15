@@ -1,5 +1,5 @@
 """vischeck.fig — layout check of a matplotlib Figure as TEXT (replaces looking at the saved PNG).
-Origin: 2026-11_visual-checks (SPEC §3, corpus verification/corpus/fig). Rule IDs/thresholds: lepy.vischeck.rules.
+Rule IDs/thresholds: lepy.vischeck.rules.
 Use:
   from lepy.vischeck import fig as vf
   vf.savefig(fig, "out.png", allow=["FIG-TEXT-DATA"])   # check → raise on error (VISCHECK=error) → save → stamp out.png.vischeck.json

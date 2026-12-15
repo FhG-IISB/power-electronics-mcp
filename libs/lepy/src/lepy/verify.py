@@ -1,8 +1,8 @@
-"""Einheitliche Verifikationsprotokolle (Spec §1.4).
+"""Uniform verification protocols (spec §1.4).
 
-record(...) schreibt verification/<tool>_<test>.md und aktualisiert
-verification/SUMMARY.md (Tabelle, eine Zeile pro tool_test, idempotent).
-Die Toleranz wird vom Aufrufer VOR dem Lauf festgelegt und hier nur geprüft.
+record(...) writes verification/<tool>_<test>.md and updates
+verification/SUMMARY.md (table, one row per tool_test, idempotent).
+The tolerance is fixed by the caller BEFORE the run and only checked here.
 """
 from __future__ import annotations
 
@@ -23,9 +23,9 @@ def rel_dev(value: float, ref: float) -> float:
 def record(tool: str, test: str, *, reference: str, tolerance: str,
            quantities: list[dict], passed: bool | None = None,
            plot: str | None = None, notes: str = "", setup: str = "") -> bool:
-    """quantities: [{name, value, ref, unit, tol_rel}] (tol_rel als Anteil, z. B. 0.03).
+    """quantities: [{name, value, ref, unit, tol_rel}] (tol_rel as a fraction, e.g. 0.03).
 
-    passed=None → automatisch aus |rel. Abweichung| <= tol_rel aller Größen.
+    passed=None → automatic from |relative deviation| <= tol_rel of all quantities.
     """
     rows = []
     ok_all = True
@@ -38,19 +38,19 @@ def record(tool: str, test: str, *, reference: str, tolerance: str,
         passed = ok_all
     name = f"{tool}_{test}"
     now = _dt.datetime.now().strftime("%Y-%m-%d %H:%M")
-    md = [f"# Verifikation {tool} · {test}", "", f"**Datum:** {now}  ",
-          f"**Ergebnis:** {'BESTANDEN' if passed else 'NICHT BESTANDEN'}", "",
-          "## Referenz", reference, "", "## Toleranz (vor dem Lauf festgelegt)", tolerance, ""]
+    md = [f"# Verification {tool} · {test}", "", f"**Date:** {now}  ",
+          f"**Result:** {'PASSED' if passed else 'FAILED'}", "",
+          "## Reference", reference, "", "## Tolerance (fixed before the run)", tolerance, ""]
     if setup:
-        md += ["## Aufbau", setup, ""]
-    md += ["## Ergebnis", "", "| Größe | Wert | Referenz | Einheit | Abw. rel. | Toleranz | ok |",
+        md += ["## Setup", setup, ""]
+    md += ["## Result", "", "| Quantity | Value | Reference | Unit | Rel. dev. | Tolerance | ok |",
            "|---|---|---|---|---|---|---|"]
     for n, v, r, u, d, t, ok in rows:
         md.append(f"| {n} | {v:.6g} | {r:.6g} | {u} | {d*100:+.3f} % | ±{t*100:.3g} % | {'✔' if ok else '✘'} |")
     if plot:
         md += ["", "## Plot", f"![{name}]({os.path.relpath(plot, VDIR)})"]
     if notes:
-        md += ["", "## Anmerkungen", notes]
+        md += ["", "## Notes", notes]
     (VDIR / f"{name}.md").write_text("\n".join(md) + "\n")
 
     data = json.loads(SUMMARY_JSON.read_text()) if SUMMARY_JSON.exists() else {}
@@ -67,12 +67,12 @@ def write_summary(data: dict | None = None) -> None:
     if data is None:
         data = json.loads(SUMMARY_JSON.read_text()) if SUMMARY_JSON.exists() else {}
     npass = sum(v["passed"] for v in data.values())
-    lines = ["# Verifikation – Übersicht", "",
-             f"Stand: {_dt.datetime.now().strftime('%Y-%m-%d %H:%M')} · {npass}/{len(data)} bestanden", "",
-             "| Tool | Test | Ergebnis | max. Abw. | Toleranz | Protokoll |", "|---|---|---|---|---|---|"]
+    lines = ["# Verification – Overview", "",
+             f"As of: {_dt.datetime.now().strftime('%Y-%m-%d %H:%M')} · {npass}/{len(data)} passed", "",
+             "| Tool | Test | Result | max. dev. | Tolerance | Protocol |", "|---|---|---|---|---|---|"]
     for k in sorted(data):
         v = data[k]
-        lines.append(f"| {v['tool']} | {v['test']} | {'✔ bestanden' if v['passed'] else '✘ NICHT bestanden'} | "
+        lines.append(f"| {v['tool']} | {v['test']} | {'✔ passed' if v['passed'] else '✘ FAILED'} | "
                      f"{v['worst_dev_pct']:.3g} % | {v['tol']} | [{v['file']}]({v['file']}) |")
     extra = VDIR / "SUMMARY_notes.md"
     if extra.exists():

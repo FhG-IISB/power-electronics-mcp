@@ -1,5 +1,5 @@
-"""2.5D finite-volume thermal network on a structured grid — rasterised from the SAME lepy.layout.stackmesh Box list as the Elmer model
-(cell-thermal D-006). One node per (x cell, y cell, z layer); grid lines at every box edge (snapped), x/y refined to ≤ h_max, z only at box
+"""2.5D finite-volume thermal network on a structured grid — rasterised from the SAME lepy.layout.stackmesh Box list as the Elmer model.
+One node per (x cell, y cell, z layer); grid lines at every box edge (snapped), x/y refined to ≤ h_max, z only at box
 levels (thick layers split to ≤ dz_max). Conductances: harmonic series of half cells (orthotropic k per body); Robin faces include the half
 cell; heat input as uniform flux on faces; h may be a number or a table [(T °C, h)] (Picard iteration on the face cell temperature).
 No fitted parameters — a coarse FV model, typically 1e4–1e5 nodes, 0.1–2 s per solve.
@@ -190,7 +190,7 @@ class Grid:
 
     def step_response(self, rho_c: dict, t_end=1e4, t_first=1e-5, per_decade=24, T_init=None, probes=(), face_means=(), snapshots=()):
         """Transient response to the flux/volume sources switched on at t = 0 (implicit Euler, log-spaced steps).
-        Implicit Euler is first order: ≥ 24 steps/decade (cell-thermal V6.1: 6/decade gave −11 % on a rising coupling term).
+        Implicit Euler is first order: ≥ 24 steps/decade (6/decade gave −11 % on a rising coupling term).
         Validity: t ≫ ρc·dz²/k of the heated layer (one-node-per-layer lumping; split thin source layers with Box.nz).
         Robin faces must have SCALAR h (linear Z_th; freeze h(T) at the operating point beforehand). rho_c: body → J/(m³ K).
         Returns dict t (s), and per requested face mean / probe the temperature rise above T_init (default T_ext of the first Robin);

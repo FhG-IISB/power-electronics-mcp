@@ -1,4 +1,4 @@
-"""vischeck rules — the ONLY place for check IDs, default levels and thresholds (2026-11_visual-checks SPEC §6).
+"""vischeck rules — the ONLY place for check IDs, default levels and thresholds (spec §6).
 Levels: "error" aborts (raise in strict mode), "warn" is printed, "info" is only recorded. Change a threshold here, with a test.
 """
 RULES = {
@@ -46,7 +46,7 @@ RULES = {
     "SHEET-TINY":        ("warn",  "the object fills only a small part of a view"),
     "SHEET-CONTRAST":    ("warn",  "a part colour is hardly distinguishable from the background"),
     # --- atlas: LE-Atlas / offline HTML pages in headless Firefox (DOM, ECharts texts, 2D canvases, build3D scene graph) ---
-    "ATLAS-JS-ERROR":    ("error", "the page reports an error (LE-Atlas #loading 'Fehler …' / missing side file)"),
+    "ATLAS-JS-ERROR":    ("error", "the page reports an error (LE-Atlas #loading 'Error …' / missing side file)"),
     "ATLAS-OVERLAP":     ("error", "visible texts overlap (one covers the other)"),
     "ATLAS-CLIPPED":     ("error", "a text/button is cut off by its container (overflow hidden) or the window"),
     "ATLAS-TRUNCATED":   ("warn",  "text shortened by the layout (ellipsis / nowrap overflow)"),
@@ -56,7 +56,7 @@ RULES = {
     "ATLAS-SCENE-NAN":   ("error", "3D scene object with NaN/Inf coordinates"),
     "ATLAS-SCENE-STACK": ("error", "3D object (via/copper) leaves the layer stack"),
     "ATLAS-SCENE-OUTLIER": ("warn", "3D object far outside the extent of all other objects"),
-    "ATLAS-SCENE-OFFCENTER": ("warn", "3D model not centred at the origin in x/y (user rule 2026-11-26: pie/quadrant cuts through the middle)"),
+    "ATLAS-SCENE-OFFCENTER": ("warn", "3D model not centred at the origin in x/y (pie/quadrant cuts through the middle)"),
     "ATLAS-UNCHECKED":   ("warn",  "page could not be checked (no Firefox/marionette, timeout)"),
 }
 

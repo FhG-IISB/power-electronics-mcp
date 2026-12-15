@@ -1,12 +1,7 @@
-# Origin: 2026-11_fft-peec/src/peec/solver.py (after archiving: archive/2026-11_fft-peec/src/peec/solver.py); KB package lepy.layout.peec (fft-peec stage 5)
-"""FFT-accelerated voxel PEEC solver — port impedance Z(f), element currents, from a Voxels model (SPEC §3)
+"""FFT-accelerated voxel PEEC solver — port impedance Z(f), element currents, from a Voxels model (spec §3).
 Purpose: L(f), R(f) and current distribution of PCB/package conductors (magnetoquasistatic, no capacitance, no magnetic materials)
 Tools: numpy, scipy (fft, sparse LU, GMRES), mpmath via lepy.layout.partial, lepy.sysguard (CPU/RAM ≤ 90 %)
-Verified: stage 0/1 records in verification/ (see PROGRESS.md / summary.json)
-Runtime: see verification records
 Limits: one element per voxel level in z (no skin across a layer); staircase ≤ h/2; one port; uniform current per element
-Origin: archive/2026-11_switchcell-bot/src/peec/solver.py (via kb/recipes/peec/solver.py, rewritten: kernel symmetry, real spectra,
-        size-scaled exact near zone, level-pair reuse, guard checkpoints, dense reference paths)
 
 Discretisation: nodes = conductor voxels (port electrodes merged to supernodes a, b). Elements between centres of face-adjacent
 conductor voxels: x/y (length h, cross section h × t_k, at level k), z (length zc_k+1 − zc_k, cross section h², between k and k+1).
@@ -198,7 +193,7 @@ class PEEC:
         return out
 
     def prepare_batched(self):
-        """Batched matvec (D-012/D-020): per orientation the full symmetric level-pair matrix of spectra Kt (X, nl, nl) float32
+        """Batched matvec: per orientation the full symmetric level-pair matrix of spectra Kt (X, nl, nl) float32
         (memory 4·X·Σ nl² B, ≈ 2× the spectra) → one stacked matmul over all X = Px·Py frequency points instead of nl² elementwise
         numpy products (those run on one thread). Call once after construction; Lmul then dispatches to Lmul_batched."""
         X = self.Px * self.Py; self.kb = {}
@@ -268,7 +263,7 @@ class PEEC:
 
     def peak_estimate(self, restart=60, batched=False):
         """Planning value for the peak RSS of a run (bytes): 2 × (spectra + GMRES memory) (+ 2 × spectra for batched Kt) — measured
-        fft-peec: dz 0.25 2.5 GB, dz 0.1 7.8 GB, z_split 8.7 GB, h 0.05 11–13 GB (the plain spectra + mem_estimate were ×2 too low)."""
+        values: dz 0.25 2.5 GB, dz 0.1 7.8 GB, z_split 8.7 GB, h 0.05 11–13 GB (the plain spectra + mem_estimate were ×2 too low)."""
         spec = sum(a.nbytes for o in self.kh for a in self.kh[o].values()) if getattr(self, "kh", None) else 0
         return int(2 * (spec + self.mem_estimate(restart)) + (2 * spec if batched else 0))
 
@@ -277,7 +272,7 @@ class PEEC:
         w = 2 * np.pi * f; ne = self.n_el; nn = len(self.keep_nodes); A = self.A
         if self.guard:
             self.guard.check(need_bytes=self.mem_estimate(restart), label=f"solve f={f:g}")
-        Rf = self.R + (self.zextra(f) if getattr(self, "zextra", None) is not None else 0)   # surface-impedance correction (D-018)
+        Rf = self.R + (self.zextra(f) if getattr(self, "zextra", None) is not None else 0)   # surface-impedance correction
         Zd = Rf + 1j * w * self.lself
         t0 = time.time(); S = (A @ sp.diags(1 / Zd) @ A.T).tocsc(); lu = spl.splu(S); t_lu = time.time() - t0
 

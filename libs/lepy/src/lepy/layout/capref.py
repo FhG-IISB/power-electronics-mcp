@@ -1,11 +1,11 @@
-"""Exact/numerically exact capacitance references for FastCap/Elmer verification (switchcell-bot V0.3).
+"""Exact/numerically exact capacitance references for FastCap/Elmer verification.
 
 - sphere(a): isolated sphere, C = 4π ε0 a
 - coated_sphere(a, b, eps_r): sphere radius a with concentric dielectric shell to radius b
 - love_disks(R, d): two coaxial thin disks (radius R, gap d) at ±V/2 — Love (1949) integral equation,
   solved by Gauss–Legendre Nyström (converges exponentially; checked vs single-disk 8ε0R/2 and plate limit)
 - layered_plate(A, layers): infinite parallel plate with dielectric layers [(thickness, eps_r), ...] — series 1D
-Palmer's fringing formula is NOT used as a reference (tool.elmer pitfall: corners double counted).
+Palmer's fringing formula is NOT used as a reference (a common pitfall: corners double counted).
 """
 from __future__ import annotations
 

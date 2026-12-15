@@ -1,8 +1,7 @@
-# Origin: 2026-11_cell-optim D-008 (PCB Design Rules & Technology Tiers, user review 2026-11-24)
 """PCB Design Rule Check (DRC) engine for generated power-electronics layouts.
 
 Enforces five hard gates before any FEM/PEEC export or LE-Atlas release:
-  1) Technology-tier compliance (kb/components/pcb/tech_profiles.yaml — default T0_std_4L; no silent 4L->6L/HDI jump)
+  1) Technology-tier compliance (PCB technology profiles — default T0_std_4L; no silent 4L->6L/HDI jump)
   2) Component pad & footprint integrity (never silently trim/cut standard datasheet/KiCad pads)
   3) All-net electrical clearances (HV outer/inner + reinforced barrier + Cu-thickness-dependent LV fab gap) + voxel short check
   4) Mechanical 3D checks: THT pins vs bottom-side heatsinks/TIM, 3D part-to-part collisions, board-edge margins

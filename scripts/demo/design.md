@@ -8,9 +8,8 @@ Never invent numbers; if a tool fails, say so. Report each answer with units.
 RULES: every reported number must carry its unit INLINE with the value (e.g.
 "42.3 kW/m3" or "42312 W/m3") - a unit only in a table header does not count.
 Work through the phases in order. Use `execute` with the pe-design-mcp MCP
-tools. Write any output files under a scratch dir such as /user_data/coelho/tmp
-(adjust to your machine's scratch dir, e.g. $HOME/tmp; kept only while the
-run lasts).
+tools. Write any output files under a scratch dir (e.g. $HOME/tmp; kept only
+while the run lasts).
 
 ## Phase A — core selection
 1. `material_lookup` for material "n97": report the material overview.
@@ -95,7 +94,7 @@ run lasts).
 
 ## Phase I — delivery
 23. `design_report` into out_dir <scratch>/demo_design/report (scratch = your
-    machine's scratch dir, e.g. /user_data/coelho/tmp on this machine) with
+    machine's scratch dir, e.g. $HOME/tmp) with
     title "3 kW DAB design summary" and sections: one per phase (A-H) titled
     Core / Core loss / Winding loss / Rac ladder / DAB power stage / ZVS and
     device loss / Gate drive / Thermal, each with rows {key, value, unit} taken

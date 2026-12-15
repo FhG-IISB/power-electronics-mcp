@@ -1,12 +1,12 @@
-# Ferroxcube 3F36 – MnZn-Leistungsferrit 0.5–1 MHz
+# Ferroxcube 3F36 – MnZn power ferrite 0.5–1 MHz
 material: 3F36
 manufacturer: Ferroxcube
 composition: MnZn
 source:
   - doc: "Ferroxcube Data Sheet 3F36, Material specification, 2013-06-06"
     url: https://www.ferroxcube.com/upload/media/product/file/MDS/3f36.pdf
-    local_path: vendor/raw/ferroxcube/mds_3f36/3f36.pdf
-    pages: "2 (Tabelle, Fig.1–3), 3 (Fig.4–7)"
+    local_path: null
+    pages: "2 (table, Fig.1–3), 3 (Fig.4–7)"
 mu_i: 1600            # 25 °C, 10 kHz, 0.25 mT; ±20 %
 mu_i_tol: 0.20
 mu_a_100C_25kHz_200mT: 2400
@@ -19,15 +19,15 @@ rho_el: 12            # Ohm·m, DC 25 °C
 density: 4750
 eps_r: null
 thermal_conductivity: null
-pv_table:             # Tabellenwerte, [f_Hz, B_peak_T, T_C, Pv_W_per_m3]
+pv_table:             # table values, [f_Hz, B_peak_T, T_C, Pv_W_per_m3]
   - [500000, 0.050, 100, 90000]
   - [500000, 0.100, 25, 700000]
   - [500000, 0.100, 100, 700000]
-generic_MnZn_handbook:   # NICHT materialspezifisch; Ferroxcube Data Handbook 2013 (vendor/raw/ferroxcube/handbook_2013/FXC_HB2013.pdf)
-  source_pages: "S. 12 Tab. 3/5 (Resistivität/Permittivität vs f, MnZn), S. 60 (mech./therm. Eigenschaften)"
+generic_MnZn_handbook:   # not material-specific; Ferroxcube Data Handbook 2013
+  source_pages: "p. 12 Tab. 3/5 (resistivity/permittivity vs f, MnZn), p. 60 (mech./therm. properties)"
   eps_r_vs_f: [[1.0e+5, 2.0e+5], [1.0e+6, 1.0e+5], [1.0e+7, 5.0e+4], [1.0e+8, 1.0e+4]]    # [f_Hz, eps_r] ≈
   rho_vs_f: [[1.0e+5, 2.0], [1.0e+6, 0.5], [1.0e+7, 0.1], [1.0e+8, 0.01]]                  # [f_Hz, Ohm·m] ≈
-  thermal_conductivity: [3.5, 5.0]       # W/(m·K), Bereich
+  thermal_conductivity: [3.5, 5.0]       # W/(m·K), range
   specific_heat: [700, 800]              # J/(kg·K)
   CTE: [10.0e-6, 12.0e-6]                # 1/K
   youngs_modulus: [90.0e+9, 150.0e+9]    # Pa
@@ -35,7 +35,7 @@ generic_MnZn_handbook:   # NICHT materialspezifisch; Ferroxcube Data Handbook 20
   compressive_strength: [200.0e+6, 600.0e+6]  # Pa
 digitized: true
 digitize_method: >
-  Vektorpfade (pdftocairo -svg), Achsen über Gitter kalibriert, log-log-Interpolation (Fig.6).
+  Vector paths (pdftocairo -svg), axes calibrated via grid lines, log-log interpolation (Fig.6).
 pv_points:
   - [500000, 0.025, 100, 20500]   # Fig.6 Pv(B) 500 kHz, 100 C
   - [500000, 0.030, 100, 32100]   # Fig.6 Pv(B) 500 kHz, 100 C
@@ -44,7 +44,7 @@ pv_points:
   - [500000, 0.075, 100, 311000]   # Fig.6 Pv(B) 500 kHz, 100 C
   - [500000, 0.100, 100, 728000]   # Fig.6 Pv(B) 500 kHz, 100 C
   - [500000, 0.125, 100, 1710000]   # Fig.6 Pv(B) 500 kHz, 100 C
-  # Kurvenbereich B 20..133 mT
+  # curve range B 20..133 mT
   - [1000000, 0.015, 100, 44100]   # Fig.6 Pv(B) 1000 kHz, 100 C
   - [1000000, 0.020, 100, 80600]   # Fig.6 Pv(B) 1000 kHz, 100 C
   - [1000000, 0.025, 100, 129000]   # Fig.6 Pv(B) 1000 kHz, 100 C
@@ -52,7 +52,7 @@ pv_points:
   - [1000000, 0.040, 100, 344000]   # Fig.6 Pv(B) 1000 kHz, 100 C
   - [1000000, 0.050, 100, 553000]   # Fig.6 Pv(B) 1000 kHz, 100 C
   - [1000000, 0.075, 100, 1650000]   # Fig.6 Pv(B) 1000 kHz, 100 C
-  # Kurvenbereich B 10..99 mT
+  # curve range B 10..99 mT
   - [500000, 0.100, 25, 711000]   # Fig.7 Pv(T) 500 kHz/100 mT
   - [500000, 0.100, 40, 701000]   # Fig.7 Pv(T) 500 kHz/100 mT
   - [500000, 0.100, 60, 695000]   # Fig.7 Pv(T) 500 kHz/100 mT
@@ -102,9 +102,9 @@ mu_a_vs_B_100C:  # [B_peak_T, mu_a] Fig.4
   - [0.350, 2310]
   - [0.400, 1190]
 extraction_notes:
-  - "Datenblatt enthält NUR 500 kHz und 1 MHz Verlustkurven (Fig.6 bei 100 °C, Fig.7 Pv(T)); keine Daten bei 100–400 kHz -> Anforderung ≥3 Frequenzen 100–500 kHz nicht erfüllbar."
-  - "Fig.6 Pv(B) 500 kHz/50 mT digitalisiert ≈114 kW/m³ vs. Tabelle 90 kW/m³ (Kurvenauflösung/Idealisierung); Fig.7 gibt 108 kW/m³."
-  - "Zuordnung Fig.7: 500k/100mT oberste Kurve; 500k/50mT vs. 1M/30mT über Tabellenwert 90 kW/m³ @100 °C bestimmt."
-  - "Fig.7-Kurve 500k/50mT endet bei ~119.9 °C (120 °C nicht ausgegeben)."
-  - "Zuordnung Fig.4 Linienstärke: dünn = 25 °C, dick = 100 °C (konsistent mit mu_i(T))."
-  - "eps_r, Wärmeleitfähigkeit nicht angegeben."
+  - "The datasheet contains ONLY 500 kHz and 1 MHz loss curves (Fig.6 at 100 °C, Fig.7 Pv(T)); no data at 100–400 kHz -> the requirement of ≥3 frequencies 100–500 kHz cannot be satisfied."
+  - "Fig.6 Pv(B) 500 kHz/50 mT digitised as ≈114 kW/m³ vs. table 90 kW/m³ (curve resolution/idealisation); Fig.7 gives 108 kW/m³."
+  - "Fig.7 assignment: 500k/100mT topmost curve; 500k/50mT vs. 1M/30mT determined via the table value 90 kW/m³ @100 °C."
+  - "The Fig.7 curve 500k/50mT ends at ~119.9 °C (120 °C not output)."
+  - "Fig.4 line-width assignment: thin = 25 °C, thick = 100 °C (consistent with mu_i(T))."
+  - "eps_r, thermal conductivity not specified."

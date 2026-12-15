@@ -64,7 +64,7 @@ def g_prox(a, f, sigma=SIGMA_CU_100C):
 
 
 def _sc(x, f):
-    """Scalar frequency in → float out (the Bessel helpers return 1-element arrays; pq-leakage-xfmr RETRO)."""
+    """Scalar frequency in → float out (the Bessel helpers return 1-element arrays)."""
     return float(np.squeeze(x)) if np.ndim(f) == 0 else x
 
 

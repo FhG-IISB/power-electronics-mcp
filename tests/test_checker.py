@@ -1,7 +1,7 @@
 """Unit tests for the acceptance NDJSON parser and arg/text matchers.
 
-Fixture: scripts/acceptance/runs/fixture.ndjson (a real headless opencode run of
-scripts/acceptance/scenario.md against the local pe-design-mcp server, committed).
+Fixture: scripts/demo/runs/design_fixture.ndjson (a real headless opencode run of
+scripts/demo/design.md against the local pe-design-mcp server, committed).
 """
 
 import json
@@ -17,15 +17,24 @@ import checker
 FIXTURE = (
     Path(__file__).resolve().parents[1]
     / "scripts"
-    / "acceptance"
+    / "demo"
     / "runs"
-    / "fixture.ndjson"
+    / "design_fixture.ndjson"
 )
 KB = Path(os.environ.get("LEPY_KB", Path(__file__).resolve().parents[1] / "data"))
 
+_CACHE: tuple | None = None
+
+
+def _parsed():
+    global _CACHE
+    if _CACHE is None:
+        _CACHE = checker.parse_stream(FIXTURE.read_text(), KB)
+    return _CACHE
+
 
 def test_parse_extracts_executed_calls():
-    calls, _ = checker.parse_stream(FIXTURE.read_text(), KB)
+    calls, _ = _parsed()
     names = {c["name"] for c in calls}
     assert {
         "dab_phi_solve",
@@ -33,7 +42,7 @@ def test_parse_extracts_executed_calls():
         "litz_winding_loss",
         "rac_ladder",
         "thermal_zth",
-        "ngspice_dab_sps",
+        "dab_operating_point",
     } <= names
     phi = next(c for c in calls if c["name"] == "dab_phi_solve")
     assert phi["args"]["p_target_w"] == pytest.approx(3000.0)
@@ -41,11 +50,11 @@ def test_parse_extracts_executed_calls():
 
 
 def test_parse_extracts_final_text():
-    _, text = checker.parse_stream(FIXTURE.read_text(), KB)
+    _, text = _parsed()
     assert checker._num_in(
         text, 41000, 43500
     )  # N97 sine core loss (W/m3 or kW/m3 form)
-    assert "P_wdg" in text  # winding loss reported
+    assert "trapezoid" in text  # the sine-vs-trapezoid comparison reported
 
 
 def test_dead_branch_call_not_counted():
@@ -134,7 +143,7 @@ def test_check_missing_call_fails():
             "expect": {"T_base_C": {"lo": 40, "hi": 60}},
         }
     ]
-    calls, text = checker.parse_stream(FIXTURE.read_text(), KB)
+    calls, text = _parsed()
     report, code = checker.run_check(exp, calls, text)
     assert code != 0
     assert any("heatsink_sizing" in r for r in report)
@@ -148,7 +157,7 @@ def test_check_out_of_tolerance_arg_fails():
             "expect": {},
         }
     ]
-    calls, text = checker.parse_stream(FIXTURE.read_text(), KB)
+    calls, text = _parsed()
     _, code = checker.run_check(exp, calls, text)
     assert code != 0
 
@@ -158,46 +167,13 @@ def test_check_passes_on_known_answers():
         (
             Path(__file__).resolve().parents[1]
             / "scripts"
-            / "acceptance"
-            / "expectations.json"
+            / "demo"
+            / "design_expectations.json"
         ).read_text()
     )
-    import os
-    import re
-    import shutil
-
-    if shutil.which("ElmerSolver") is None and not os.environ.get("LEPY_ELMER_PREFIX"):
-        exp = [e for e in exp if e["tool"] != "elmer_magnetics"]
-    raw = FIXTURE.read_text()
-    m = re.search(r'"l1_table"\s*:\s*"([^"]+)"', raw)
-    created = None
-    if m:
-        l1 = Path(m.group(1))
-        if not l1.is_file():
-            try:
-                l1.parent.mkdir(parents=True, exist_ok=True)
-                import numpy as np
-
-                np.savez(
-                    l1,
-                    d=np.array([1.0, 1.0]),
-                    p_rel=np.array([0.04, 0.04]),
-                    fam=np.array(["SPS", "TPS"]),
-                    a1=np.zeros(2),
-                    a2=np.zeros(2),
-                    phi=np.array([0.3, 0.4]),
-                    ok=np.ones(2, dtype=bool),
-                )
-                created = l1
-            except OSError:
-                exp = [e for e in exp if e["tool"] != "dab_design_space"]
-    try:
-        calls, text = checker.parse_stream(raw, KB)
-        report, code = checker.run_check(exp, calls, text)
-        assert code == 0, "\n".join(report)
-    finally:
-        if created is not None:
-            created.unlink(missing_ok=True)
+    calls, text = _parsed()
+    report, code = checker.run_check(exp, calls, text)
+    assert code == 0, "\n".join(report)
 
 
 def test_get_path_nested():
@@ -251,6 +227,72 @@ def test_prep_fixture_files_materializes_referenced_writes(tmp_path):
     stream = "\n".join(json.dumps(e) for e in (write_entry, tool_entry)) + "\n"
     checker._prep_fixture_files(stream, kb)
     assert target.read_text() == "<svg/>"
+
+
+def test_minify_fixture_keeps_calls_text_and_feed_writes():
+    svg = str(Path(__file__).resolve().parents[1] / "scripts" / "demo" / "assets" / "curve.svg")
+    write = {
+        "type": "tool_use",
+        "part": {
+            "type": "tool",
+            "tool": "write",
+            "state": {
+                "status": "completed",
+                "input": {"path": svg, "content": "<svg/>"},
+            },
+        },
+    }
+    ds = {
+        "type": "tool_use",
+        "part": {
+            "state": {
+                "metadata": {
+                    "metadata": {
+                        "toolCalls": [
+                            {
+                                "tool": "pe-design-mcp.datasheet_curves",
+                                "status": "completed",
+                                "input": {"svg_path": svg},
+                            },
+                            {
+                                "tool": "shell",
+                                "status": "completed",
+                                "input": {"command": "ls /secret"},
+                            },
+                        ]
+                    }
+                }
+            }
+        },
+    }
+    stray = {
+        "type": "tool_use",
+        "part": {
+            "state": {
+                "metadata": {
+                    "metadata": {
+                        "toolCalls": [
+                            {
+                                "tool": "shell",
+                                "status": "completed",
+                                "input": {"command": "cat /etc/passwd"},
+                            },
+                        ]
+                    }
+                }
+            }
+        },
+    }
+    text = {"type": "text", "part": {"text": "final answer: 42"}}
+    raw = "\n".join(json.dumps(e) for e in (write, ds, stray, text)) + "\n"
+    mini = checker._minify_fixture(raw)
+    assert "ls /secret" not in mini and "cat /etc/passwd" not in mini
+    assert "final answer: 42" in mini
+    assert "datasheet_curves" in mini
+    assert svg in mini  # the write that feeds a tool call is kept
+    calls, text_out = checker.parse_stream(mini, KB)
+    assert [c["name"] for c in calls] == ["datasheet_curves"]
+    assert "42" in text_out
 
 
 def test_prep_fixture_files_skips_unreferenced_and_kb_writes(tmp_path):

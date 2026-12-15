@@ -1,5 +1,5 @@
 # Switching-loss and temperature diagrams, Infineon IMT65R020M2H (CoolSiC 650 V G2, TOLL), datasheet Rev 2.1 2025-01-16
-# Source: le-kb-blobs/sha256/7f/7f2e1a6e...330bf.pdf ; extracted via pdftocairo -svg vector paths (lepy.datasheet.svgcurves), axes calibrated on grid lines
+# Extracted via pdftocairo -svg vector paths (lepy.datasheet.svgcurves), axes calibrated on grid lines
 part: IMT65R020M2H
 manufacturer: Infineon
 datasheet_revision: '2.1 (2025-01-16)'

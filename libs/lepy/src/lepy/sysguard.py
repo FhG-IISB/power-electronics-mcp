@@ -1,7 +1,7 @@
 """System guard — keep the WHOLE machine below a CPU and a RAM limit (default 90 % each) by throttling or pausing our own work.
 
 Why: projects run next to each other (and next to the user's desktop). A job must never push the machine over the limit; it adapts
-its own thread count and waits when other jobs need the machine (user rule 2026-11-22, fft-peec D-001).
+its own thread count and waits when other jobs need the machine.
 
 What it measures (Linux /proc, system-wide even inside the sandbox / a separate PID namespace):
   CPU busy  = 1 − Δ(idle + iowait)/Δtotal of the `cpu` line in /proc/stat, as CPUs (× n_cpu)
@@ -25,9 +25,9 @@ Two ways to use it:
        python -m lepy.sysguard status                 # current CPU/RAM load, one line
    or `run_guarded([...])` from Python. Thread counts of an external program cannot be changed — set them at its start (env vars).
 
-OOM protection (switchcell-bot D-022, kernel OOM 2026-11-22 with an UNguarded Elmer next to a guarded job):
+OOM protection (a kernel OOM with an UNguarded Elmer next to a guarded job):
 - Every guarded job marks itself (and its children) as the preferred OOM victim (`/proc/<pid>/oom_score_adj` = 1000, allowed unprivileged)
-  → if the RAM runs out anyway, the kernel kills a guarded job, not the desktop/IDE (the Claude sessions run inside the IDE).
+  → if the RAM runs out anyway, the kernel kills a guarded job, not the desktop/IDE.
 - `run_guarded` terminates its child group itself at `mem_kill` (default 95 %) — a paused job keeps its RAM, so pausing alone cannot
   stop a foreign process from filling the machine. The caller sees a non-zero exit code; scripts must be resumable.
 - A guard protects only jobs that run under it: EVERY long job of every project runs guarded (lepy.elmer.solve does it by default).
@@ -36,7 +36,6 @@ Limits of the method:
   For big allocations call check(need_bytes=…) BEFORE allocating, so the job waits instead of pushing the machine over the limit.
 - The guard cannot slow down other processes; if they alone exceed the limit, our job simply waits.
 - Hysteresis `margin` (default 3 percentage points) avoids flapping between pause and resume.
-Verified: tests/test_sysguard.py (decision logic with injected readers, real /proc readers, SIGSTOP/SIGCONT of a child).
 """
 from __future__ import annotations
 
@@ -105,7 +104,7 @@ def _proc_table() -> dict:
 
 def job_pids(pgid: int, table: dict | None = None) -> set:
     """Processes of a guarded job: its process group PLUS all descendants of its leader (pid = pgid). mpirun puts every MPI rank
-    into its own process group (checked 2026-11-23, switchcell-bot D-022) → signalling the group alone would miss the ranks."""
+    into its own process group → signalling the group alone would miss the ranks."""
     t = table if table is not None else _proc_table()
     pids = {p for p, (_, g, _) in t.items() if g == pgid} | ({pgid} if pgid in t else set())
     grew = True
@@ -347,7 +346,7 @@ def run_guarded(cmd, cpu_max=0.90, mem_max=0.90, poll=2.0, margin=0.03, log=None
                     signal_job(pg, signal.SIGSTOP); stopped = True; t_stop = time.monotonic()
                     say(f"STOP pgid {pg}: CPU {busy / n_cpu:.0%} (child {own:.1f} CPUs), RAM {mem:.0%}")
             else:
-                # a job that alone exceeds the budget would never be continued (deadlock, fft-peec 2026-11-22) → count it at most
+                # a job that alone exceeds the budget would never be continued (deadlock) → count it at most
                 # with half the budget: continue as soon as the OTHERS leave room; the stop/continue cycle then caps its mean share
                 if oth + min(child_cpus, 0.5 * budget) <= budget and mem <= mem_max - margin:
                     signal_job(pg, signal.SIGCONT); stopped = False; paused += time.monotonic() - t_stop
@@ -362,9 +361,9 @@ def run_guarded(cmd, cpu_max=0.90, mem_max=0.90, poll=2.0, margin=0.03, log=None
                 pass
 
 
-# ------------------------------------------------------------------------------------------------------------------- GPU (B-020)
+# ------------------------------------------------------------------------------------------------------------------- GPU
 def find_gpu_card(root: str = "/sys/class/drm") -> str:
-    """sysfs device dir of the GPU with the largest VRAM (compute GPU; on this machine the RX 9070 that also drives the display)."""
+    """sysfs device dir of the GPU with the largest VRAM (the compute GPU; on a desktop this is typically also the display GPU)."""
     best, size = None, -1
     for c in sorted(os.listdir(root)):
         d = os.path.join(root, c, "device", "mem_info_vram_total")
@@ -385,7 +384,7 @@ def read_gpu(dev: str) -> tuple[int, int, int]:
 
 @dataclass
 class GpuGuard:
-    """Guard for GPU jobs (user rule: the display GPU keeps headroom; a game has priority).
+    """Guard for GPU jobs (the display GPU keeps headroom; interactive/other GPU work has priority).
     - own VRAM ≤ own_max × total (default ½; also set as a hard cap: torch.cuda.set_per_process_memory_fraction(own_max))
     - whole GPU VRAM incl. others ≤ total_max × total before a new allocation (default 80 %), else pause
     - foreign GPU load: sampled while OUR work is idle (call check() between batches, after synchronize); busy > busy_max → pause
@@ -393,7 +392,7 @@ class GpuGuard:
     - step time: a batch longer than step_max s is logged as WARN (kernels must stay ≪ 1 s; the display must not freeze)
     Call check(need_bytes=…, own_bytes=…) between batches; own_bytes = torch.cuda.memory_reserved()."""
     own_max: float = 0.5
-    total_max: float = 0.80        # whole GPU incl. desktop/video/browser (user: idle desktop 1.5 GB/5 %, more while watching)
+    total_max: float = 0.80        # whole GPU incl. desktop/video/browser (idle desktop 1.5 GB/5 %, more while watching)
     busy_max: float = 30.0          # % GPU busy while we are idle → someone else uses the GPU
     margin: float = 10.0
     step_max: float = 0.5           # s
@@ -429,7 +428,7 @@ class GpuGuard:
 
     def step_done(self, label=""):
         """Call after each batch (after torch.cuda.synchronize()): checks the step time. Without a preceding start()/check()/step_done()
-        nothing is measured (CPU work between steps must not count as GPU step time — false WARN 1.8 s, fft-peec 2026-11-22)."""
+        nothing is measured (CPU work between steps must not count as GPU step time — false WARN 1.8 s)."""
         now = self._time()
         if self._t_last is not None:
             dt = now - self._t_last; self.stats["max_step_s"] = max(self.stats["max_step_s"], dt)

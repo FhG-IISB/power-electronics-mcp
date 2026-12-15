@@ -1,12 +1,12 @@
-# TDK (ehem. EPCOS SIFERRIT) N49 – MnZn-Leistungsferrit 300 kHz–1 MHz
+# TDK (formerly EPCOS SIFERRIT) N49 – MnZn power ferrite 300 kHz–1 MHz
 material: N49
-manufacturer: "TDK Electronics AG (ehem. EPCOS, SIFERRIT-Reihe)"
+manufacturer: "TDK Electronics AG (formerly EPCOS, SIFERRIT series)"
 composition: MnZn
-data_quality: "NUR Sekundärquellen (WebSearch-Snippets); Herstellerdatenblatt per Akamai 403 blockiert"
+data_quality: "Only secondary sources (web-search snippets); manufacturer datasheet blocked with Akamai 403"
 source:
-  - doc: "TDK SIFERRIT Material N49 data sheet (2025-Version, nicht abrufbar)"
+  - doc: "TDK SIFERRIT Material N49 data sheet (2025 version, not retrievable)"
     url: https://www.tdk-electronics.tdk.com/download/528856/3b92e843b256e2c9a52f80895b0b97b6/pdf-n49.pdf
-  - doc: "EPCOS Data Sheet N49, Sept. 2006 (Spiegel MIT rle.mit.edu, außerhalb Allowlist, nur Snippet)"
+  - doc: "EPCOS Data Sheet N49, Sept. 2006 (mirror at MIT rle.mit.edu, outside allowlist, snippet only)"
     url: http://www.rle.mit.edu/per/wp-content/uploads/2015/10/N49.pdf
 mu_i: 1500            # 25 °C, ±25 %
 mu_i_tol: 0.25
@@ -22,13 +22,13 @@ thermal_conductivity: null
 hysteresis_material_constant_max: 0.4e-6   # 1/mT (eta_B < 0.4e-6/mT)
 f_range_opt_Hz: [300000, 1000000]
 digitized: false
-pv_points:            # [f_Hz, B_peak_T, T_C, Pv_W_per_m3], Tabellenwerte (typ.)
-  - [300000, 0.100, 100, 330000]    # nur Datenblatt 2006
-  - [500000, 0.050, 100, 80000]     # nur Datenblatt 2006
-  - [1000000, 0.050, 100, 475000]   # 2006 und 2025
+pv_points:            # [f_Hz, B_peak_T, T_C, Pv_W_per_m3], table values (typ.)
+  - [300000, 0.100, 100, 330000]    # 2006 datasheet only
+  - [500000, 0.050, 100, 80000]     # 2006 datasheet only
+  - [1000000, 0.050, 100, 475000]   # 2006 and 2025
 mu_i_vs_T: null
 mu_a_vs_B: null
 extraction_notes:
-  - "TDK-Server 403 (Akamai), siehe vendor/DOWNLOADS.md; keine Kurven digitalisiert."
-  - "2025-Datenblatt nennt laut Snippet nur noch den 1-MHz-Verlustwert."
-  - "Keine Daten bei 100/200 kHz; Mindestanforderung (3 Frequenzen 100–500 kHz) nicht erfüllt."
+  - "TDK server returns 403 (Akamai); no curves digitised."
+  - "The 2025 datasheet, per the snippet, only lists the 1 MHz loss value."
+  - "No data at 100/200 kHz; the minimum requirement (3 frequencies 100–500 kHz) is not satisfied."

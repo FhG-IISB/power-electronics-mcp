@@ -6,8 +6,7 @@ Voltage = peak working voltage between the two conductors (DC or AC peak; for a 
 conservatively the device rating). Status: values from secondary sources (Siemens EDA blog 2025-04, JLCPCB/Altium calculators, all
 quoting Table 6-1; the Siemens text notes the numbers are identical in IPC-2221B/C) — NOT checked against the standard text.
 IPC-2221 is a generic design standard; product safety standards (IEC 60664-1, IEC 61800-5-1, IEC 62368-1) can require more and
-distinguish clearance / creepage / solid insulation (inner layers of a laminate = solid insulation, no creepage path).
-Origin: 2026-11_switchcell-bot (thermal-via antipads in the return plane, user review 2026-11-22)."""
+distinguish clearance / creepage / solid insulation (inner layers of a laminate = solid insulation, no creepage path)."""
 from __future__ import annotations
 
 import bisect
@@ -29,7 +28,7 @@ def ipc2221(v: float, cls: str = "B1") -> float:
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------
-# Rule check on box geometry (layout generators with axis-aligned solids, e.g. switchcell-bot src/cell/geometry.py)
+# Rule check on box geometry (layout generators with axis-aligned solids)
 # rules = {"outer": float | callable(V) -> mm, "inner": float | callable(V) -> mm}
 #   lab default (user practice): outer = the drain–source pad gap of the power-transistor footprint; inner = ipc2221(V, "B1").
 #   Standard-based designs (IEC 60664-1 / 61800-5-1 / 62477-1 …: pollution degree, material group, overvoltage category, altitude,

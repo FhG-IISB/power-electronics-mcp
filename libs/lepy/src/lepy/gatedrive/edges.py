@@ -9,8 +9,7 @@ Purpose: piecewise-linear v_DS(t) and i_D(t) of the victim for the two hard-swit
                    1. dv/dt phase: victim v_DS V_bus → 0 with slope S (Miller → negative V_GS)
                    2. di/dt phase: victim i_D 0 → −I (di_D/dt < 0 → common-source L pushes the gate POSITIVE)
 Sign convention: i_D positive drain → source (forward). Units SI. Edges are idealised ramps (no ringing): the ringing of a real
-cell is added by the SPICE stage (vendor models) — compare with stage 3 before trusting peaks at very small R.
-Origin: 2026-11_gate-drive stage 2.
+cell is added by the SPICE stage with vendor models — compare before trusting peaks at very small R.
 """
 from __future__ import annotations
 
@@ -21,7 +20,7 @@ from .victim import PWL
 
 def partner_turn_on(V, I, dvdt, didt, t0=2e-9, Q_rr=0.0, t_after=None, v_start=0.0):
     """v_start: victim v_DS before the edge = −V_SD (3rd quadrant). GaN: V_SD ≈ V_th − V_GS,off + I·R → −6…−9 V with negative
-    V_GS,off — the drain swing then starts there and injects the extra Miller charge ∫C_GD dv from −V_SD to 0 (gate-drive D-006)."""
+    V_GS,off — the drain swing then starts there and injects the extra Miller charge ∫C_GD dv from −V_SD to 0."""
     t1 = t0 + I / didt                     # current reaches 0
     ts, ys_i = [0.0, t0, t1], [-I, -I, 0.0]
     t_v0 = t1

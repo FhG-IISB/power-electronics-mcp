@@ -1,7 +1,7 @@
-"""Maxwell capacitance matrix of box geometries with Elmer StatElec in ONE run (cell-thermal stage 4, 2026-11).
+"""Maxwell capacitance matrix of box geometries with Elmer StatElec in ONE run.
 Conductors are stackmesh HOLES (not meshed); their surfaces become `Capacitance Body = i`; dielectric bodies carry ε_r; the outer domain
 boundary is 0 V (reference at infinity; keep `margin` ≥ ~3× the largest conductor extent for < 1 % on mutual terms).
-Recipe from tools/elmer/examples/planar_transformer/cap_matrix.py (Kirchhoff +0.3 %), verified again in cell-thermal V0.7 vs FastCap.
+Recipe from the planar-transformer capacitance example (Kirchhoff +0.3 %), re-verified against FastCap.
 
     from lepy.layout.stackmesh import Box
     from lepy.layout.elmercap import cmatrix
@@ -53,7 +53,7 @@ def cmatrix(boxes, conductors, eps: dict, domain, wd, h_edge=0.3, h_max=4.0, dz_
     solve("case.sif", cwd=wd, log="run.log", timeout=timeout)
     Cp = np.atleast_2d(np.loadtxt(wd / "cmat.dat"))
     # Elmer 26.2 writes the PARTIAL form (off-diagonal = mutual C_ij > 0, diagonal = C_i0 to the 0 V outer boundary), not Maxwell
-    # (cell-thermal V0.7: diag 0.60 pF vs mutual 38.0 pF). Convert to Maxwell: M_ij = −C_ij, M_ii = C_i0 + Σ_j C_ij.
+    # (diag 0.60 pF vs mutual 38.0 pF). Convert to Maxwell: M_ij = −C_ij, M_ii = C_i0 + Σ_j C_ij.
     off = Cp - np.diag(np.diag(Cp))
     if np.all(off >= -1e-18):
         C = -off + np.diag(np.diag(Cp) + off.sum(axis=1))

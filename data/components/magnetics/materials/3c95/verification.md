@@ -1,27 +1,27 @@
-# Verifikation coreloss · steinmetz_3c95
+# Verification coreloss · steinmetz_3c95
 
-**Datum:** 2026-11-16 23:52  
-**Ergebnis:** NICHT BESTANDEN
+**Date:** 2026-11-16 23:52  
+**Result:** NOT PASSED
 
-## Referenz
-Ferroxcube-Datenblatt 3C95: digitalisierte Pv(B̂, f, T)-Punkte bei Sinusanregung (data/cores/3c95.yaml).
+## Reference
+Ferroxcube datasheet 3C95: digitised Pv(B̂, f, T) points under sinusoidal excitation (data.yaml).
 
-## Toleranz (vor dem Lauf festgelegt)
-±15 % je Punkt (Spec §5) für Fit und Leave-one-frequency-out-Vorhersage; iGSE(Sinus)/Steinmetz ±1 %
+## Tolerance (set before the run)
+±15 % per point (Spec §5) for the fit and leave-one-frequency-out prediction; iGSE(sine)/Steinmetz ±1 %
 
-## Aufbau
-Frequenzweises Steinmetz-Modell (dab.magnetics.coreloss.BandSteinmetz): je Stützfrequenz [100. 200. 400.] kHz Pv = k_j B̂^β_j, β = [3.02 2.85 2.59], gemeinsamer Temperaturterm exp(Σ a_i u^i), u=(T−100)/50; log-log-Interpolation zwischen den Stützstellen. 28 Punkte, B̂ 50–250 mT, T 40–100 °C (Auslegungsbereich; Kerngrenze 100 °C). **Gültigkeitsbereich = dieser Datenbereich.** iGSE: Dreiecksfluss aus Rechteckspannung, geschlossene Form gegen numerische iGSE-Integration.
+## Setup
+Band-wise Steinmetz model (lepy.magnetics.coreloss.BandSteinmetz): at each support frequency [100. 200. 400.] kHz Pv = k_j B̂^β_j, β = [3.02 2.85 2.59], common temperature term exp(Σ a_i u^i), u=(T−100)/50; log-log interpolation between the support points. 28 points, B̂ 50–250 mT, T 40–100 °C (design range; core limit 100 °C). **Validity range = this data range.** iGSE: triangular flux from square-wave voltage, closed form against numerical iGSE integration.
 
-## Ergebnis
+## Result
 
-| Größe | Wert | Referenz | Einheit | Abw. rel. | Toleranz | ok |
+| Quantity | Value | Reference | Unit | Rel. dev. | Tolerance | ok |
 |---|---|---|---|---|---|---|
-| max |Fehler| Fit (als 1+x) | 1.2101 | 1 | – | +21.010 % | ±15 % | ✘ |
-| max |Fehler| Leave-one-f-out (als 1+x) | 1.20424 | 1 | – | +20.424 % | ±15 % | ✘ |
-| iGSE Dreieck/Sinus: geschlossen vs. numerisch | 0.803039 | 0.802636 | – | +0.050 % | ±1 % | ✔ |
+| max |error| fit (as 1+x) | 1.2101 | 1 | – | +21.010 % | ±15 % | ✘ |
+| max |error| leave-one-f-out (as 1+x) | 1.20424 | 1 | – | +20.424 % | ±15 % | ✘ |
+| iGSE triangle/sine: closed form vs. numerical | 0.803039 | 0.802636 | – | +0.050 % | ±1 % | ✔ |
 
 ## Plot
 ![coreloss_steinmetz_3c95](img/coreloss.png)
 
-## Anmerkungen
-RMS-Fehler des Fits 6.8 %. Leave-one-frequency-out (Stützstelle 200 kHz aus 100 und 400 kHz interpoliert) = Unsicherheit der Interpolation zwischen den Stützfrequenzen. Bei Abweichung > 15 %: In den Sweeps mit +20 % Kernverlust-Reserve rechnen. 3C95: Pv(B)- und Pv(T)-Kurven des Datenblatts widersprechen sich bei 100 °C (siehe extraction_notes).
+## Notes
+RMS error of the fit 6.8 %. Leave-one-frequency-out (support point 200 kHz interpolated from 100 and 400 kHz) = uncertainty of the interpolation between the support frequencies. If deviation > 15 %: use a +20 % core-loss reserve in the sweeps. 3C95: the datasheet's Pv(B) and Pv(T) curves contradict each other at 100 °C (see extraction_notes).

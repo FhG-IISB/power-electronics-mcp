@@ -1,10 +1,9 @@
-# Origin: 2026-11_fft-peec/src/peec/fields.py (after archiving: archive/2026-11_fft-peec/src/peec/fields.py); KB package lepy.layout.peec (fft-peec stage 5)
 """PEEC results → layer current densities, via currents, LE-Atlas switchcell data sets; reader for Elmer switchcell files (comparison).
-Purpose: same viewer format for PEEC and Elmer (SPEC §1/§7), common-raster comparison (loss share per layer, bottlenecks)
+Purpose: same viewer format for PEEC and Elmer (spec §1/§7), common-raster comparison (loss share per layer, bottlenecks)
 Tools: numpy, lepy.viz.switchcell
 Conventions: J in A/mm² per 1 A port current (switchcell format 1); in-plane J of a voxel = mean of the element currents entering and
 leaving it along x (resp. y) divided by the element cross section (h·t); layer = all voxel levels inside a copper layer's z range,
-thickness-weighted average (one level per layer in the cell model, A-003).
+thickness-weighted average (one level per layer in the cell model).
 Limits: J inside port electrodes/shorts is the element current there (supernode elements carry induced currents only)."""
 from __future__ import annotations
 

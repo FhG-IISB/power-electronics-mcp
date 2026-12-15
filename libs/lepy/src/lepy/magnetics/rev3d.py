@@ -1,5 +1,4 @@
 """3D magnetostatics of (nearly) axisymmetric magnetics on a REVOLVED prism mesh — quarter model (φ 0…90°, full height), Elmer WhitneyAV.
-Origin: archive/2026-11_potcore-loss/fem3d/revolve3d.py (and pq3d.py: per-prism relabel of the PQ outline), generalised.
 
 The P1 meridian mesh (gmsh) has zones: 'post' (always core), 'pz' (plate zones |z| > D) and 'lz' (outer-leg zone) which are assigned per prism
 from its centroid (x, y) with an outline test (core if inside, else air) — e.g. lepy.magnetics.cores.PQCore.plate()/leg() — plus conductor
@@ -8,7 +7,7 @@ BCs: φ = 0 and φ = 90° planes and outer boundary: n×A = 0 (B in the meridian
 pyramids/tetrahedra at the axis). Valid for parts with x = 0 / y = 0 mirror symmetry (PQ, pot, ETD with round leg …).
 Results: W (full model), L_sc = 2W/I², ∫|H|² per conductor, core nodal quadrature (r, z, φ, w, |B|). Wedges only in the post-processing
 (axis pyramids/tets carry < 0.1 % of the volume). Verification: same meridian mesh, axisymmetric relabel ↔ lepy.magnetics.axi2d P1.
-Best practices (tool.elmer, mag.revolved-prism-relabel): BiCGStabl(4) without preconditioner; jfix BiCGStab without preconditioner;
+Best practices (Elmer MGDynamics, revolved-prism relabel): BiCGStabl(4) without preconditioner; jfix BiCGStab without preconditioner;
 φ layers ~30 per 90° (≤ 0.1 %); in-plane resolution matters more than φ layers.
 """
 from __future__ import annotations

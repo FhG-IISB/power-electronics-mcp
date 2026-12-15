@@ -1,6 +1,5 @@
-# Origin: 2026-11_fft-peec/src/peec/gpu.py (after archiving: archive/2026-11_fft-peec/src/peec/gpu.py); KB package lepy.layout.peec (fft-peec stage 5)
-"""GPU matvec L·I for the FFT-PEEC solver (stage 6, D-011). Same discretisation and kernel spectra as PEEC.Lmul (CPU), only the
-operator application moves to the GPU (torch, ROCm/CUDA). Runs only in the le-gpurun cage.
+"""GPU matvec L·I for the FFT-PEEC solver. Same discretisation and kernel spectra as PEEC.Lmul (CPU), only the
+operator application moves to the GPU (torch, ROCm/CUDA). Runs only in the GPU run cage.
 
 Per orientation o with levels k = 0..nl−1:
   G[k]   = scatter of the element currents of level k onto the Px × Py grid          (complex64)

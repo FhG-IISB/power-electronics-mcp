@@ -24,7 +24,7 @@ class Param:
     spread: float = 0.0
     lo: float | None = None
     hi: float | None = None
-    source: str = ""          # where the band comes from (datasheet, literature, assumption A-xxx)
+    source: str = ""          # where the band comes from (datasheet, literature, assumption)
 
     def ppf(self, u):
         u = np.asarray(u, float)

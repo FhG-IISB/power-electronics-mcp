@@ -1,10 +1,10 @@
 """vischeck.geom — geometry checks as TEXT (replaces rendering CAD/mesh/scene pictures to see whether things fit).
-Origin: 2026-11_visual-checks stage 3 (corpus: dab5k CAD F4 board↔transformer and unrotated windings, arcp board out of its pocket,
-revolved-prism render without axis cells = fake bore, PQ stair-step contour, switch-cell vias twice the board thickness). Units: mm.
+Checks from the original test corpus: a board↔transformer mismatch and unrotated windings, a board out of its pocket,
+a revolved-prism render without axis cells (fake bore), a PQ stair-step contour, switch-cell vias twice the board thickness. Units: mm.
 Use:
   from lepy.vischeck import geom as vg
   rep = vg.check_assembly(parts, envelope=(x0, y0, z0, x1, y1, z1), clearance={("pcb", "heatsink"): 0.5}); print(rep.text())
-      parts: dict name→build123d shape, or list of (name, shape[, kind]) (the dab5k assembly list works as is); 'X~sub' = sub-part of X
+      parts: dict name→build123d shape, or list of (name, shape[, kind]) (the assembly list works as is); 'X~sub' = sub-part of X
   rep = vg.check_mesh(grid, body_key="GeometryIds", expect_volume={1: 1234.5}, expect_genus=0, reference=ref_surface, contour_tol=0.1)
   rep = vg.check_boxes({"via3": (x0, y0, z0, x1, y1, z1), …}, container=stack_box)     # LE-Atlas scene dumps, layer stacks
   print(vg.summary(parts))                       # text table: bbox, size, volume, nearest neighbour — read this instead of a picture

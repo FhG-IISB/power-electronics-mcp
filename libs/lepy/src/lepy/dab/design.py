@@ -1,9 +1,9 @@
-"""DAB modulation design on levels 2/3 (dab-modulation 2026-11): pick the modulation per operating point by TOTAL loss.
+"""DAB modulation design on levels 2/3: pick the modulation per operating point by TOTAL loss.
 
 Building blocks
   L1Table(npz)           level-1 optima (lepy.dab.modulation sweep) as candidate source: (d, p_rel) → angle sets of all families/objectives
   DesignModel(D, lut_root, Lfac, ffac)
-                         one design (dict, see recipes/dab/designs/*.yaml): devices (lepy.devices.model), switching-loss LUTs
+                         one design (dict): devices (lepy.devices.model), switching-loss LUTs
                          (lepy.devices.swloss), real bridge (lepy.dab.cycle_vec), transformer scaled from a reference point (winding
                          R1 calibrated to P_w,ref with harmonic weight (1 + c h²)/(1 + c); core = P_ref · iGSE shape factor ratio)
   mirror_design(D)       reverse power flow = forward power of the mirrored design (sides swapped, n' = 1/n, L' = L/n²)
@@ -12,7 +12,6 @@ Building blocks
                          {family: best record}
 Losses (W): P_cond (R_on(T_j), two switches per bridge), P_diode (dead-time body diode, V_SD = V0 + r_D|i|), P_sw_off / P_sw_on
 (LUT; partial ZVS via c_p(v_r)), P_w, P_core. Hard-switching parts under semi.hard-switching-reservation.
-Verified: V5 of dab-modulation (SPICE spot checks), V5a (cycle_vec), V7 (core scaling), V3 (level-1 optimiser).
 """
 from __future__ import annotations
 
@@ -64,8 +63,8 @@ class L1Table:
 
 
 class DesignModel:
-    def __init__(self, D, lut_root=None, Lfac=1.0, ffac=1.0, sw_scale=1.0):   # lut_root None → KB swloss_lut.json files
-        self.sw_scale = sw_scale   # sensitivity of the LUT switching energies (A-003: vendor E_on +53…98 % vs DS)
+    def __init__(self, D, lut_root=None, Lfac=1.0, ffac=1.0, sw_scale=1.0):   # lut_root None → swloss_lut.json files
+        self.sw_scale = sw_scale   # sensitivity of the LUT switching energies (vendor E_on +53…98 % vs DS)
         self.D = D; self.L = D["L"] * Lfac; self.f = D["f"] * ffac; self.f0 = D["f"]
         self.hv, self.lv = build(D["dev_hv"]), build(D["dev_lv"])
         self.lut_hv = SwLoss(D["dev_hv"], lut_root, self.hv)
@@ -128,7 +127,7 @@ class DesignModel:
 
 
 def mirror_design(D):
-    """Reverse power flow as a mirrored design (dab-modulation D-012): side 1 ↔ side 2 (devices, counts, dead times, delays, V_SD,
+    """Reverse power flow as a mirrored design: side 1 ↔ side 2 (devices, counts, dead times, delays, V_SD,
     voltages), n' = 1/n, L' = L/n², transformer reference referred to the new side 1 (V1' = d·V1/n, d' = 1/d). The models are positional,
     so FORWARD power of the mirror = REVERSE power of D. Checked: transformer losses mirror vs original ≤ 0.05 %, I_rms ratio = n."""
     R = dict(D); n = D["n"]

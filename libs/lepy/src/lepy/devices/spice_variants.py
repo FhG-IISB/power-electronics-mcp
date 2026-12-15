@@ -1,5 +1,5 @@
-"""Robuste SPICE-Variante der Eigenmodelle (D-039): C(v) = dQ/dv statt Q(v), Rückwärtsleitung als Softplus-Quelle.
-lib_robust(part, outdir) → Pfad der abgeleiteten .lib (Originale in models/devices bleiben unverändert)."""
+"""Robust SPICE variant of the device models: C(v) = dQ/dv instead of Q(v), reverse conduction as a softplus source.
+lib_robust(part, outdir) → path of the derived .lib (originals in models/devices remain unchanged)."""
 import re, numpy as np
 from pathlib import Path
 from lepy import paths
@@ -25,8 +25,8 @@ def lib_robust(part, outdir, gate_diode=False):
 
 
 def lib_scaled(part, outdir, k, gate_diode=False):
-    """k parallele Bauteile als ein Subcircuit (D-048): Ströme und Kapazitäten × k, Widerstände / k.
-    Rückwärtsleitung als überlaufsicheres Softplus (TOOL_NOTES ngspice)."""
+    """k parallel devices as one subcircuit: currents and capacitances × k, resistances / k.
+    Reverse conduction as overflow-safe softplus."""
     import re as _re
     txt = Path(lib_robust(part, outdir, gate_diode)).read_text()
     name = f"{part}_x{k}"
@@ -49,13 +49,13 @@ VENDOR_EPC = paths.vendor_lib("epc_gan") / "patched/EPCGaNLibrary_ngspice.lib"
 
 
 def vendor_scaled(part, outdir, k):
-    """Herstellermodell als k parallele Bauteile (D-050). Nur Parameter skaliert, Modellgleichungen unverändert.
-    Infineon G5 L1: fpar40 (Fläche) × k, R_s, R_d, R_g, R_m, R_ss / k, L_s, L_d, L_g, L_ss / k; Pins drain gate source source_k.
-    EPC: Wg × k, rpara, rg_value / k; Pins gatein drainin sourcein.  Rückgabe: (Pfad, Subcircuit-Name, Pinreihenfolge)."""
+    """Vendor model as k parallel devices. Only parameters scaled, model equations unchanged.
+    Infineon G5 L1: fpar40 (area) × k, R_s, R_d, R_g, R_m, R_ss / k, L_s, L_d, L_g, L_ss / k; pins drain gate source source_k.
+    EPC: Wg × k, rpara, rg_value / k; pins gatein drainin sourcein.  Returns: (path, subcircuit name, pin order)."""
     import re as _re
     outdir = Path(outdir)
     if part.startswith("IGT"):
-        lib = outdir / "ifx_g5.lib"; lib.write_text(VENDOR_IFX.read_text(errors="replace"))   # Kopie ohne Leerzeichen im Pfad
+        lib = outdir / "ifx_g5.lib"; lib.write_text(VENDOR_IFX.read_text(errors="replace"))   # copy without spaces in the path
         txt = lib.read_text()
         m = _re.search(rf"\.SUBCKT {part}_L1 .*?\.ENDS", txt, _re.S); body = m.group(0)
         name = f"{part}_L1_x{k}"

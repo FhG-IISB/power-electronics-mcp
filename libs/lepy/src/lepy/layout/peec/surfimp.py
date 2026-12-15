@@ -1,5 +1,4 @@
-# Origin: 2026-11_fft-peec/src/peec/surfimp.py (after archiving: archive/2026-11_fft-peec/src/peec/surfimp.py); KB package lepy.layout.peec (fft-peec stage 5)
-"""Skin correction for thick conductor bodies whose skin depth δ is smaller than the voxel (D-009 → D-018).
+"""Skin correction for thick conductor bodies whose skin depth δ is smaller than the voxel.
 PEEC assumes uniform current per element; for δ < cell size the loss (and the internal-inductance drop) inside the cell is missed.
 Per element, a slab model adds ΔZ = R_dc · F(u), F(u) = u·coth(u) − 1 − u²/3, k = (1+j)/δ:
   surface element (a neighbour voxel across its cross-section is not conductor): one-sided slab, u = k·a
@@ -7,7 +6,7 @@ Per element, a slab model adds ΔZ = R_dc · F(u), F(u) = u·coth(u) − 1 − u
   a = smaller cross-section dimension of the element. −1 removes R_dc, −u²/3 removes the uniform-current internal inductance that the
   partial-inductance self term already contains (low-f limit F → −u⁴/45 → 0, i.e. no change where δ ≫ a).
 Only elements selected by `mask` (default: all) — in the switch cell: elements outside the copper layers (component bodies, vias).
-Status: engineering correction, checked against the Bessel solution of a round wire (verification/stage4c_surfimp.py)."""
+Status: engineering correction, checked against the Bessel solution of a round wire."""
 import numpy as np
 
 MU0 = 4e-7 * np.pi
@@ -46,7 +45,7 @@ def element_geometry(p):
 
 
 def make_zextra(p, mask=None, mode="sym"):
-    """mode 'sym': symmetric slab u = k·a/2 for every element (variant 2, D-018); 'surf': one-sided for surface elements (variant 1, ✘ +142 %)."""
+    """mode 'sym': symmetric slab u = k·a/2 for every element (variant 2); 'surf': one-sided for surface elements (variant 1, ✘ +142 %)."""
     a, sig, surf = element_geometry(p)
     m = np.ones(p.n_el, bool) if mask is None else np.asarray(mask, bool)
 

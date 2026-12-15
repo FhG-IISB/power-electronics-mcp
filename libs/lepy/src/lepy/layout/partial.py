@@ -2,7 +2,7 @@
 
 Reference: C. Hoer, C. Love, "Exact inductance equations for rectangular conductors with
 applications to more complicated geometries", J. Res. NBS 69C (1965) 127–137, eq. (14)/(15).
-Used as the analytic reference for FastHenry/Elmer at DC (switchcell-bot V0.1/V0.2).
+Used as the analytic reference for FastHenry/Elmer at DC.
 
 Bars are axis-aligned, current along z. Bar k: corner (x, y, z), size (w_x, w_y, l_z).
 Evaluated with mpmath (the 64-term sum cancels catastrophically in float64 for l/w ≫ 10).

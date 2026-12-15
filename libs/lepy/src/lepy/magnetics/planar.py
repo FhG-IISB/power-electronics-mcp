@@ -1,9 +1,9 @@
-"""EINZIGE Geometriequelle für den Planar-Matrixtrafo (Spec §6).
+"""Sole geometry source for the planar matrix transformer (spec §6).
 
-Parametrischer E+PLT-Kern (Mittelschenkel c × Tiefe dd, Außenschenkel c/2, Platte c/2, Fensterbreite w je Seite,
-Fensterhöhe h) und PCB-Lagenstapel (Lagenfolge mit Kupferdicke, Windungen je Lage, Isolationsabstände).
-Koordinaten: x quer zum Mittelschenkel (Fensterbreite), y = Kerntiefe, z = Stapelhöhe; Ursprung Kernmitte unten.
-Alle Maße in Metern. Konsumenten: CAD (build123d, `to_solids`), FEM (FEMMT/gmsh), KiCad (kiutils).
+Parametric E+PLT core (centre leg c × depth dd, outer legs c/2, plate c/2, window width w per side,
+window height h) and PCB layer stack (layer sequence with copper thickness, turns per layer, insulation distances).
+Coordinates: x across the centre leg (window width), y = core depth, z = stack height; origin at the core centre, bottom.
+All dimensions in metres. Consumers: CAD (build123d, `to_solids`), FEM (FEMMT/gmsh), KiCad (kiutils).
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from typing import List
 
 import numpy as np
 
-# PCB stack defaults (dab5k, Würth/Eurocircuits rules; override per project)
+# PCB stack defaults (Würth/Eurocircuits rules; override per project)
 D_INS_MIN = 0.2e-3   # m, min P-S insulation (prepreg)
 MARGIN_W = 0.6e-3    # m, copper edge to PCB edge + gap to core, per side
 CLR_H = 0.25e-3      # m, stack to core clearance (top/bottom)
@@ -21,10 +21,10 @@ SPACING = {18e-6: 0.10e-3, 35e-6: 0.15e-3, 70e-6: 0.20e-3, 105e-6: 0.25e-3, 140e
 
 @dc.dataclass
 class Core:
-    c: float          # Mittelschenkelbreite (x)
-    dd: float         # Kerntiefe (y)
-    w: float          # Fensterbreite je Seite (x)
-    h: float          # Fensterhöhe (z, E-Hälfte)
+    c: float          # centre-leg width (x)
+    dd: float         # core depth (y)
+    w: float          # window width per side (x)
+    h: float          # window height (z, E half)
 
     @property
     def wall(self):
@@ -45,19 +45,19 @@ class Core:
 
 @dc.dataclass
 class Layer:
-    winding: str      # "P" oder "S"
+    winding: str      # "P" or "S"
     t_cu: float
     turns: int
-    z0: float         # Unterkante Kupfer
+    z0: float         # bottom edge of the copper
 
 
 @dc.dataclass
 class Stack:
     layers: List[Layer]
-    w_eff: float      # Kupferbreite im Fenster
-    spacing: float    # Leiterabstand
-    margin: float     # Rand Cu → PCB-Rand
-    overhang: float   # Wickelkopf außerhalb des Kerns in y (je Seite)
+    w_eff: float      # copper width in the window
+    spacing: float    # conductor spacing
+    margin: float     # copper edge → PCB edge margin
+    overhang: float   # winding head outside the core in y (per side)
 
     @property
     def height(self):
@@ -70,7 +70,7 @@ class Trafo:
     N: int
     core: Core
     stack: Stack
-    pitch: float      # Mittenabstand der Kerne in x
+    pitch: float      # centre-to-centre distance of the cores in x
 
     def module_bbox(self):
         y = self.core.dd + 2 * (self.stack.w_eff + self.stack.margin) + 6e-3
@@ -78,10 +78,10 @@ class Trafo:
 
 
 def from_row(r) -> Trafo:
-    """Trafo aus einer Sweep-Ergebniszeile (pandas Series / dict)."""
+    """Transformer from a sweep result row (pandas Series / dict)."""
     Lp, G, Np, tcu = int(r["Lp"]), int(r["G"]), int(r["Np"]), float(r["tcu"])
     tpl = Np // Lp
-    # Lagenfolge je Verschachtelung
+    # layer sequence per interleaving
     if G == 2 * Lp - 1:
         seq = ["P", "S"] * Lp
     elif G == 2:
@@ -101,15 +101,15 @@ def from_row(r) -> Trafo:
 
 
 def to_solids(tr: Trafo, explode=0.0):
-    """build123d-Körper: Kernhälften (E + PLT) und Kupferwindungen je Lage, für alle N Kerne.
-    Rückgabe: Liste (name, solid, farbe)."""
+    """build123d solids: core halves (E + PLT) and copper windings per layer, for all N cores.
+    Returns: list (name, solid, colour)."""
     from build123d import Box, Pos
     mm = 1e3
     out = []
     co = tr.core
     for k in range(tr.N):
         x0 = (k - (tr.N - 1) / 2) * tr.pitch * mm
-        # E-Kern unten (Platte + Schenkel), PLT oben
+        # E core at the bottom (plate + legs), PLT on top
         base = Pos(x0, 0, co.wall * mm / 2) * Box(co.X * mm, co.dd * mm, co.wall * mm)
         legs = [Pos(x0, 0, (co.wall + co.h / 2) * mm) * Box(co.c * mm, co.dd * mm, co.h * mm)]
         for sgn in (-1, 1):
@@ -120,7 +120,7 @@ def to_solids(tr: Trafo, explode=0.0):
             E = E + l
         plt = Pos(x0, 0, (co.wall + co.h + co.wall / 2 + explode) * mm) * Box(co.X * mm, co.dd * mm, co.wall * mm)
         out += [(f"E{k}", E, "core"), (f"PLT{k}", plt, "core")]
-        # Windungen: rechteckige Ringe um den Mittelschenkel
+        # windings: rectangular rings around the centre leg
         st = tr.stack
         for li, ly in enumerate(tr.stack.layers):
             zc = (co.wall + ly.z0 + ly.t_cu / 2) * mm

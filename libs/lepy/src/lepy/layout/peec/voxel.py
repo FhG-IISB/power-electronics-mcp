@@ -1,8 +1,6 @@
-# Origin: 2026-11_fft-peec/src/peec/voxel.py (after archiving: archive/2026-11_fft-peec/src/peec/voxel.py); KB package lepy.layout.peec (fft-peec stage 5)
 """Voxeliser for the FFT-PEEC solver: axis-aligned boxes → uniform xy grid × z levels (conductivity per voxel, port electrodes).
-Purpose: one data structure (Voxels) for analytic test geometries and the switch cell (SPEC §3, A-001/A-003)
+Purpose: one data structure (Voxels) for analytic test geometries and the switch cell (spec §3)
 Tools: numpy
-Verified: stage 0 tests (verification/test_peec_impl.py): copper volume vs box sum, priority rule, port electrodes
 Limits: axis-aligned boxes only; staircase at h (box faces not on the grid shift ≤ h/2); z faces exact (levels from all box faces)
 Rules
 - Priority: the LAST box containing a voxel centre wins (lepy.layout.stackmesh rule); sigma = 0 (void) carves earlier conductors.
@@ -59,7 +57,7 @@ class Voxels:
 
 def z_levels(boxes, dz_max=None, extra=(), z_split=()):
     """z_split: [(z0, z1, n)] — every level interval inside [z0, z1] gets ≥ n·(b − a)/(z1 − z0) sub-levels (skin across a copper layer,
-    stage 4b / D-008: e.g. (L1 bottom, L1 top, 4))."""
+    e.g. (L1 bottom, L1 top, 4))."""
     z = sorted({round(v, 15) for b in boxes for v in (b.z0, b.z1)} | {round(v, 15) for v in extra})
     out = [z[0]]
     for a, b in zip(z[:-1], z[1:]):
@@ -83,7 +81,7 @@ def voxelize(boxes, h, ports=(), x0=None, y0=None, pad=0, dz_max=None, scale=1.0
         boxes = [sc(b) for b in boxes]
         ports = [PortSpec(sc(p.gap), p.axis, p.name) for p in ports]
         h = h * scale
-        dz_max = None if dz_max is None else dz_max * scale        # same unit as the boxes (bug fixed 2026-11-22, stage 3)
+        dz_max = None if dz_max is None else dz_max * scale        # same unit as the boxes
         z_split = [(a * scale, b * scale, n) for a, b, n in z_split]
         x0 = None if x0 is None else x0 * scale; y0 = None if y0 is None else y0 * scale
     cond = [b for b in boxes if b.sigma > 0]

@@ -1,4 +1,4 @@
-"""MagNet (Princeton) measured core-loss data as a material model (D-005).
+"""MagNet (Princeton) measured core-loss data as a material model.
 
 Database columns: Frequency [Hz], Flux_Density [T] (AC peak), DC_Bias [A/m], Duty_P/Duty_N (−1/−1 sine; P+N = 1 triangle
 with rising-edge share Duty_P; else trapezoid), Temperature [°C] (25/50/70/90), Power_Loss [W/m³].

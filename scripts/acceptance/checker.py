@@ -19,6 +19,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -184,6 +185,96 @@ def _prep_fixture_files(raw: str, kb: Path) -> None:
         if not dst.exists():
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_text(content, encoding="utf-8")
+    assets = Path(__file__).resolve().parents[1] / "demo" / "assets"
+    for p in sorted(referenced):
+        if p.startswith(str(kb_res)):
+            continue
+        dst = Path(p)
+        if not dst.exists() and (assets / dst.name).is_file():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(assets / dst.name, dst)
+
+
+def _minify_fixture(raw: str) -> str:
+    """Strip everything replay does not need: keep the assistant text, the
+    pe-design-mcp tool calls, and the file writes that feed a tool call (the
+    prep step materialises those). Drops shell commands, KB reads, embedded
+    tool-catalog dumps and any other session noise, so a committed fixture
+    carries no internal content."""
+    referenced: set[str] = set()
+    for line in raw.splitlines():
+        try:
+            d = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if d.get("type") != "tool_use":
+            continue
+        st = d.get("part", {}).get("state", {}) or {}
+        calls = (st.get("metadata") or {}).get("metadata", {}).get(
+            "toolCalls", []
+        ) or []
+        for tc in calls:
+            if str(tc.get("tool", "")).startswith("pe-design-mcp."):
+                referenced.update(_walk_paths(tc.get("input", {})))
+    out: list[str] = []
+    for line in raw.splitlines():
+        try:
+            d = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if d.get("type") == "text":
+            txt = d.get("part", {}).get("text", "")
+            if txt:
+                out.append(json.dumps({"type": "text", "part": {"text": txt}}))
+            continue
+        if d.get("type") != "tool_use":
+            continue
+        p = d.get("part", {}) or {}
+        if p.get("type") == "tool" and p.get("tool") == "write":
+            inp = (p.get("state", {}) or {}).get("input", {}) or {}
+            path = inp.get("path")
+            if isinstance(path, str) and path in referenced:
+                out.append(
+                    json.dumps(
+                        {
+                            "type": "tool_use",
+                            "part": {
+                                "type": "tool",
+                                "tool": "write",
+                                "state": {
+                                    "status": "completed",
+                                    "input": {
+                                        "path": path,
+                                        "content": inp.get("content"),
+                                    },
+                                },
+                            },
+                        }
+                    )
+                )
+            continue
+        st = p.get("state", {}) or {}
+        calls = (st.get("metadata") or {}).get("metadata", {}).get(
+            "toolCalls", []
+        ) or []
+        keep = [
+            tc
+            for tc in calls
+            if str(tc.get("tool", "")).startswith("pe-design-mcp.")
+            and tc.get("status") == "completed"
+        ]
+        if keep:
+            out.append(
+                json.dumps(
+                    {
+                        "type": "tool_use",
+                        "part": {
+                            "state": {"metadata": {"metadata": {"toolCalls": keep}}}
+                        },
+                    }
+                )
+            )
+    return "\n".join(out) + "\n"
 
 
 def parse_stream(ndjson: str, kb: Path):
@@ -324,10 +415,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--expectations",
         type=Path,
-        default=Path(__file__).resolve().parent / "expectations.json",
+        default=Path(__file__).resolve().parents[1]
+        / "demo"
+        / "design_expectations.json",
     )
     ap.add_argument(
-        "--scenario", type=Path, default=Path(__file__).resolve().parent / "scenario.md"
+        "--scenario",
+        type=Path,
+        default=Path(__file__).resolve().parents[1] / "demo" / "design.md",
     )
     ap.add_argument(
         "--check-fixture",
@@ -337,7 +432,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--fixture",
         type=Path,
-        default=Path(__file__).resolve().parent / "runs" / "fixture.ndjson",
+        default=Path(__file__).resolve().parents[1]
+        / "demo"
+        / "runs"
+        / "design_fixture.ndjson",
     )
     args = ap.parse_args(argv)
 

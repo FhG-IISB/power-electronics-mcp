@@ -1,4 +1,4 @@
-"""R_ac(f) as a Foster RL ladder for SPICE (from 2026-11_potcore-loss, D-004/Stufe 4).
+"""R_ac(f) as a Foster RL ladder for SPICE.
 
 Z(jω) = R0 + jω L_main + Σ_k (R_k · jω L_k)/(R_k + jω L_k),  L_k = τ_k R_k.
 Re Z is linear in R_k for fixed log-spaced τ_k → NNLS fit with R_k ≥ 0 (passive by construction).

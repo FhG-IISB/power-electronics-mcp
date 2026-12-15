@@ -1,34 +1,34 @@
-# Ferroxcube 3C95 – MnZn-Leistungsferrit (25–100 °C verlustarm, bis 0.5 MHz)
+# Ferroxcube 3C95 – MnZn power ferrite (low loss 25–100 °C, up to 0.5 MHz)
 material: 3C95
 manufacturer: Ferroxcube
 composition: MnZn
 source:
   - doc: "Ferroxcube Data Sheet 3C95, Material specification, 2015-10-02 (supersedes 2008-09)"
     url: https://www.ferroxcube.com/upload/media/product/file/MDS/3c95.pdf
-    local_path: vendor/raw/ferroxcube/mds_3c95/3c95.pdf
-    pages: "2 (Tabelle, Fig.1, Fig.2), 3 (Fig.3–Fig.6)"
-mu_i: 3000            # 25 °C, ≤10 kHz, 0.25 mT; Toleranz ±20 %
+    local_path: null
+    pages: "2 (table, Fig.1, Fig.2), 3 (Fig.3–Fig.6)"
+mu_i: 3000            # 25 °C, ≤10 kHz, 0.25 mT; tolerance ±20 %
 mu_i_tol: 0.20
 mu_a_100C_25kHz_200mT: 5000   # ≈
-B_sat:                # B bei H = 1200 A/m, 10 kHz (Tabelle, "≈")
+B_sat:                # B at H = 1200 A/m, 10 kHz (table, "≈")
   T25C: 0.530
   T100C: 0.410
 H_Bsat: 1200          # A/m
 Curie_C: 215          # ≥
 rho_el: 5             # Ohm·m, DC, 25 °C (≈)
 density: 4800         # kg/m³ (≈)
-eps_r: null           # nicht angegeben
-thermal_conductivity: null   # nicht im Materialdatenblatt
-alpha_F: 1.0e-6       # K^-1 (Temperaturfaktor, -40..25 °C, ±2e-6)
-D_F_max: 8.0e-6       # Desakkommodationsfaktor, 25 °C, 10 kHz, 0.25 mT
-pv_table:             # Tabellenwerte (nicht digitalisiert), [f_Hz, B_peak_T, T_C, Pv_W_per_m3]
+eps_r: null           # not specified
+thermal_conductivity: null   # not in the material datasheet
+alpha_F: 1.0e-6       # K^-1 (temperature factor, -40..25 °C, ±2e-6)
+D_F_max: 8.0e-6       # disaccommodation factor, 25 °C, 10 kHz, 0.25 mT
+pv_table:             # table values (not digitised), [f_Hz, B_peak_T, T_C, Pv_W_per_m3]
   - [100000, 0.200, 25, 350000]
   - [100000, 0.200, 100, 290000]
-generic_MnZn_handbook:   # NICHT materialspezifisch; Ferroxcube Data Handbook 2013 (vendor/raw/ferroxcube/handbook_2013/FXC_HB2013.pdf)
-  source_pages: "S. 12 Tab. 3/5 (Resistivität/Permittivität vs f, MnZn), S. 60 (mech./therm. Eigenschaften)"
+generic_MnZn_handbook:   # not material-specific; Ferroxcube Data Handbook 2013
+  source_pages: "p. 12 Tab. 3/5 (resistivity/permittivity vs f, MnZn), p. 60 (mech./therm. properties)"
   eps_r_vs_f: [[1.0e+5, 2.0e+5], [1.0e+6, 1.0e+5], [1.0e+7, 5.0e+4], [1.0e+8, 1.0e+4]]    # [f_Hz, eps_r] ≈
   rho_vs_f: [[1.0e+5, 2.0], [1.0e+6, 0.5], [1.0e+7, 0.1], [1.0e+8, 0.01]]                  # [f_Hz, Ohm·m] ≈
-  thermal_conductivity: [3.5, 5.0]       # W/(m·K), Bereich
+  thermal_conductivity: [3.5, 5.0]       # W/(m·K), range
   specific_heat: [700, 800]              # J/(kg·K)
   CTE: [10.0e-6, 12.0e-6]                # 1/K
   youngs_modulus: [90.0e+9, 150.0e+9]    # Pa
@@ -36,27 +36,27 @@ generic_MnZn_handbook:   # NICHT materialspezifisch; Ferroxcube Data Handbook 20
   compressive_strength: [200.0e+6, 600.0e+6]  # Pa
 digitized: true
 digitize_method: >
-  Vektorpfade der PDF-Seiten (pdftocairo -svg) extrahiert, über Gitterlinien auf Achsen
-  kalibriert (log-log für Fig.4), Bezier-Kurven abgetastet, linear (bzw. log-log) interpoliert.
-  Genauigkeit durch Kurvendarstellung im Datenblatt begrenzt (~±5 %); Fig.4-Kurven sind im
-  Datenblatt gerade Linien (Steinmetz-Idealisierung) bei T = 100 °C.
-# pv_points: [f_Hz, B_peak_T, T_C, Pv_W_per_m3]; sinusförmige Anregung (Datenblattstandard)
+  Vector paths of the PDF pages (pdftocairo -svg) extracted, calibrated on the axes via grid lines
+  (log-log for Fig.4), Bezier curves sampled, linear (resp. log-log) interpolated.
+  Accuracy limited by the curve representation in the datasheet (~±5 %); Fig.4 curves are straight
+  lines in the datasheet (Steinmetz idealisation) at T = 100 °C.
+# pv_points: [f_Hz, B_peak_T, T_C, Pv_W_per_m3]; sinusoidal excitation (datasheet standard)
 pv_points:
   - [100000, 0.075, 100, 18700]   # Fig.4 Pv(B) 100 kHz, 100 C
   - [100000, 0.100, 100, 42800]   # Fig.4 Pv(B) 100 kHz, 100 C
   - [100000, 0.150, 100, 137000]   # Fig.4 Pv(B) 100 kHz, 100 C
   - [100000, 0.200, 100, 313000]   # Fig.4 Pv(B) 100 kHz, 100 C
   - [100000, 0.250, 100, 595000]   # Fig.4 Pv(B) 100 kHz, 100 C
-  # Kurvenbereich B 69..291 mT
+  # curve range B 69..291 mT
   - [200000, 0.050, 100, 20500]   # Fig.4 Pv(B) 200 kHz, 100 C
   - [200000, 0.075, 100, 65300]   # Fig.4 Pv(B) 200 kHz, 100 C
   - [200000, 0.100, 100, 149000]   # Fig.4 Pv(B) 200 kHz, 100 C
   - [200000, 0.150, 100, 476000]   # Fig.4 Pv(B) 200 kHz, 100 C
-  # Kurvenbereich B 43..199 mT
+  # curve range B 43..199 mT
   - [400000, 0.050, 100, 119000]   # Fig.4 Pv(B) 400 kHz, 100 C
   - [400000, 0.075, 100, 320000]   # Fig.4 Pv(B) 400 kHz, 100 C
   - [400000, 0.100, 100, 644000]   # Fig.4 Pv(B) 400 kHz, 100 C
-  # Kurvenbereich B 25..101 mT
+  # curve range B 25..101 mT
   - [100000, 0.200, 25, 289000]   # Fig.5 Pv(T) 100 kHz/200 mT
   - [100000, 0.200, 40, 282000]   # Fig.5 Pv(T) 100 kHz/200 mT
   - [100000, 0.200, 60, 281000]   # Fig.5 Pv(T) 100 kHz/200 mT
@@ -109,11 +109,11 @@ mu_a_vs_B_100C:  # [B_peak_T, mu_a] Fig.3
   - [0.300, 4990]
   - [0.350, 4280]
 extraction_notes:
-  - "Fig.4 (Pv vs B) nur für T = 100 °C, Frequenzen 100/200/400 kHz; Kurvenbereiche als Kommentar."
-  - "Fig.5 (Pv vs T) liefert 25..~118 °C für 100k/200mT, 200k/100mT, 400k/50mT, 100k/100mT; 120 °C liegt am Kurvenende (nicht ausgegeben)."
-  - "Keine Pv-vs-B-Kurven bei 25/60/80 °C im Datenblatt; 25/60/80 °C nur über Fig.5 (4 f/B-Kombinationen)."
-  - "Fig.5-Wert 100 kHz/200 mT/100 °C digitalisiert 308 kW/m³ vs. Tabelle ≈290 kW/m³; Fig.4-Gerade gibt 313 kW/m³."
-  - "Fig.5 bei 25 °C, 100 kHz/200 mT: digitalisiert 289 kW/m³, Tabelle dagegen ≈350 kW/m³ (Inkonsistenz im Datenblatt selbst; Produktdatenblatt E32/6/20 nennt 2.8 W/Satz bei 25 °C vs 2.6 W bei 100 °C, stützt eher die Tabelle)."
-  - "Fig.6 (komplexe Permeabilität vs f) nicht digitalisiert."
-  - "eps_r, Wärmeleitfähigkeit nicht im Materialdatenblatt angegeben."
-  - "mu_i_vs_T Wert bei 240 °C liegt im steilen Abfall oberhalb Tc (unsicher)."
+  - "Fig.4 (Pv vs B) only for T = 100 °C, frequencies 100/200/400 kHz; curve ranges noted as comments."
+  - "Fig.5 (Pv vs T) provides 25..~118 °C for 100k/200mT, 200k/100mT, 400k/50mT, 100k/100mT; 120 °C lies at the curve end (not output)."
+  - "No Pv-vs-B curves at 25/60/80 °C in the datasheet; 25/60/80 °C only via Fig.5 (4 f/B combinations)."
+  - "Fig.5 value 100 kHz/200 mT/100 °C digitised as 308 kW/m³ vs. table ≈290 kW/m³; the Fig.4 line gives 313 kW/m³."
+  - "Fig.5 at 25 °C, 100 kHz/200 mT: digitised 289 kW/m³, table instead ≈350 kW/m³ (inconsistency in the datasheet itself; the E32/6/20 product datasheet states 2.8 W/set at 25 °C vs 2.6 W at 100 °C, supporting the table rather)."
+  - "Fig.6 (complex permeability vs f) not digitised."
+  - "eps_r, thermal conductivity not given in the material datasheet."
+  - "mu_i_vs_T value at 240 °C lies in the steep drop above Tc (uncertain)."

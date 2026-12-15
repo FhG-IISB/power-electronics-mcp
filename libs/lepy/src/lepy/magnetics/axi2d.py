@@ -9,9 +9,8 @@ magnetising P only). Per case: field energy W (full model), ∫|B|²dV and ∫|H
     res = m.run(workdir, {"sc": {"P": N*1.0, "S": -N*1.0}, "mag": {"P": N*1.0}})
     L_sc = 2 * res["sc"]["W"] / 1.0**2
 
-Mesh sizes: method.mesh-sizing — round turns h_cond ≈ d/6 (≤ 0.05 % vs d/16, pq-leakage-xfmr V6), core/air coarse is fine.
-Runs Elmer through lepy.elmer (SIF check, lock, log scan). Origin: potcore-loss fem2d/axi.py (verified 2D↔3D −0.46 %), generalised
-in pq-leakage-xfmr. Elmer card: MagnetoDynamics2D axisymmetric with high μ_r → Direct/Banded (CG+ILU1 fails).
+Mesh sizes: round turns h_cond ≈ d/6 (≤ 0.05 % vs d/16), core/air coarse is fine.
+Runs Elmer through lepy.elmer (SIF check, lock, log scan). MagnetoDynamics2D axisymmetric with high μ_r → Direct/Banded (CG+ILU1 fails).
 """
 from __future__ import annotations
 import json

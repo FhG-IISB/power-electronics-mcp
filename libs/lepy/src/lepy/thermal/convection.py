@@ -1,9 +1,9 @@
-"""Convection and radiation for heat sinks and plates — temperature-dependent film coefficients (cell-thermal, 2026-11).
+"""Convection and radiation for heat sinks and plates — temperature-dependent film coefficients.
 
 All correlations evaluate air properties at the film temperature, so h depends on T (natural convection additionally on ΔT).
 Validity ranges are checked; outside them a warning is raised (`ConvectionRangeWarning`), never silently extrapolated.
 Sources (correlation error bands as published, used by the uncertainty layer):
-- Air: ideal gas, Sutherland viscosity, k(T) power law (≤ 1 % vs VDI-Wärmeatlas 0–150 °C), cp 1007 J/(kg K).
+- Air: ideal gas, Sutherland viscosity, k(T) power law (≤ 1 % vs the VDI heat atlas, 0–150 °C), cp 1007 J/(kg K).
 - Vertical parallel-plate fins, natural: Bar-Cohen & Rohsenow (1984), symmetric isothermal plates, ±~15 %.
 - Plate-fin heat sink, forced (laminar developing channel flow): Teertstra, Yovanovich, Culham (1999), ±~10–20 %.
 - Flat plates natural: Churchill–Chu (vertical), Lloyd–Moran (horizontal hot side up), Raymond 0.52 Ra^0.2 (hot side down).

@@ -1,4 +1,4 @@
-"""Switching-loss LUT from double-pulse simulations (recipe kb/recipes/ngspice/swloss_lut.py, B-011; dab-modulation 2026-11).
+"""Switching-loss LUT from double-pulse simulations (recipe kb/recipes/ngspice/swloss_lut.py,; dab-modulation 2026-11).
 
 Per device (one die), conditions fixed by the LUT run (gate drive, layout L, dead time → `conditions`):
   e_off_ch(I, V, Tj)   channel turn-off loss = E_off,pin − E_oss(V)  [J]   (C_oss energy is recovered under ZVS)
@@ -12,8 +12,8 @@ Interpolation: log-log in I and V, linear in T_j; I below the grid → e_off_ch 
 above → power-law extrapolation (V6: linear interpolation missed EPC E_off at 60 A by +35 %).
 dab_losses(res, ...) turns the gate-event records of lepy.dab.cycle_vec into switching-loss power.
 Data: SwLoss(part) loads the KB file components/semis/<part>/swloss_lut.json (IMT65R020M2H, IGT65R025D2, EPC2361; conditions
-in the file = A-005 of dab-modulation); SwLoss(part, root) the raw recipe output; export_lut() writes the KB file.
-Values carry their source (vendor model, conditions); absolute values under semi.hard-switching-reservation (A-003 of dab-modulation).
+in the file = of dab-modulation); SwLoss(part, root) the raw recipe output; export_lut() writes the KB file.
+Values carry their source (vendor model, conditions); absolute values carry a hard-switching reservation.
 """
 from __future__ import annotations
 

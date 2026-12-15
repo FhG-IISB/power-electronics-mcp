@@ -1,4 +1,4 @@
-"""Data files for LE-Atlas, the browser result viewer (kb/tools/model_viewer/index.html), format v2 — from 2026-11_potcore-loss D-010/D-011.
+"""Data files for LE-Atlas, the browser result viewer (the model viewer tool directory's index.html), format v2.
 
 Windings: name, N, conductor, homogeneous (True → excitation may be switched off in the viewer).
 Model: regions (kind core | winding | air; cores merged, every winding separate, air regions separate), windings, operating points.
@@ -59,8 +59,8 @@ def region(name, kind, ug, mu_r, fields, scalars, color, visible=True, opacity=1
                 mesh=mesh, fields=out)
 
 
-F_B = dict(key="B", name="Flussdichte B", tex="B", unit_tex=r"\mathrm{mT}", unit="mT", type="anim")
-F_J = dict(key="J", name="Stromdichte J", tex="J", unit_tex=r"\mathrm{A/mm^2}", unit="A/mm²", type="anim")
+F_B = dict(key="B", name="flux density B", tex="B", unit_tex=r"\mathrm{mT}", unit="mT", type="anim")
+F_J = dict(key="J", name="current density J", tex="J", unit_tex=r"\mathrm{A/mm^2}", unit="A/mm²", type="anim")
 
 
 def grid(ug, vec_by_w, region_of_cell, regions, bounds, h, key="B", unit_tex=r"\mathrm{mT}", fac=1.0):
@@ -96,10 +96,10 @@ def grid(ug, vec_by_w, region_of_cell, regions, bounds, h, key="B", unit_tex=r"\
 
 def write_model(out_dir, mid, title, desc, regions, windings, ops, grid=None, facts=None, date=None, kind="magnetics", geom=None):
     """One data set of the module 'magnetics' → <out_dir>/<mid>.js; returns its catalog entry (pass the entries to publish()).
-    facts: [(label, value text)] shown on the landing-page card (e.g. [("P", "6,38 kW"), ("f", "300 kHz")])."""
+    facts: [(label, value text)] shown on the landing-page card (e.g. [("P", "6.38 kW"), ("f", "300 kHz")])."""
     js = "window.registerModel(" + json.dumps(dict(format=FORMAT, id=mid, title=title, description=desc, regions=regions,
                                                     windings=windings, ops=ops, grid=grid, geom=geom), ensure_ascii=False) + ");\n"
-    Path(out_dir).mkdir(parents=True, exist_ok=True)   # first data set of a fresh view (pq40-leakage-xfmr)
+    Path(out_dir).mkdir(parents=True, exist_ok=True)   # first data set of a fresh view
     (Path(out_dir) / f"{mid}.js").write_text(js)
     e = dict(kind=kind, id=mid, title=title, description=desc, file=f"{mid}.js", size_MB=round(len(js) / 1e6, 2))
     if facts:
@@ -132,9 +132,9 @@ def write_manifest(out_dir, entries):
 
 
 def publish(view_dir, entries, title="", project="", description="", bundle=True, check=True, allow=()):
-    """THE entry point for projects: install the KB viewer framework into view_dir (index.html + app/{lib,modules}), write the
+    """THE entry point for projects: install the viewer framework into view_dir (index.html + app/{lib,modules}), write the
     catalog for the data files already written to view_dir/app/data (write_model …), build LE-Atlas.html (single file for
-    Flatpak/Snap browsers). Projects never edit viewer HTML/JS — see kb/tools/model_viewer/FORMAT.md.
+    Flatpak/Snap browsers). Projects never edit viewer HTML/JS — see the model viewer tool directory's FORMAT.md.
     check: lepy.vischeck.atlas on the landing page and every entry (headless Firefox; DOM overlaps/cut-offs, colour bars, page errors,
     build3D scene vs layer stack) → stamp view/index.html.vischeck.json; errors raise (VischeckError), allow=["ATLAS-…"] accepts one
     finding deliberately. Read the printed findings instead of taking screenshots; WebGL effects still need the user's eye."""
@@ -151,8 +151,8 @@ def publish(view_dir, entries, title="", project="", description="", bundle=True
 
 
 def install_viewer(view_dir, app="app"):
-    """Copy the KB viewer framework into a project: view/index.html + view/<app>/{lib,modules}. The template references lib/… and
-    modules/… relative to itself (runs in place in kb/tools/model_viewer); projects keep them under <app>/ → references rewritten
+    """Copy the viewer framework into a project: view/index.html + view/<app>/{lib,modules}. The template references lib/… and
+    modules/… relative to itself (runs in place in the model viewer tool directory); projects keep them under <app>/ → references rewritten
     (each asserted)."""
     import re, shutil
     from lepy import paths
@@ -174,7 +174,7 @@ def install_viewer(view_dir, app="app"):
 
 def write_bundle(view_dir, index_name="index.html", out_name="LE-Atlas.html", app="app"):
     """Single self-contained HTML: every <script src="app/…">, the KaTeX CSS (woff2 fonts as data URIs) and all data files of the
-    catalog inline. For browsers that may only read the opened file (Flatpak/Snap via document portal), potcore-loss D-013."""
+    catalog inline. For browsers that may only read the opened file (Flatpak/Snap via document portal)."""
     import re
     view_dir = Path(view_dir); app_dir = view_dir / app
     html = (view_dir / index_name).read_text()
@@ -199,6 +199,6 @@ def write_bundle(view_dir, index_name="index.html", out_name="LE-Atlas.html", ap
         return "<script>" + (view_dir / name).read_text().replace("</script", "<\\/script") + "</script>"
     html = re.sub(rf'<script src="({app}/[^"]+)"[^>]*></script>', inline, html)
     assert not re.search(r'(src|href)="(app/)?(lib|modules|data)/', html), "unresolved side file (index.html not installed via install_viewer?)"
-    html = re.sub(r"<title>([^<]*)</title>", lambda m: f"<title>{m.group(1)} (komplett)</title>", html, count=1)
+    html = re.sub(r"<title>([^<]*)</title>", lambda m: f"<title>{m.group(1)} (complete)</title>", html, count=1)
     out = view_dir / out_name; out.write_text(html)
     return out.stat().st_size / 1e6

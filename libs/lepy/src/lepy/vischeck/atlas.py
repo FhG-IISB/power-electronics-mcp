@@ -1,5 +1,5 @@
 """vischeck.atlas — check LE-Atlas pages (or any offline HTML page) in headless Firefox as TEXT instead of screenshots.
-Origin: 2026-11_visual-checks stage 4 (corpus: cut start button, axis titles over a tick, colour bar with only its maximum, map almost white,
+Checks (from the original test corpus: cut start button, axis titles over a tick, colour bar with only its maximum, map almost white,
 ',0' on integers in the sweep tab, inline-comment JS error, vias twice the board thickness). Needs firefox + marionette-driver
 (uv add --dev marionette-driver); without them the check reports ATLAS-UNCHECKED (warn) and does not fail.
 Checks: page error (#loading), overlapping texts (DOM text ranges + ECharts canvas texts via zrender, confirmed with elementFromPoint),
@@ -86,7 +86,7 @@ for (const c of document.querySelectorAll('canvas')) { if (!visEl(c) || c.width 
   const top = painted ? Math.max(...bins.values()) / painted : 0, samples = Math.ceil(d.length / 4 / step);
   out.canv.push({path: path(c), w: c.width, h: c.height, painted, top, cover: painted / samples}); }
 const ld = document.getElementById('loading');
-if (ld && visEl(ld) && /^(Fehler|Datei|Error)/.test(ld.textContent.trim())) out.err = ld.textContent.trim().slice(0, 300);
+if (ld && visEl(ld) && /^(Error|File)/.test(ld.textContent.trim())) out.err = ld.textContent.trim().slice(0, 300);
 let chartNo = -1;
 if (window.echarts) for (const dom of document.querySelectorAll('[_echarts_instance_]')) { chartNo++; if (!visEl(dom)) continue;
   const inst = echarts.getInstanceByDom(dom); if (!inst) continue; const o = dom.getBoundingClientRect();
@@ -258,7 +258,7 @@ def _check_loaded(b, rep, where):
                 rep.add("ATLAS-SCENE-STACK", f"{len(bad)} {o['kind']} object(s) leave the layer stack z {z0:.4g}…{z1:.4g}, e.g. '{o['key']}' "
                         f"z {o['box'][2]:.4g}…{o['box'][5]:.4g}", where)
         good = [o for o in objs if not o["bad"]]
-        if good:                                          # user rule 2026-11-26: model centred at the origin in x/y
+        if good:                                          # the model must be centred at the origin in x/y
             import numpy as np
             B = np.array([o["box"] for o in good], float)
             lo, hi = B[:, :2].min(0), B[:, 3:5].max(0)
@@ -349,7 +349,7 @@ def check_atlas(view_dir, index="index.html", routes=None, name=None):
             ready = READY.get(kind, generic) if kind else "document.readyState === 'complete' && document.body.innerText.length > 0"
             sub = Report("atlas", r)
             try:
-                b.goto(_url(page, r), f"({ready}) || (document.getElementById('loading') && /^(Fehler|Datei)/.test(document.getElementById('loading').textContent.trim()))",
+                b.goto(_url(page, r), f"({ready}) || (document.getElementById('loading') && /^(Error|File)/.test(document.getElementById('loading').textContent.trim()))",
                        timeout=R.ATLAS["timeout_s"])
                 time.sleep(0.8)
                 _check_loaded(b, sub, r or "landing")

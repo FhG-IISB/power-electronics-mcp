@@ -1,25 +1,24 @@
-"""ZVS-Umladung als Anfangswertproblem (D-051) statt Ladungsbilanz mit konstantem Strom.
+"""ZVS transition as an initial-value problem instead of a charge balance with constant current.
 
-Während der Totzeit lädt der Strom in L_σ die Ausgangskapazitäten der umschaltenden Zweige um. Gleichzeitig ändert sich
-der Strom, weil an L_σ die Differenz der Brückenspannungen liegt:
-    L_σ · di/dt = u − w          (u: HV-Brückenspannung, w = n·v_S, beide primärbezogen)
-HV-Seite schaltet:  du/dt = −m · i / C_Zweig(v)         (m = 1 oder 2 gleichzeitig schaltende Zweige)
-LV-Seite schaltet:  dv_S/dt = +m · n · i / C_Zweig,LV(v)
-C_Zweig(v) = k · (C_oss(v) + C_oss(V − v)) für k parallele Bauteile je Position (Eigenmodell-C(v), ladungstreu).
-Die Umladung ist abgeschlossen, wenn die Brückenspannung ihren Zielwert erreicht; kehrt der Strom vorher um, bleibt
-sie stehen bzw. schwingt zurück. Ergebnis: Restspannung je Zweig beim Einschalten (bezogen auf die Zweigspannung).
-Gültig, solange die Partner-Brücke während der Umladung geklemmt ist; im Dead-Band (Phasenshift ≲ Totzeit + Verzögerungen,
-beide Brücken gleichzeitig in Totzeit) ist die Einzel-Flanken-Analyse ungültig → periodisches Modell `lepy.dab.cycle[_vec]`
-(dab.sps-zvs-load-limit).
+During the dead time the current in L_σ charges the output capacitances of the switching legs. At the same time the
+current changes because the difference of the bridge voltages appears across L_σ:
+    L_σ · di/dt = u − w          (u: HV bridge voltage, w = n·v_S, both referred to the primary)
+HV side switches:  du/dt = −m · i / C_leg(v)         (m = 1 or 2 simultaneously switching legs)
+LV side switches:  dv_S/dt = +m · n · i / C_leg,LV(v)
+C_leg(v) = k · (C_oss(v) + C_oss(V − v)) for k parallel devices per position (device model C(v), charge-conserving).
+The transition is complete when the bridge voltage reaches its target; if the current reverses first, the transition
+stalls or swings back. Result: residual voltage per leg at turn-on (referred to the leg voltage).
+Valid while the partner bridge is clamped during the transition; in the dead-band (phase shift ≲ dead time + delays,
+both bridges in dead time simultaneously) the single-edge analysis is invalid → periodic model `lepy.dab.cycle[_vec]`.
 """
 import numpy as np
 from .analytic import waveform, bridge_events
 
 
 def transition(i0, L, side, u0, u1, w_or_u, V, Cleg, n=1.0, m=1, t_dead=200e-9, dt=0.05e-9):
-    """Eine Flanke integrieren. side 'HV': u läuft u0→u1, w fest. side 'LV': v_S läuft u0→u1 (LV-Werte), u fest.
-    Rückgabe: (Restspannung je Zweig / V, Umladezeit oder None, Strom am Ende)."""
-    i = i0; x = u0; t = 0.0; sgn = np.sign(u1 - u0); span = abs(u1 - u0) / m     # Spannungshub je Zweig
+    """Integrate one edge. side 'HV': u runs u0→u1, w fixed. side 'LV': v_S runs u0→u1 (LV values), u fixed.
+    Returns: (residual voltage per leg / V, transition time or None, current at the end)."""
+    i = i0; x = u0; t = 0.0; sgn = np.sign(u1 - u0); span = abs(u1 - u0) / m     # voltage swing per leg
     t_done = None
     while t < t_dead:
         vleg = np.clip(abs(x - u0) / m, 0, V)
@@ -28,20 +27,20 @@ def transition(i0, L, side, u0, u1, w_or_u, V, Cleg, n=1.0, m=1, t_dead=200e-9, 
             dx = -m * i / C; di = (x - w_or_u) / L
         else:
             dx = m * n * i / C; di = (w_or_u - n * x) / L
-        if t_done is not None:                       # Zweig klemmt (Kanal/Rückwärtsleitung), Strom ändert sich weiter
+        if t_done is not None:                       # leg clamps (channel/reverse conduction), current keeps changing
             i += di * dt; t += dt; continue
         x += dx * dt; i += di * dt; t += dt
-        if (x - u1) * sgn >= 0:                      # Zielspannung erreicht → ZVS
+        if (x - u1) * sgn >= 0:                      # target voltage reached → ZVS
             x = u1; t_done = t
-        if (x - u0) * sgn < 0: x = u0                # nicht unter den Startwert (Rückwärtsleitung des alten Schalters)
+        if (x - u0) * sgn < 0: x = u0                # not below the start value (reverse conduction of the old switch)
     rest = 0.0 if t_done is not None else abs(u1 - x) / m / V
     return float(rest), t_done, float(i)
 
 
 def edges(V1, V2, n, L, f, a1, a2, phi, dev_hv, dev_lv, kh, kl, dead, t_off=(0.0, 0.0), t_on=0.0):
-    """t_off: Ausschaltverzögerung (HV, LV) vom Befehl bis zum Beginn der Umladung; t_on: Zeit vom Einschaltbefehl bis zur Leitung.
-    Alle Flanken einer Periode mit Restspannung nach dem Anfangswertproblem und nach der Ladungsbilanz (konstanter Strom).
-    dead: dict wie in spice/dab_sys.py (Totzeit je Zweig und Flanke, s)."""
+    """t_off: turn-off delay (HV, LV) from the command to the start of the transition; t_on: time from the turn-on command to conduction.
+    All edges of one period with residual voltage from the initial-value problem and from the charge balance (constant current).
+    dead: dict of dead time per leg and edge, s."""
     wf = waveform(V1, V2, n, L, f, a1, a2, phi); ev = bridge_events(a1, a2, phi)
     th, ii = wf["theta"], wf["i"]; T = 1 / f
     i_at = lambda t: float(np.interp(t % (2 * np.pi), th, ii))
@@ -53,7 +52,7 @@ def edges(V1, V2, n, L, f, a1, a2, phi, dev_hv, dev_lv, kh, kl, dead, t_off=(0.0
     def u_of(t):  return V1 * (state("A", t) - state("B", t))
     def w_of(t):  return V2 * (state("C", t) - state("D", t))
     out = []
-    # gleichzeitige Ereignisse zusammenfassen
+    # group simultaneous events
     groups = {}
     for leg, (r, fl) in ev.items():
         for e, t_ in (("r", r), ("f", fl)):
@@ -66,7 +65,7 @@ def edges(V1, V2, n, L, f, a1, a2, phi, dev_hv, dev_lv, kh, kl, dead, t_off=(0.0
             if side == "HV":
                 u0, u1 = u_of(t_ - eps), u_of(t_ + eps); w = n * w_of(t_)
                 td = min(dead[l + e] for l, e in legs) + t_on - t_off[0]
-                i_s = i_at(t_) + (u0 - w) / L * t_off[0]            # Strom läuft bis zum Beginn der Umladung weiter
+                i_s = i_at(t_) + (u0 - w) / L * t_off[0]            # current keeps flowing until the transition starts
                 rest, ttr, _ = transition(i_s, L, "HV", u0, u1, w, V1, CH, n, m, max(td, 0))
                 Q = 2 * kh * dev_hv.coss.Q(V1); rest_q = max(0.0, 1 - abs(i_at(t_)) * td / Q) if np.sign(-i_at(t_)) == np.sign(u1 - u0) else 1.0
             else:

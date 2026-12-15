@@ -2,7 +2,7 @@ part: IMT65R020M2H
 manufacturer: Infineon
 technology: SiC-MOSFET
 family: "CoolSiC MOSFET 650 V G2"
-package: "PG-HSOF-8 (TOLL), Kelvin-Source"
+package: "PG-HSOF-8 (TOLL), Kelvin source"
 side: HV
 datasheet_revision: "Rev. 2.1, 2025-01-16"
 ratings:
@@ -11,8 +11,8 @@ ratings:
   I_D_100C: 74
   I_DM: 294                    # T_C = 25 °C, V_GS = 18 V
   Tj_max_C: 175
-  V_GS_max: 23                 # statisch; transient 25 V (tp <= 500 ns, D <= 1 %)
-  V_GS_min: -7                 # statisch; transient -10 V
+  V_GS_max: 23                 # static; transient 25 V (tp <= 500 ns, D <= 1 %)
+  V_GS_min: -7                 # static; transient -10 V
   P_tot_25C: 440
   E_AS: 0.272
   dv_dt_max: 200.0e+9
@@ -59,7 +59,7 @@ output_charge:
   C_o_er: 183.0e-12            # V_DS = 0..400 V
   C_o_tr: 271.0e-12            # V_DS = 0..400 V
   Q_rr: null
-  Q_fr: {at_1000A_per_us: 110.0e-9, at_4000A_per_us: 184.0e-9, note: "MOSFET forward recovery charge inkl. Qoss, V_DD = 400 V, I_S = 46.9 A"}
+  Q_fr: {at_1000A_per_us: 110.0e-9, at_4000A_per_us: 184.0e-9, note: "MOSFET forward recovery charge incl. Qoss, V_DD = 400 V, I_S = 46.9 A"}
   t_fr: {at_1000A_per_us: 18.0e-9, at_4000A_per_us: 13.2e-9}
   I_frm: {at_1000A_per_us: 12.2, at_4000A_per_us: 28}
   Q_oss_at:                    # Diagram 17
@@ -69,20 +69,20 @@ output_charge:
     digitized: true
     points: [[0, 0], [50, 0.6e-6], [100, 1.8e-6], [150, 3.2e-6], [200, 5.0e-6], [250, 7.0e-6], [300, 9.3e-6], [350, 11.9e-6], [400, 14.7e-6], [450, 17.8e-6], [500, 21.2e-6], [550, 25.0e-6], [600, 29.3e-6], [650, 34.2e-6]]
 switching_losses:
-  conditions: "V_DD = 400 V, V_GS = 0/18 V, I_D = 46.9 A, R_G,ext = 1.8 Ohm (TO-263-7-Messung, 4-Pin)"
+  conditions: "V_DD = 400 V, V_GS = 0/18 V, I_D = 46.9 A, R_G,ext = 1.8 Ohm (TO-263-7 measurement, 4-pin)"
   E_on: 59.0e-6
   E_off: 64.0e-6
   E_tot: 123.0e-6
 third_quadrant:
-  V_SD_typ: 4.3                # V_GS = 0 V, I_S = 46.9 A, 25 °C (Body-Diode)
-  conditions: "V_GS = 0 V, Tj = 25 °C (Body-Diode)"
+  V_SD_typ: 4.3                # V_GS = 0 V, I_S = 46.9 A, 25 °C (body diode)
+  conditions: "V_GS = 0 V, Tj = 25 °C (body diode)"
   curve:                       # Diagram 11, 25 °C, [I_SD, V_SD]
     digitized: true
     points: [[0.1, 2.0], [1, 2.6], [10, 3.5], [46.9, 4.3], [100, 5.3], [200, 6.6], [300, 7.7]]
   curve_175C:                  # Diagram 11, 175 °C
     digitized: true
     points: [[0.1, 1.7], [1, 2.3], [10, 3.0], [100, 4.7], [300, 6.9]]
-  curve_VGS18_25C:             # Diagram 12, Kanal-Rueckwaertsleitung V_GS = 18 V
+  curve_VGS18_25C:             # Diagram 12, channel reverse conduction V_GS = 18 V
     digitized: true
     points: [[10, 0.25], [50, 0.95], [100, 1.7], [200, 3.0], [300, 4.2]]
   I_S_DC_VGS0: 72
@@ -95,17 +95,16 @@ spice_model:
   url: "https://www.infineon.com/part/IMT65R020M2H"
   local_path: null
   levels: [L1, L3]
-  format: "PSpice (Infineon CoolSiC-Bibliothek, getestet mit SIMetrix)"
+  format: "PSpice (Infineon CoolSiC library, tested with SIMetrix)"
   notes: >-
-    Download nicht automatisierbar: Produktseite laedt Dokumentliste per JavaScript, curl erhaelt AWS-WAF-Challenge;
-    exakte Datei-URL nicht ermittelbar. Levels nach Infineon-Konvention fuer CoolSiC (L1 Basis, L3 thermisch) – nicht verifiziert.
-    Siehe vendor/DOWNLOADS.md.
+    Download cannot be automated: the product page loads the document list via JavaScript, curl gets an AWS-WAF
+    challenge; exact file URL not determinable. Levels per Infineon convention for CoolSiC (L1 base, L3 thermal) – not verified.
 source:
   - {doc: infineon-imt65r020m2h-datasheet-en.pdf, url: "https://www.infineon.com/assets/row/public/documents/24/49/infineon-imt65r020m2h-datasheet-en.pdf", page: 3, table: "Table 2 Maximum ratings"}
   - {doc: infineon-imt65r020m2h-datasheet-en.pdf, page: 4, table: "Table 3 Thermal"}
   - {doc: infineon-imt65r020m2h-datasheet-en.pdf, page: 5, table: "Table 4 Operating range"}
   - {doc: infineon-imt65r020m2h-datasheet-en.pdf, page: 6, table: "Table 5 Static, Table 6 Dynamic"}
-  - {doc: infineon-imt65r020m2h-datasheet-en.pdf, page: 7, table: "Table 6 (Schaltverluste)"}
+  - {doc: infineon-imt65r020m2h-datasheet-en.pdf, page: 7, table: "Table 6 (switching losses)"}
   - {doc: infineon-imt65r020m2h-datasheet-en.pdf, page: 7, table: "Table 7 Gate charge, Table 8 Reverse diode"}
   - {doc: infineon-imt65r020m2h-datasheet-en.pdf, page: 9, figure: "Diagram 8"}
   - {doc: infineon-imt65r020m2h-datasheet-en.pdf, page: 10, figure: "Diagram 11, 12"}
@@ -113,8 +112,8 @@ source:
   - {doc: infineon-imt65r020m2h-datasheet-en.pdf, page: 12, figure: "Diagram 17"}
   - {doc: infineon-imt65r020m2h-datasheet-en.pdf, page: 14, figure: "Package outline PG-HSOF-8"}
 extraction_notes: >-
-  Lokale Datei: vendor/raw/infineon/IMT65R020M2H/infineon-imt65r020m2h-datasheet-en.pdf (per WebFetch geladen; curl bekam AWS-WAF-Challenge).
-  Die gewuenschten Typen IMT65R022M2H/033M2H/048M2H existieren nicht; TOLL-G2-Reihe 20/40/50 mOhm gewaehlt (030M2H: 404).
-  Q_rr nicht angegeben, stattdessen Q_fr (forward recovery, inkl. Q_oss). R_th_ja nicht angegeben.
-  Keine Gehaeuse-Parasitics angegeben. Kapazitaeten bei f = 250 kHz gemessen.
-  E_oss-Plausibilitaet: 0.5*C_o_er*(400 V)^2 = 14.6 µJ passt.
+  Local file (loaded via WebFetch; curl hit an AWS-WAF challenge).
+  The requested types IMT65R022M2H/033M2H/048M2H do not exist; TOLL-G2 series 20/40/50 mOhm chosen (030M2H: 404).
+  Q_rr not specified; Q_fr (forward recovery, incl. Q_oss) given instead. R_th_ja not specified.
+  No package parasitics given. Capacitances measured at f = 250 kHz.
+  E_oss plausibility: 0.5*C_o_er*(400 V)^2 = 14.6 µJ checks out.

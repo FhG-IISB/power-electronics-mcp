@@ -5,8 +5,8 @@ capacitive turn-on energy. Model-independent: the caller passes the command sign
 `guard` = time before the nominal command at which the device model starts to conduct by itself:
     vendor/physical gate drive: 0 (gate delay keeps the channel off at the command);
     smooth/ideal conductance switch with tanh edge width t_e: ≈ 2.5·t_e (conductance ≈ 2e-5 of full) (else the probe sits where the switch has already discharged C_oss
-    itself → false "ZVS", or mid-swing → false "hard"; pq40-leakage-xfmr D-012).
-Definitions (pq40-leakage-xfmr, 2026-11-22):
+    itself → false "ZVS", or mid-swing → false "hard").
+Definitions:
     t_on   nominal turn-on command of the switch (rising crossing of cmd at 0.5·(lo+hi));   t_probe = t_on − guard
     t_off  last falling command of the complementary switch of the same leg before t_on (start of the dead time)
     v_res  |v_ds| at the last sample before t_probe (left value; v_ds collapses right after turn-on) — residual voltage

@@ -1,4 +1,4 @@
-"""Automatic physics gates for Elmer 3D/2D magnetics (B-042, modeling.elmer-mag-silent-core-error).
+"""Automatic physics gates for Elmer 3D/2D magnetics.
 
 Catches silent unphysical solutions (such as circulating flux in high-μr cores where an iterative solver
 reports 'converged' because the 1/μr-scaled core block contributes little to the global residual):
@@ -382,7 +382,7 @@ def check_jfix_core_leakage(
     core_bodies: Iterable[str] = ("core",),
     max_b_leak_ratio: float = 0.05,
 ) -> tuple[GateResult, dict]:
-    """Detect spurious Jfix leakage current (-∇φ_fix) inside high-μr core bodies (modeling.elmer-mag-silent-core-error).
+    """Detect spurious Jfix leakage current (-∇φ_fix) inside high-μr core bodies.
 
     Estimates the spurious magnetic flux density B_leak ~ μ0 * μr * |∇jfix|_med * L_char inside the core
     relative to the core's median |B|. Fails if B_leak / B_core_med > max_b_leak_ratio.

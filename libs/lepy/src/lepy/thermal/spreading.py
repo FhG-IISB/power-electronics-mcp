@@ -1,5 +1,5 @@
 """Multilayer rectangular flux channel — mean temperature excess of rectangular heat sources on a layered plate with a
-convective (or effective-fin) bottom, adiabatic sides (cell-thermal, 2026-11; verified in verification/ V0.3, V0.3b).
+convective (or effective-fin) bottom, adiabatic sides (verified in verification/ V0.3, V0.3b).
 
 Generalises Muzychka, Culham & Yovanovich (2003), J. Electron. Packag. 125:178–185 (eccentric source, Eqs. 16–30) to
 N layers (orthotropic k_xy/k_z, contact resistances) through thermal quadrupoles: for each Fourier mode ζ the stack

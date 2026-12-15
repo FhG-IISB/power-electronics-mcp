@@ -1,4 +1,4 @@
-"""Electro-thermal fixed point: losses depend on temperature, temperature on losses (cell-thermal stage 5).
+"""Electro-thermal fixed point: losses depend on temperature, temperature on losses.
 
     res = loop(thermal, losses, T0={"hs": 80, "ls": 80}, tol=0.2)
     thermal(P: dict) -> dict of temperatures (must contain the keys losses() reads, e.g. T_j per switch, T_cu)

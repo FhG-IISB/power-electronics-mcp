@@ -87,7 +87,7 @@ def elmer_lock(wait: float = 0.0):
         except BlockingIOError:
             if time.time() - t0 >= wait:
                 f.seek(0)
-                raise ElmerBusy(f"another Elmer job holds {f.name}: {f.read().strip()} — one Elmer job at a time (tool.elmer)")
+                raise ElmerBusy(f"another Elmer job holds {f.name}: {f.read().strip()} — one Elmer job at a time the Elmer runner")
             time.sleep(2.0)
     try:
         f.truncate(0); f.write(f"pid {os.getpid()} cwd {os.getcwd()}\n"); f.flush()

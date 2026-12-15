@@ -1,15 +1,13 @@
-# Origin: 2026-11_fft-peec/src/peec/kernels.py (after archiving: archive/2026-11_fft-peec/src/peec/kernels.py); KB package lepy.layout.peec (fft-peec stage 5)
-"""PEEC kernels — partial mutual inductance of parallel axis-aligned bars, vectorised (PREWORK for the FFT-PEEC project, B-014)
-Purpose: near field exact (Hoer–Love via lepy.layout.partial), far field filament formula + Gauss–Legendre over the cross sections
-Tools: numpy, mpmath (lepy.layout.partial)
-Verified: vs exact Hoer–Love for h = 0.1 mm cells (35/70 µm, 0.5 mm thick): n = 4 error ≤ 1e-4 from offset (1,1)/(2,2) (check_kernel.py)
-Runtime: far formula ~µs per offset and quadrature point; exact ~0.1 s per pair (mpmath)
-Limits: parallel bars only (x–y coupling is zero); exact near zone radius 2 cells required (see spec model.fft-peec-spec)
-Origin: archive/2026-11_switchcell-bot/src/peec/kernels.py (via kb/recipes/peec/kernels.py)
+"""PEEC kernels — partial mutual inductance of parallel axis-aligned bars, vectorised.
+
+Near field: exact Hoer–Love (via lepy.layout.partial, mpmath). Far field: filament formula + Gauss–Legendre over the cross sections.
+Runtime: far formula ~µs per offset and quadrature point; exact ~0.1 s per pair (mpmath).
+Limits: parallel bars only (x–y coupling is zero); exact near zone radius 2 cells required.
+
 Partial mutual inductance between two parallel, axis-aligned bars (current along the bars' common axis), vectorised.
 Near field: exact Hoer–Love (lepy.layout.partial, mpmath). Far field: filament formula, Gauss–Legendre quadrature over both cross
 sections (uniform current). Coordinates in a frame where the current runs along u; the transverse axes are (a, b).
-Units SI. Accuracy of the far formula vs exact: see tools/check_peec_kernel.py (switch radius chosen from it)."""
+Units SI. Accuracy of the far formula vs exact: see the kernel check tool (switch radius chosen from it)."""
 from __future__ import annotations
 
 import numpy as np

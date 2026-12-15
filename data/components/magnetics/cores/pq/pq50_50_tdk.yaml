@@ -6,7 +6,7 @@
 
 name: "PQ 50/50 TDK"   # read by lepy PQCore.from_yaml
 source:
-  file: vendor/incoming/tdk/pq_50_50.pdf
+  file: null
   title: "Ferrites and accessories - PQ 50/50 - Core and accessories"
   series_type: "B65981A (core), B65982E (coil former)"
   date: "October 2022 (page footer 10/22)"

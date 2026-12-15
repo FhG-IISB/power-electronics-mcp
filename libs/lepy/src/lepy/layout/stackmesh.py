@@ -42,7 +42,7 @@ def _xy_mesh(boxes, dom, h_edge, h_max, grow, threads=1):
     gmsh.initialize()
     try:
         gmsh.option.setNumber("General.Terminal", 0)
-        # threads > 1 makes the 2D mesh NON-deterministic (same input → 579 510 vs 581 014 nodes, switchcell-bot 2026-11-22);
+        # threads > 1 makes the 2D mesh NON-deterministic (same input → 579 510 vs 581 014 nodes);
         # 1 thread is deterministic and the xy mesh takes only seconds → default 1 (resumable runs need the identical mesh)
         gmsh.option.setNumber("General.NumThreads", threads)
         o = gmsh.model.occ
@@ -62,7 +62,7 @@ def _xy_mesh(boxes, dom, h_edge, h_max, grow, threads=1):
         fields = []
         curves_all = [c for _, c in gmsh.model.getEntities(1)]
         hs = sorted({b.h or h_edge for b in boxes}) or [h_edge]
-        # curve end points from the boundary vertices (exact) — OCC bounding boxes are padded (tool.gmsh pitfall)
+        # curve end points from the boundary vertices (exact) — OCC bounding boxes are padded (a known gmsh pitfall)
         ends = {}
         for c in curves_all:
             pts = gmsh.model.getBoundary([(1, c)], oriented=False)
@@ -175,7 +175,7 @@ def build(boxes: list[Box], domain, mdir, h_edge: float, h_max: float, dz_max: f
         inz = (zc > b.z0) & (zc < b.z1)
         lab[np.ix_(inz, inxy)] = bid_of[b.name]
     # holes: bodies removed from the mesh (cavity); their faces to kept bodies become ONE-parent boundaries "<kept>|<hole>"
-    # (Elmer WhitneyAV: potential Dirichlet on two-parent interior interfaces drives no current — tool.elmer pitfall)
+    # (Elmer WhitneyAV: potential Dirichlet on two-parent interior interfaces drives no current — a known Elmer pitfall)
     hid = {bid_of[h] for h in holes}
     keep = ~np.isin(lab, list(hid)) if hid else np.ones_like(lab, bool)
     enew = np.zeros((nl, ne2), int); enew[keep] = np.arange(1, int(keep.sum()) + 1)

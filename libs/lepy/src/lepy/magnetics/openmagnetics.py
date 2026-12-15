@@ -1,7 +1,6 @@
 """OpenMagnetics (PyOpenMagnetics 1.7.41, MIT code / Apache-2.0 data) wrapper: build and wind a two-winding transformer (any shape/bobbin), read back the turn
-envelopes (→ identical geometry for Elmer), leakage inductance, custom litz. tool.openmagnetics.
-Origin: pq-leakage-xfmr src/xfmr/om.py (verified V2: L_σ vs Elmer discrete turns ≤ 0.6 % layer, +3.7 % chamber).
-Recipe (found 2026-11-20/21, see RETRO TOOL lines): bobbin as dict with windingWindows[0].sectionsOrientation = overlapping|contiguous
+envelopes (→ identical geometry for Elmer), leakage inductance, custom litz.
+Recipe: bobbin as dict with windingWindows[0].sectionsOrientation = overlapping|contiguous
 (do NOT set sectionsAlignment → EngineError 'stoi'). set_intersection_insulation has NO effect (P–S gap stays 0.03 mm) → the P–S distance
 (layer spacer, chamber wall) is set by shifting the S turns in the wound JSON (shift()); OM leakage follows the turn coordinates."""
 from __future__ import annotations
@@ -9,7 +8,7 @@ import copy, functools
 import PyOpenMagnetics as PyOM
 from .axi2d import Rect
 
-T_INS = {"layer": (0.05e-3, 2), "chamber": (1.0e-3, 1)}      # A-004: 2 × 0.05 mm tape / 1 mm wall
+T_INS = {"layer": (0.05e-3, 2), "chamber": (1.0e-3, 1)}      # 2 × 0.05 mm tape / 1 mm wall
 
 
 SHAPE, BOBBIN = "PQ 50/50", "Bobbin PQ 50/50"
@@ -31,7 +30,7 @@ def _load(bobbin=None):
 
 def bobbin_window(name: str, r0: float, r1: float, height: float) -> dict:
     """OM bobbin with the winding window set to the vendor drawing (r0…r1 radial, height centred on z = 0), e.g. TDK coil former
-    B65884E for PQ 40/40: OM's 'Bobbin PQ 40/40' is generic (height 26.8 vs 25.4 mm drawn; pq40-leakage-xfmr)."""
+    B65884E for PQ 40/40: OM's 'Bobbin PQ 40/40' is generic (height 26.8 vs 25.4 mm drawn)."""
     b = copy.deepcopy(_load(name))
     ww = b["processedDescription"]["windingWindows"][0]
     ww["width"], ww["height"], ww["coordinates"] = r1 - r0, height, [0.5 * (r0 + r1), 0.0] + list(ww["coordinates"][2:])
@@ -41,7 +40,7 @@ def bobbin_window(name: str, r0: float, r1: float, height: float) -> dict:
 
 
 def with_pitch(wire, factor: float) -> dict:
-    """Wire dict with the outer diameter scaled by `factor` → OM places turns at pitch = factor × Ø (B-008: winding tolerance, bulge).
+    """Wire dict with the outer diameter scaled by `factor` → OM places turns at pitch = factor × Ø (winding tolerance, bulge).
     Use the returned wire ONLY for winding/placement; losses with the true bundle (bare Ø, strands)."""
     _db()
     w = copy.deepcopy(PyOM.find_wire_by_name(wire) if isinstance(wire, str) else wire)

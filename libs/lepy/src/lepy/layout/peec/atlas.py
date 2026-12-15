@@ -1,6 +1,5 @@
-# Origin: 2026-11_fft-peec/src/peec/atlas.py (after archiving: archive/2026-11_fft-peec/src/peec/atlas.py); KB package lepy.layout.peec (fft-peec stage 5)
-"""PEEC switch-cell result → LE-Atlas switchcell data set (same format as the Elmer data sets of switchcell-bot → side-by-side viewing).
-Purpose: SPEC §7 deliverable; 3D decoration (stack, board, part models, mask) copied from the Elmer data set of the same geometry
+"""PEEC switch-cell result → LE-Atlas switchcell data set (same format as the Elmer data sets, for side-by-side viewing).
+Purpose: spec §7 deliverable; 3D decoration (stack, board, part models, mask) copied from the Elmer data set of the same geometry
 Tools: lepy.viz.switchcell.write_switchcell, peec.fields
 Limits: layer J per voxel (two triangles per 0.1 mm voxel, full resolution); no component-body field (bodies) for PEEC yet."""
 from __future__ import annotations

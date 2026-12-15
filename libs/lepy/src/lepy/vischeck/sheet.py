@@ -1,6 +1,5 @@
 """vischeck.sheet — the ONE standard picture of a geometry/mesh, rendered only after the vischeck geometry checks passed.
-Origin: 2026-11_visual-checks stage 3 (render iterations in the archive: wrong camera → empty images, depth peeling hid the solder mask,
-wedge-only renders faked a bore, pale colours on white). Fixed views (iso, top, front, side), parallel projection, camera fitted per view,
+Fixed views (iso, top, front, side), parallel projection, camera fitted per view,
 all cell types, no depth peeling, contrast-checked palette, legend + size text; self-check of every view (empty / tiny) as TEXT.
 Use:
   rep = vg.check_assembly(parts); vs.sheet(parts, "fig/assembly_sheet.png", check=rep, title="F4")   # refuses if rep has errors

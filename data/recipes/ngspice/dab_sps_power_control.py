@@ -1,19 +1,18 @@
 """DAB (SPS, n = 1) in ngspice with in-model power control, DC-bias (flux balance) loop and the transformer as R_ac ladders + L_σ + L_m
 Purpose: closed-loop DAB operating points (φ set by an XSPICE/B-source controller on the mean output current) with winding loss, core-loss
   input (magnetising voltage) and a ZVS check; FAST mode (switch="smooth") for design loops, vendor CoolSiC models for switching detail.
-Tools: ngspice 47 (tools/_setup/ngspice wrapper), Infineon CoolSiC G2 vendor lib (patched) or the smooth switch, lepy.magnetics.rac_ladder.
-Verified: pq40-leakage-xfmr D-012 — fast mode (switch="smooth", edge=2e-9, ic_mag, tau_ctrl=10, dc_loop, reltol=1e-4, 100 periods):
+Tools: ngspice 47, Infineon CoolSiC G2 vendor lib (patched) or the smooth switch, lepy.magnetics.rac_ladder.
+Verified: fast mode (switch="smooth", edge=2e-9, ic_mag, tau_ctrl=10, dc_loop, reltol=1e-4, 100 periods):
   1–3 s per point, P per period ±0.06 %, mean(i1) 0.01 A, P_out = P_set ±0.02 %, P/I_rms/φ ±0.05 % vs reltol 1e-4/T/1000/150 periods;
   vendor model with the same settings 600–1100 s, P per period ±1.5…5.7 % after 100 periods, P_out within 0.3 % of the fast model.
-  Earlier (pq-leakage-xfmr S5-0): fixed φ vs analytic SPS P 5997/6000 W.
+  Earlier: fixed φ vs analytic SPS P 5997/6000 W.
 Runtime: fast 1–3 s per point (500–700 steps/period); vendor ≈ 6 s per period (≈ 2000 steps/period, 70 % within ±100 ns of the edges).
 Limits: ideal n = 1 coupling (E/F), magnetising current in L_m only, no layout/loop L; fast mode: switch losses = conduction + C_oss
-  charge only (partial/hard switching → B-011 double-pulse LUT), linear C_oss (charge-equivalent at 400 V); vendor mode not in steady
+  charge only (partial/hard switching → double-pulse LUT), linear C_oss (charge-equivalent at 400 V); vendor mode not in steady
   state within 100 periods; for winding loss prefer FFT(i)·R(f).
-Origin: pq40-leakage-xfmr spice/dab_spice.py (← pq-leakage-xfmr src/xfmr/spice.py)
 
 Netlist: bridges 2 × 4 switches; gate windows as smooth tanh functions of time and the controlled phase V(phi) (secondary), vendor mode via
-adc/dac bridges (tool.ngspice.xspice-gate) and −3/+18 V gate drive. Controller: integrator on the low-passed output current, gain from the
+adc/dac bridges and −3/+18 V gate drive. Controller: integrator on the low-passed output current, gain from the
 design (tau_ctrl) stored in the capacitor (a large B-source gain broke the initial timepoint). DC loop: P controller on the low-passed L_m
 current → duty asymmetry of leg a of BOTH bridges (same sense: moves only mean(v_m), not the voltage across L_σ). Start: uic with analytic
 initial currents (ic_mag: L_m at −ΔI_m/2), ramped sources (2 µs; this ramp is what leaves an i_m offset → dc_loop), gear.
@@ -31,7 +30,7 @@ from lepy.magnetics.rac_ladder import Ladder
 
 LIB = paths.kb_root() / "components/semis/_vendor_libs/infineon_coolsic_650v_g2/patched/coolsic_g2_650v_ngspice.lib"
 DEV = "IMT65R020M2H_L1"
-FAST = dict(switch="smooth", edge=2e-9, ic_mag=True, tau_ctrl=10.0, dc_loop=True, reltol=1e-4)   # D-012 preset: Case(**…, **FAST, n_per=100)
+FAST = dict(switch="smooth", edge=2e-9, ic_mag=True, tau_ctrl=10.0, dc_loop=True, reltol=1e-4)   # fast-mode preset: Case(**…, **FAST, n_per=100)
 V = 400.0
 
 
@@ -56,8 +55,8 @@ class Case:
     tau_ctrl: float = 0.0     # > 0: integrator gain from the design, closed-loop time constant tau_ctrl periods (0: fixed Ki)
     edge: float = 10e-9       # gate-window edge width; smooth switch: 2 ns so that the ZVS probe (1e-4 conductance) sits at the dead-time end
     switch: str = "vendor"    # "ideal": S switch R_on + linear C_oss (charge-equivalent at 400 V) + SiC body diode — no ps edge steps
-    r_on: float = 0.024       #   IMT65R020M2H: 18 mΩ at 25 °C (Kelvin) × 1.3 at T_j ≈ 100 °C (A-013)
-    c_oss: float = 271e-12    #   Q_oss(400 V) = 108 nC from the vendor model (spice/coss/coss.cir) → Co(tr) = 271 pF
+    r_on: float = 0.024       #   IMT65R020M2H: 18 mΩ at 25 °C (Kelvin) × 1.3 at T_j ≈ 100 °C
+    c_oss: float = 271e-12    #   Q_oss(400 V) = 108 nC from the vendor model → Co(tr) = 271 pF
     Ki: float = 200.0         # integrator gain rad/(A·s) (recipe value for 500 kHz; scaled with f below)
 
 

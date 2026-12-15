@@ -1,4 +1,4 @@
-"""Drawing-based core geometry (method.standard-part-geometry). Top-view outlines in the first quadrant (x ≥ 0, y ≥ 0; core mirror-symmetric
+"""Drawing-based core geometry. Top-view outlines in the first quadrant (x ≥ 0, y ≥ 0; core mirror-symmetric
 to x = 0 and y = 0), z = centre-post axis, z = 0 mating plane, one half occupies 0 ≤ z ≤ B. Units: metres.
 
 PQ cores: data YAML extracted from the vendor drawing (components/magnetics/cores/pq/<part>_<vendor>.yaml). Values the drawing does not
@@ -58,7 +58,7 @@ class PQCore:
         mm = 1e-3
         seg = {s["n"]: s for s in y["outline_top_view"]["back_plate"]["segments_q1"]}
         ep = y["effective_parameters"]
-        # every size from the YAML (pq40-leakage-xfmr: the 50/50 numbers were hard-coded here → a new core loaded 50/50 geometry silently)
+        # every size from the YAML (previously the 50/50 numbers were hard-coded here → a new core loaded 50/50 geometry silently)
         dd = y["derived_dimensions"]
         nom = {k: float(dim[k]["nominal"]) for k in ("A", "C", "E", "F")}
         xt = dd["x_tip"]
@@ -89,7 +89,7 @@ class PQCore:
     def plate(self, n_arc=91, flush=True):
         """Back plate: rectangle minus the window-side cut-out (→ knee → neck → post circle).
         flush=True (default): the slanted edge runs from the leg-tip corner (x_tip, C/2) to the knee, i.e. it ends flush with the outer leg
-        as on real PQ cores (user, 2026-11-20). flush=False: literal drawing reading (edge starts at (x_tip, y_t), short x = x_tip step)."""
+        as on real PQ cores. flush=False: literal drawing reading (edge starts at (x_tip, y_t), short x = x_tip step)."""
         nx, ny = self.plate_neck
         a_neck = np.arctan2(ny, nx)                                    # neck end snapped to the post circle (YAML U1)
         arc = _arc(self.r_post, a_neck, np.pi / 2, n_arc)

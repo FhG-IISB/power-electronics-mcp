@@ -1,13 +1,13 @@
 """Body-fitted 3D revolved-prism model of a PQ core — drawing-true outline with SMOOTH surfaces (no staircase), builder for standard cores.
-Origin: archive/2026-11_potcore-loss/fem3d/pq3d.py (build_mesh zones, phi_grid, remap — potcore-loss D-019/D-020), generalised to the
-full-height quarter model (|z|, asymmetric windings) and to the lepy.magnetics.rev3d.RevModel hooks (pq-leakage-xfmr D-013).
+Generalised from a pot-core FEM builder to the full-height quarter model (|z|, asymmetric windings) and to the
+lepy.magnetics.rev3d.RevModel hooks.
 
 Use (no decisions needed by the caller):
     from lepy.magnetics.rev3d import for_core
     m = for_core(PQCore.from_yaml(...), {"P": [Disk…], "S": [Disk…]}, mu_r=2300)      # → PQRevModel
     m.run(d, {"P": N}) / m.run_cases(d, {...})                                          # as RevModel
 
-Method (D-019): the plate zone (D ≤ |z| ≤ B, r ≥ r_post) and the outer-leg zone (|z| < D, r ≥ r_leg) are meshed structured (transfinite,
+Method: the plate zone (D ≤ |z| ≤ B, r ≥ r_post) and the outer-leg zone (|z| < D, r ≥ r_leg) are meshed structured (transfinite,
 spacing hz) so every node row has the same radial columns. Per ray φ_j the radius is mapped piecewise linearly with fixed column knots:
 column k_out → outer face min(A/2/cosφ, C/2/sinφ) (leg rows, φ ≤ φ_tip) or plate outline (outer face / flush cut-out edge); the leg inner
 arc (r_leg) is circular anyway. Blend zones below the plate (tz1, above the windings) and above it (tz2) take up the different maps of leg
@@ -36,8 +36,8 @@ class PQRevModel(RevModel):
     rz: float = 0.0
     neck_step_deg: float = 2.5
     max_compress: float = 3.0       # cap of the column compression inside the plate outline (neck: 12.8× → ill-conditioned)
-    plate_knots: str = "cap"        # B-010 (pq40-leakage-xfmr V1/V2): "moving" as option until the FEM comparison decides; "moving" = only as many columns as fit go into the plate sliver (tip compression kept),
-                                    # the rest into the cut-out air → outline fitted up to the neck; "cap" = D-013 (whole column range → KP, capped)
+    plate_knots: str = "cap"        # "moving" = only as many columns as fit go into the plate sliver (tip compression kept),
+                                    # the rest into the cut-out air → outline fitted up to the neck; "cap" = whole column range → KP, capped
 
     # ---------- zones: post core, structured plate/leg zones, blend zones ----------
     def _zones(self):
@@ -88,7 +88,7 @@ class PQRevModel(RevModel):
             gmsh.model.mesh.setTransfiniteSurface(sf, cornerTags=corners)
 
     def _phi(self):
-        """Uniform layers plus rays at the outline vertices (corner, leg tip, knee, neck) and denser rays around the neck (D-019)."""
+        """Uniform layers plus rays at the outline vertices (corner, leg tip, knee, neck) and denser rays around the neck."""
         c = self.core
         feat = [math.atan2(c.C / 2, c.A / 2), math.atan2(c.C / 2, c.x_tip),
                 math.atan2(c.plate_knee[1], c.plate_knee[0]), math.atan2(c.plate_neck[1], c.plate_neck[0])]
@@ -116,7 +116,7 @@ class PQRevModel(RevModel):
     # ---------- radial remap (body-fitted outline) ----------
     def _bow_crossing(self, ph):
         c = self.core
-        pts = [(c.x_tip, c.C / 2), c.plate_knee, c.plate_neck]          # flush cut-out (D-020)
+        pts = [(c.x_tip, c.C / 2), c.plate_knee, c.plate_neck]          # flush cut-out
         d = np.array([np.cos(ph), np.sin(ph)])
         for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):
             e = np.array([x2 - x1, y2 - y1]); M = np.array([d, -e]).T
@@ -158,7 +158,7 @@ class PQRevModel(RevModel):
                 c22 = c.r_post + (KP - c.r_post) * (c.r_leg - c.r_post) / (K0 - c.r_post)
             Lo, Ln = [c.r_post, c.r_leg, K_OUT, Rz], [c.r_post, c.r_leg, KL, Rz]
             if self.plate_knots == "moving" and ph > ph_tip + 1e-12:
-                # B-010 (pq40-leakage-xfmr): the tip map T (old [r_post, r_leg, K_OUT] → new [r_post, r_leg, K0]) scaled by
+                # the tip map T (old [r_post, r_leg, K_OUT] → new [r_post, r_leg, K0]) scaled by
                 # lam = (KP − r_post)/(K0 − r_post): old r_post + lam (x − r_post) → new r_post + lam (T(x) − r_post). Only the columns up to
                 # o = r_post + lam (K_OUT − r_post) go into the plate sliver (compression = tip value), the rest fill the cut-out air [KP, KL].
                 # Floor: ≥ 2 columns in the sliver; beyond max_compress extra compression the centroid relabel takes over (very neck end).
@@ -170,7 +170,7 @@ class PQRevModel(RevModel):
                 Mo = [c.r_post, a_o, min(o, K_OUT - 1e-12), K_OUT, Rz]
                 Mn = [c.r_post, a_n, KPm, max(KL, KPm + 1e-12), Rz]
             else:
-                KP = max(KP, c.r_post + (K_OUT - c.r_post) / self.max_compress)   # D-013: near the neck the outline is left to the centroid relabel
+                KP = max(KP, c.r_post + (K_OUT - c.r_post) / self.max_compress)   # near the neck the outline is left to the centroid relabel
                 c22 = max(c22, c.r_post + (c.r_leg - c.r_post) / self.max_compress)
                 Mo, Mn = [c.r_post, c.r_leg, K_OUT, Rz], [c.r_post, c22, KP, Rz]
             gid0 = 1 + j * np_
@@ -213,14 +213,14 @@ class PQRevModel(RevModel):
         Lmax = np.max([np.linalg.norm(q[a] - q[b], axis=1) for a, b in edges], axis=0); Qs = np.abs(v) / Lmax ** 3
         q3 = float(np.quantile(Qs, 1e-3))                                 # shape quality V/L³; staircase PQ mesh ≈ 4e-3, 8e-5 stalled BiCGStabl
         if q3 < 2e-4:
-            import warnings; warnings.warn(f"PQ remap: poor prisms (V/L³ 0.1 % quantile {q3:.1e} < 2e-4) — expect stalling solver (D-013)")
+            import warnings; warnings.warn(f"PQ remap: poor prisms (V/L³ 0.1 % quantile {q3:.1e} < 2e-4) — expect stalling solver")
         Vc = float(4 * np.sum(np.abs(v)[body == names["core"]]))          # quarter model, full height; axis cells are post (core) → add below
         return dict(remapped_nodes=moved, max_move_mm=dmax * 1e3, relabelled_prisms=changed, min_corner_jac_ratio=float(np.min(Jn)), quality_q1e3=q3,
                     V_core_wedges=Vc, V_core_geo=float(c.volume_set()))
 
 
 def pq_model(core, conductors, mu_r, fine=3, nphi=30, hz=None, h_cond=None, h_air=8e-3, R_air=None, tol=1e-6, meta=None) -> PQRevModel:
-    # tol 1e-6: BiCGStabl stagnates at ~4e-7 on the body-fitted mesh (potcore-loss: 1e-6 vs 3e-7 checked; here F-L stagnation 4e-7 after 800 It.)
+    # tol 1e-6: BiCGStabl stagnates at ~4e-7 on the body-fitted mesh (1e-6 vs 3e-7 checked; here F-L stagnation 4e-7 after 800 It.)
     """All mesh decisions for a PQ core from the core and the conductors: hz = 1.2 mm/fine (structured zones), k_out on the grid,
     blend zone tz1 between the conductor tops and the window top (asserted), conductor size d/4/fine (BP mesh-sizing, V7)."""
     hz = hz or 1.2e-3 / fine

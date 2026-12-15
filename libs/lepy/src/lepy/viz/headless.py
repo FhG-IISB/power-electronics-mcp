@@ -1,5 +1,5 @@
 """Headless Firefox for page tests of offline HTML (LE-Atlas, report pages) — Marionette, page globals visible, no proxy dialog.
-Origin: pq40-leakage-xfmr proto/sweeptools/test_roundtrip.py (Browser). Needs `firefox` and `marionette-driver` (uv add --dev marionette-driver).
+Needs `firefox` and `marionette-driver` (uv add --dev marionette-driver).
 Pitfalls: page globals only with execute_script(sandbox=None); the sandbox proxy env triggers an auth dialog → proxy prefs off and env
 without *proxy*; no WebGL headless (3D cannot be tested); navigate via about:blank between pages of the same site (goto()).
 Use:  b = Browser(); b.goto(Path(...).as_uri() + "#sweep/<id>", "window.SWEEP && SWEEP.state.timing"); b.js("return 1+1"); b.close()

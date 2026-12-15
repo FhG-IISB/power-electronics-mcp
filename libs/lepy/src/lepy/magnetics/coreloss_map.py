@@ -85,7 +85,7 @@ class CurveModel:
     def pv_sin(self, f, B):
         return np.exp(self.ln_pv(f, B))
 
-    ALPHA = (1.0, 3.0)      # physical ranges for ferrites; outside = extrapolation artefact at curve ends (pq-leakage-xfmr: α −1.2…−3.9
+    ALPHA = (1.0, 3.0)      # physical ranges for ferrites; outside = extrapolation artefact at curve ends (e.g. α −1.2…−3.9
     BETA = (1.5, 3.5)       # for N97 0.2–0.3 T at 300 kHz, beyond the datasheet curve → element losses overflowed to 1e306)
 
     def local(self, f, B, h=0.02):

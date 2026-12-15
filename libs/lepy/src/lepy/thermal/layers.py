@@ -1,5 +1,5 @@
 """1D layer elements for PCB/TIM stacks: via-field effective conductivity, solder with voids, TIM bond line + contacts.
-Each returns quantities usable as spreading.Layer / Contact (cell-thermal 2026-11; via field verified vs Elmer V0.2)."""
+Each returns quantities usable as spreading.Layer / Contact (via field verified vs Elmer)."""
 from __future__ import annotations
 
 import math

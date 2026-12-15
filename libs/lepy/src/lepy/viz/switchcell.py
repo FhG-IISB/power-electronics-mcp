@@ -1,4 +1,4 @@
-"""Switch-cell data sets for LE-Atlas (study kind "switchcell", module kb/tools/model_viewer/modules/switchcell.js).
+"""Switch-cell data sets for LE-Atlas (study kind "switchcell", module of the model viewer tool).
 
 Purpose: find the bottlenecks of a PCB commutation loop — layer-averaged in-plane current density per copper layer and the current
 per via, from a harmonic FEM frequency sweep, normalised to 1 A port current; the viewer interpolates continuously in frequency
@@ -19,8 +19,6 @@ Contract (FORMAT.md, section switchcell):
     mask = {top: [[x0, x1, y0, y1]], bot: [...]}  solder-mask openings (rectangles inside the board outline; viewer draws the mask with holes)
     bodies = {n, tri (b64 f32 9n: x,y,z of 3 corners, mm), body: [name per face], J: [b64 f32 6n per frequency]
               (Jx re, Jx im, Jy re, Jy im, Jz re, Jz im of the owning FEM element, A/mm² per A)}  exterior faces of the modelled component conductors
-Verified: switchcell-bot stage 5b (interpolation hold-out check, see the project's verification/).
-Origin: 2026-11_switchcell-bot (first switchcell data sets).
 """
 from __future__ import annotations
 
@@ -61,7 +59,7 @@ def write_switchcell(out_dir: Path, sid: str, title: str, *, layers: list[dict],
                      thermal: dict | None = None, solids: list | None = None, gate: dict | None = None) -> dict:
     """layers: [{name, z0, z1, tri (n,3,2) mm, sigma (n,) S/m, J (nf, n, 2) complex A/mm² per 1 A port current}];
     vias: {xy (m,2), a (m,), I (nf, m) complex A per A} or None; Z: {R: (nf,), L: (nf,)}. Returns the catalog entry.
-    Thermal data sets (cell-thermal 2026-11): thermal = {sub, table: [[label, text]], zth: {t, curves: [{name, Z}]}} switches the viewer to the
+    Thermal data sets: thermal = {sub, table: [[label, text]], zth: {t, curves: [{name, Z}]}} switches the viewer to the
     static quantity "temp"; layer["T"] (n,) °C per triangle, vias["T"] (m,), solids = [{name, label, color (rgb 0–255), tri (k,3,3) mm,
     T (k,3) °C per vertex (NaN = not modelled)}]. Use one dummy frequency with J = 0 (freqs [1.0], Z R/L [1.0])."""
     freqs = np.asarray(freqs, float); assert np.all(np.diff(freqs) > 0), "frequencies must be ascending"
@@ -143,7 +141,7 @@ def write_switchcell(out_dir: Path, sid: str, title: str, *, layers: list[dict],
             gb = gate["bodies"]; gm = len(gb["tri"]); gJb = np.asarray(gb["J"])
             gB = dict(n=gm, tri=b64(np.asarray(gb["tri"], float).ravel(), np.float32),
                       J=b64(np.stack([gJb[:, 0].real, gJb[:, 0].imag, gJb[:, 1].real, gJb[:, 1].imag, gJb[:, 2].real, gJb[:, 2].imag], 1).ravel(), np.float32))
-        obj["gate"] = dict(label=str(gate.get("label", "Gate-Strompfad")),
+        obj["gate"] = dict(label=str(gate.get("label", "Gate current path")),
                            I_peak_A=float(gate.get("I_peak_A", 1.0)),
                            L_nH=float(gate.get("L_nH", 0.0)),
                            R_mOhm=float(gate.get("R_mOhm", 0.0)),
@@ -153,7 +151,7 @@ def write_switchcell(out_dir: Path, sid: str, title: str, *, layers: list[dict],
     path.write_text(f"window.{reg}(" + json.dumps(obj, separators=(",", ":"), allow_nan=False) + ");\n")   # NaN only inside b64
     fct = facts or [("L @ " + _ff(freqs[0]), f"{Z['L'][0] * 1e9:.2f} nH".replace(".", ",")),
                     ("L @ " + _ff(freqs[-1]), f"{Z['L'][-1] * 1e9:.2f} nH".replace(".", ",")),
-                    ("Frequenzen", f"{nf} ({_ff(freqs[0])} … {_ff(freqs[-1])})")]
+                    ("Frequencies", f"{nf} ({_ff(freqs[0])} … {_ff(freqs[-1])})")]
     if thermal is not None and facts is None:
         fct = [tuple(r) for r in thermal.get("table", [])[:5]]
     extra = {"axis": {k: thermal["axis"][k] for k in ("name", "unit", "anim") if k in thermal["axis"]}} if thermal is not None and thermal.get("axis") else {}

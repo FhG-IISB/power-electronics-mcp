@@ -1,7 +1,6 @@
 """DAB single phase shift, n = 1, V1 = V2 = V (lepy.dab.sps): current, harmonics, power, core flux; transformer losses (winding via field method, core via OM).
-Assumptions: magnetising current neglected for winding loss (A-010, no gap, L_m ≫ L_σ); leakage split symmetric → core sees
-v_m = (v1 + v2)/2: three-level ±V / 0 (A-009); ideal litz (strand Bessel + strand proximity), mag.litz-albach.
-Origin: pq-leakage-xfmr src/xfmr/dab.py (harmonics vs RMS formula 1e-5; SPICE fixed φ: P 5997/6000 W, I_rms 18.00/18.0 A)."""
+Assumptions: magnetising current neglected for winding loss (no gap, L_m ≫ L_σ); leakage split symmetric → core sees
+v_m = (v1 + v2)/2: three-level ±V / 0; ideal litz (strand Bessel + strand proximity)."""
 from __future__ import annotations
 import numpy as np
 import PyOpenMagnetics as PyOM
@@ -51,7 +50,7 @@ class WindingR:
 
 
 def core_loss_om(mag: dict, phi: float, f: float, T=100.0) -> float:
-    """OpenMagnetics IGSE core loss for the three-level magnetising voltage (A-009) on winding P of `mag`."""
+    """OpenMagnetics IGSE core loss for the three-level magnetising voltage on winding P of `mag`."""
     T0 = 1 / f; a = phi / (2 * np.pi) * T0
     t = [0, a, a, T0 / 2, T0 / 2, T0 / 2 + a, T0 / 2 + a, T0]
     v = [0, 0, V, V, 0, 0, -V, -V]

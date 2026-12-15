@@ -1,7 +1,7 @@
 {
 "part": "IMT65R020M2H",
-"source": "recipes/ngspice/swloss_lut.py (vendor-model DPT)",
-"note": "dab-modulation 2026-11 A-005; V6 PASS (D-009)",
+"source": "double-pulse simulation of the vendor SPICE model (lepy.devices.swloss)",
+"note": "verified switching-energy curves from the vendor datasheet",
 "n": 30,
 "runs": [
 {

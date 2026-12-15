@@ -11,7 +11,7 @@
 
 name: "PQ 40/40 TDK"   # read by lepy PQCore.from_yaml
 source:
-  file: vendor/incoming/tdk/pq_40_40.pdf
+  file: null
   title: "Ferrites and accessories - PQ 40/40 - Core and accessories"
   series_type: "B65883A (core), B65884E (coil former)"
   date: "October 2022 (page footer 10/22)"
@@ -119,7 +119,7 @@ derived_dimensions:
   t_plate: {formula: "B - D = (2B - 2D)/2", value: 5.15, measures: "back-plate thickness in z (scaled from the section: 5.1 mm, consistent)"}
   R_post: {formula: "F/2", value: 7.45}
   R_arc:  {formula: "E/2", value: 18.5, measures: "radius of the concave inner leg face (arc centred on the post axis, see unclear U2)"}
-  x_tip:  {value_used: 14.0, formula: "G/2 (min) = 14.0 used (printed min binding, pq40-leakage-xfmr D-003); scaled from drawing 13.6", value_min: 14.0, value_scaled: 13.6,
+  x_tip:  {value_used: 14.0, formula: "G/2 (min) = 14.0 used (printed min binding); scaled from drawing 13.6", value_min: 14.0, value_scaled: 13.6,
            measures: "x of the straight leg-tip face near the window opening; printed minimum and drawing scale disagree, see U3"}
   leg_width_at_y0: {formula: "(A - E)/2", value: 1.75, measures: "radial thickness of each outer leg at y = 0 (thinnest point); section scale gives 1.8 mm"}
   A_post: {formula: "pi*(F/2)^2", value: 174.37, note: "= A_min 174 mm2 printed -> centre post is the minimum section"}

@@ -1,4 +1,4 @@
-"""lepy.thermal — fast thermal network building blocks for power-electronics cells (cell-thermal, 2026-11).
+"""lepy.thermal — fast thermal network building blocks for power-electronics cells.
 spreading: multilayer rectangular flux channel (Muzychka series, N orthotropic layers, contacts, R-matrix of several sources)
 convection: air properties, h(T) natural/forced for plate-fin heat sinks and plates, fin efficiency, radiation
 layers: via-field k, PCB sub-layers, solder with voids, TIM bond line + contact

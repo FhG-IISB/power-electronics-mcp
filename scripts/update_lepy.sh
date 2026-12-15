@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Re-vendor libs/lepy from a le-kb checkout (LEPY_SRC_KB, default ~/LE-Workbench/le-kb).
+# Re-vendor libs/lepy from a le-kb checkout (LEPY_SRC_KB, required).
 set -euo pipefail
 
-SRC="${LEPY_SRC_KB:-${HOME}/LE-Workbench/le-kb}"
+SRC="${LEPY_SRC_KB:-}"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-if [[ ! -d "${SRC}/lib/lepy/src/lepy" ]]; then
-  echo "error: no lepy at ${SRC}/lib/lepy (set LEPY_SRC_KB)" >&2
+if [[ -z "${SRC}" ]]; then
+  echo "error: set LEPY_SRC_KB to a le-kb checkout (its lib/lepy will be copied)" >&2
   exit 1
 fi
 

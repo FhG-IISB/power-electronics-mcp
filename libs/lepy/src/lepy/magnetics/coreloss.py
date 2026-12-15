@@ -1,9 +1,9 @@
-"""Kernverluste (Spec Stufe 1.4 / 2.3): Steinmetz mit Temperaturterm + iGSE für stückweise lineare Flussverläufe.
+"""Core losses (spec stages 1.4 / 2.3): Steinmetz with temperature term + iGSE for piecewise linear flux waveforms.
 
 Pv,sin(f, B̂, T) = k · f^α · B̂^β · (ct0 − ct1·T + ct2·T²)        [W/m³], T in °C
 iGSE (Venkatachalam 2002): Pv = (1/T)∫ k_i |dB/dt|^α (ΔB)^(β−α) dt,
-   k_i = k / ( (2π)^(α−1) ∫0^2π |cos θ|^α 2^(β−α) dθ ),  ΔB = Spitze-Spitze.
-Für stückweise lineares B (DAB: Rechteck-/Dreistufenspannung) geschlossen: Σ k_i |s_j|^α ΔB^(β−α) Δt_j / T.
+   k_i = k / ( (2π)^(α−1) ∫0^2π |cos θ|^α 2^(β−α) dθ ),  ΔB = peak-to-peak.
+For piecewise linear B (DAB: rectangular/three-level voltage) closed form: Σ k_i |s_j|^α ΔB^(β−α) Δt_j / T.
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ class Steinmetz:
     k: float
     alpha: float
     beta: float
-    ct: tuple            # (ct0, ct1, ct2), normiert: Faktor(T_ref) = 1
+    ct: tuple            # (ct0, ct1, ct2), normalised: factor(T_ref) = 1
     f_range: tuple
     B_range: tuple
     T_range: tuple
@@ -40,7 +40,7 @@ class Steinmetz:
         return self.k / ((2 * np.pi) ** (a - 1) * integ)
 
     def pv_pwl(self, t, B, T):
-        """iGSE für stückweise linearen Flussverlauf über eine Periode (t[0]..t[-1]), B in T."""
+        """iGSE for a piecewise linear flux waveform over one period (t[0]..t[-1]), B in T."""
         c0, c1, c2 = self.ct
         dB = np.max(B) - np.min(B)
         dt = np.diff(t); s = np.abs(np.diff(B)) / np.where(dt > 0, dt, np.inf)
@@ -48,9 +48,9 @@ class Steinmetz:
         return self.ki() * np.sum(s ** self.alpha * dt) * dB ** (self.beta - self.alpha) / per * (c0 - c1 * T + c2 * T * T)
 
     def pv_trapezoid(self, f, Bpk, D0, T):
-        """Fluss aus Dreistufen-Spannung mit Nullanteil D0 (Anteil der Periode mit v=0, gesamt):
-        lineare Rampen ±, Plateaus bei v=0. Geschlossene iGSE."""
-        Tp = 1 / f; tr = Tp * (1 - D0) / 2          # Dauer je Rampe
+        """Flux from a three-level voltage with zero fraction D0 (share of the period with v=0, total):
+        linear ramps ±, plateaus at v=0. Closed-form iGSE."""
+        Tp = 1 / f; tr = Tp * (1 - D0) / 2          # duration per ramp
         ki = self.ki(); dB = 2 * Bpk
         s = dB / tr
         c0, c1, c2 = self.ct
@@ -71,7 +71,7 @@ def fit(material, fmin=50e3, fmax=600e3, exclude_f=None):
     p = p[m]
     f, B, T, Pv = p.T
 
-    # Temperaturfaktor 1 + c2·(T − Tm)² (Minimum bei Tm) ≙ ct0 − ct1·T + ct2·T²
+    # temperature factor 1 + c2·(T − Tm)² (minimum at Tm) ≙ ct0 − ct1·T + ct2·T²
     def model(x, f, B, T):
         lk, a, b, c2, tm = x
         return np.exp(lk) * f ** a * B ** b * (1 + c2 * (T - tm) ** 2)
@@ -88,14 +88,14 @@ def fit(material, fmin=50e3, fmax=600e3, exclude_f=None):
 
 @dc.dataclass
 class BandSteinmetz:
-    """Frequenzweises Steinmetz-Modell: je Stützfrequenz f_j: Pv = k_j·B̂^β_j·(1+c2(T−Tm)²);
-    zwischen den Stützstellen log-log-Interpolation von k und β, gemeinsamer Temperaturterm.
-    Lokales α_eff = d ln Pv / d ln f (für iGSE) aus den Nachbarstützstellen."""
+    """Frequency-wise Steinmetz model: at each support frequency f_j: Pv = k_j·B̂^β_j·(1+c2(T−Tm)²);
+    between the support points log-log interpolation of k and β, shared temperature term.
+    Local α_eff = d ln Pv / d ln f (for iGSE) from the neighbouring support points."""
     material: str
     fj: np.ndarray
     lkj: np.ndarray
     bj: np.ndarray
-    c2: float            # hier: Koeffizienten a1,a2,a3 des Temperaturterms exp(a1 u + a2 u² + a3 u³), u = (T−100)/50
+    c2: float            # here: coefficients a1,a2,a3 of the temperature term exp(a1 u + a2 u² + a3 u³), u = (T−100)/50
     tm: tuple
     B_range: tuple
     T_range: tuple
@@ -117,7 +117,7 @@ class BandSteinmetz:
     def pv_sin(self, f, B, T):
         lk, b = self._kb(f)
         pv = np.exp(lk) * np.asarray(B) ** b * self.tfac(T)
-        # Extrapolation außerhalb der Stützstellen mit lokalem α
+        # extrapolation beyond the support points with the local α
         f = np.asarray(f, float)
         a_lo, a_hi = self.alpha_eff(self.fj[0] * 1.01, B), self.alpha_eff(self.fj[-1] * 0.99, B)
         pv = np.where(f < self.fj[0], pv * (f / self.fj[0]) ** a_lo, pv)
@@ -131,19 +131,19 @@ class BandSteinmetz:
         return ((lk2 + b2 * np.log(B)) - (lk1 + b1 * np.log(B))) / np.log(f2 / f1) + 0.0
 
     def pv_trapezoid(self, f, Bpk, D0, T):
-        """iGSE für Dreistufen-Fluss (Rampen + Plateaus), lokal linearisiertes Steinmetz bei f_eq der Rampe:
-        Pv = Pv,sin(f_eq, B̂, T)·(f/f_eq)·η_iGSE  mit f_eq = f/(1−D0) (Rampendauer ≙ Halbperiode eines Sinus der Frequenz f_eq)
-        und η_iGSE = Verhältnis iGSE(Dreieck)/iGSE(Sinus) bei gleicher Frequenz (α-abhängig)."""
+        """iGSE for three-level flux (ramps + plateaus), locally linearised Steinmetz at the ramp's f_eq:
+        Pv = Pv,sin(f_eq, B̂, T)·(f/f_eq)·η_iGSE  with f_eq = f/(1−D0) (ramp duration ≙ half-period of a sine at frequency f_eq)
+        and η_iGSE = ratio iGSE(triangle)/iGSE(sine) at the same frequency (α-dependent)."""
         D0 = np.clip(D0, 0.0, 0.95)
         feq = f / (1 - D0)
         a = float(np.mean(np.atleast_1d(self.alpha_eff(feq, Bpk))))
         a = min(max(a, 1.0), 2.5)
         lk, b = self._kb(feq)
         integ = quad(lambda t: abs(np.cos(t)) ** a, 0, 2 * np.pi)[0]
-        # Dreieck mit Frequenz feq gegen Sinus gleicher Frequenz und Amplitude (iGSE): (2/π)^? geschlossen:
+        # triangle at frequency feq against a sine of the same frequency and amplitude (iGSE): (2/π)^? closed form:
         tri_over_sin = (2 * np.pi) ** a * (2 / np.pi) ** a * 2 / integ * (1 / 2) ** (a - 1) * 0 + \
             (4 ** a * 2 / (2 * np.pi)) / ((2 * np.pi) ** (a - 1) * integ / (2 * np.pi) ** 0) * (2 * np.pi) ** (a - 1) / (2 * np.pi) ** (a - 1)
-        # sauber: iGSE-Pv(Dreieck,feq) / iGSE-Pv(Sinus,feq) = [2·(2B̂·2feq)^α·(1/(2feq))·feq] / [ (1/T)∫|dB/dt|^α dt ]_sin
+        # clean: iGSE-Pv(triangle,feq) / iGSE-Pv(sine,feq) = [2·(2B̂·2feq)^α·(1/(2feq))·feq] / [ (1/T)∫|dB/dt|^α dt ]_sin
         #         = 2·(4 B̂ feq)^α /(2) / ( (2π feq B̂)^α · integ/(2π) )
         tri_over_sin = (4.0 ** a) / ((2 * np.pi) ** a * integ / (2 * np.pi))
         return self.pv_sin(feq, Bpk, T) * tri_over_sin * (1 - D0)

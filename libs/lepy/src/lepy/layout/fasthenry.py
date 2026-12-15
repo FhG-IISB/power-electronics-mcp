@@ -1,7 +1,7 @@
-"""FastHenry 3.0.1 input writer, runner and Zc.mat parser (tool.fasthenry).
+"""FastHenry 3.0.1 input writer, runner and Zc.mat parser.
 
 Model: nodes + rectangular segments (+ optional uniform ground planes); ports via `.external`.
-Units in the written file: mm (σ in S/mm, card pitfall). The Python API takes SI (m, S/m) and converts.
+Units in the written file: mm (σ in S/mm, a common pitfall). The Python API takes SI (m, S/m) and converts.
 run() returns the port impedance matrix Z(f) (complex, ohm); frequencies are log-spaced fmin…fmax with
 ndec points/decade derived from len(freqs) — use the returned f, not the requested list.
 
@@ -102,7 +102,7 @@ class Model:
             L.append(f".equiv N{a} N{b}")
         for a, b, _ in self.ports:
             L.append(f".external N{a} N{b}")
-        # ONE .freq line only: FastHenry silently evaluates just the last of several .freq lines (switchcell-bot V0.1)
+        # ONE .freq line only: FastHenry silently evaluates just the last of several .freq lines
         freqs = np.atleast_1d(np.asarray(freqs, float))
         fmin, fmax = freqs.min(), freqs.max()
         if len(freqs) == 1 or fmax == fmin:
@@ -120,7 +120,7 @@ class Model:
         (wd / "Zc.mat").unlink(missing_ok=True)
         (wd / "model.inp").write_text(self.text(freqs))
         if shutil.which(exe) is None:
-            raise FileNotFoundError(f"{exe} not on PATH (copy kb/tools/_setup/fasthenry to tools/bin)")
+            raise FileNotFoundError(f"{exe} not on PATH (build the FastHenry tool first)")
         r = subprocess.run([exe, *extra_args, "model.inp"], cwd=wd, capture_output=True, text=True, timeout=timeout)
         (wd / "fasthenry.log").write_text(r.stdout + r.stderr)
         # FastHenry exits with a nonzero code even on success (rc 163 observed) → judge by Zc.mat + lines starting with error/fatal ("Error tolerance:" is normal output)

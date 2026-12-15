@@ -1,12 +1,12 @@
-"""Periodisches Zeitbereichsmodell der DAB mit Umladungen (D-051). Schneller Ersatz für die SPICE-Systemsimulation bei ZVS-Fragen.
+"""Periodic time-domain DAB model with output-capacitance transitions. Fast replacement for SPICE system simulation for ZVS questions.
 
-Abgebildet:
-  - L_σ (primärbezogen) mit Serienwiderstand, Trafo ideal (n)
-  - je Zweig: Knotenspannung v ∈ [0, V]; Schalter oben/unten leitend → v geklemmt; beide aus → dv/dt = i_Knoten / C_Zweig(v),
-    C_Zweig(v) = k·(C_oss(v) + C_oss(V − v)); Überschreiten der Schiene → Klemmung durch Rückwärtsleitung (Verlust V_SD·|i|)
-  - Gatefenster wie im SPICE-Prüfstand (Flanke + Totzeit), Ausschaltverzögerung t_off, Einschaltverzögerung t_on
-  - hartes Einschalten bei Restspannung v_r: Verlust 2k·E_oss(v_r) + ½·v_r·|i|·t_ü (wie Verlustmodell), Knoten springt auf die Schiene
-Rückgabe: Leistung, Effektivstrom, Verlustanteile, Restspannung je Flanke.
+Modeled:
+  - L_σ (referred to the primary) with series resistance, ideal transformer (n)
+  - per leg: node voltage v ∈ [0, V]; switch top/bottom conducting → v clamped; both off → dv/dt = i_node / C_leg(v),
+    C_leg(v) = k·(C_oss(v) + C_oss(V − v)); overshooting the rail → clamped by reverse conduction (loss V_SD·|i|)
+  - gate windows as in the SPICE testbench (edge + dead time), turn-off delay t_off, turn-on delay t_on
+  - hard turn-on at residual voltage v_r: loss 2k·E_oss(v_r) + ½·v_r·|i|·t_ü (as in the loss model), node jumps to the rail
+Returns: power, RMS current, loss breakdown, residual voltage per edge.
 """
 import numpy as np
 from .analytic import bridge_events, waveform
@@ -25,13 +25,13 @@ def simulate(V1, V2, n, L, f, a1, a2, phi, dev_hv, dev_lv, kh, kl, dead, R=0.0, 
         to = t_off[0] if hv else t_off[1]
         legs[leg] = dict(hv=hv, V=V, k=k, dev=dv, up=(tr + dead[leg + "r"] + t_on, tf + to), lo=(tf + dead[leg + "f"] + t_on, tr + T + to),
                          v=0.0, state=None, edge_r=tr, edge_f=tf)
-    # Knotenstrom-Vorzeichen (Strom vom Trafo in den Knoten): A −i, B +i, C +n·i, D −n·i
+    # Node-current sign (current from the transformer into the node): A −i, B +i, C +n·i, D −n·i
     sgn = {"A": -1.0, "B": 1.0, "C": n, "D": -n}
     def on(win, t):
         a, b = win; t = t % T; a0, b0 = a % T, b % T
         if (b - a) >= T: return True
         return (a0 <= t < b0) if a0 < b0 else (t >= a0 or t < b0)
-    # Anfangszustand aus dem idealen Verlauf
+    # Initial state from the ideal waveform
     i = float(waveform(V1, V2, n, L, f, a1, a2, phi)["i"][0])
     for lg in legs.values():
         lg["v"] = lg["V"] if on(lg["up"], 0.0) else 0.0
@@ -45,7 +45,7 @@ def simulate(V1, V2, n, L, f, a1, a2, phi, dev_hv, dev_lv, kh, kl, dead, R=0.0, 
         rec = s >= rec_from
         for name, lg in legs.items():
             st = "up" if on(lg["up"], t) else ("lo" if on(lg["lo"], t) else None)
-            if st != prev[name] and st is not None:      # Einschalten: Restspannung prüfen
+            if st != prev[name] and st is not None:      # Turn-on: check residual voltage
                 target = lg["V"] if st == "up" else 0.0; vr = abs(target - lg["v"])
                 if rec:
                     events.append({"leg": name, "sw": st, "t": t % T, "v_rest": vr / lg["V"]})

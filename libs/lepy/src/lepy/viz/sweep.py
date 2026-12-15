@@ -1,4 +1,4 @@
-"""Sweep data sets for LE-Atlas (study kind "sweep", module kb/tools/model_viewer/modules/sweep.js) + exact selection round trip.
+"""Sweep data sets for LE-Atlas (study kind "sweep", module of the model viewer tool) + exact selection round trip.
 
 Purpose: the user narrows a large design sweep in the browser (parallel coordinates, Apache ECharts; range filters per axis, min/max
 inputs) and hands the choice back as a selection JSON; `read_selection` re-applies the filters in pandas and checks the row ids.
@@ -7,9 +7,8 @@ Contract (FORMAT.md, section sweep):
     col = {key, label, unit, kind: "num"|"cat", role: "param"|"result"|"objective", log, levels?, tex?, utex?, level_labels?}
     numbers in DISPLAY units, 6 significant digits; categorical columns as integer codes into `levels`.
     selection JSON: {format: 1, sweep_id, tool, created, n, filters: {key: [lo, hi]} | {key: {"in": [level…]}}, ids: [row id…] | null}
-Verified: pq40-leakage-xfmr D-007 (ECharts winner of four tools) — round trip exact 316/316 rows (headless Firefox), user selections of
-8 and 41 designs read without rework; 10⁵ rows: build 0.84 s.
-Origin: pq40-leakage-xfmr src/sweepview (prototype for the four-tool comparison).
+Round trip verified: exact 316/316 rows (headless Firefox), user selections of 8 and 41 designs read without rework;
+10⁵ rows: build 0.84 s.
 """
 from __future__ import annotations
 
@@ -74,7 +73,7 @@ def write_sweep(out_dir: Path, df: pd.DataFrame, cols: list[Col], *, sweep_id: s
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("window.registerSweep(" + json.dumps(obj, separators=(",", ":"), allow_nan=False) + ");\n")
     return dict(kind="sweep", id=sweep_id, title=title, description=description, file=path.name, n=len(disp),
-                size_MB=round(path.stat().st_size / 1e6, 2), facts=facts or [("Entwürfe", str(len(disp))), ("Größen", str(len(cols)))],
+                size_MB=round(path.stat().st_size / 1e6, 2), facts=facts or [("Designs", str(len(disp))), ("Quantities", str(len(cols)))],
                 date=time.strftime("%Y-%m-%d"))
 
 
@@ -102,7 +101,7 @@ def read_selection(sel: Path | dict | str, df: pd.DataFrame, cols: list[Col], id
     """Rows of the SI frame `df` chosen in a browser tool.
 
     `sel`: path to the selection JSON, the JSON text (clipboard paste), or the dict. The filters are re-applied in pandas; if the
-    file also carries row ids, both must agree (strict) — this is the exact round-trip check of SPEC §5.
+    file also carries row ids, both must agree (strict) — this is the exact round-trip check.
     """
     if isinstance(sel, (str, Path)) and Path(str(sel)).exists():
         sel = json.loads(Path(sel).read_text())

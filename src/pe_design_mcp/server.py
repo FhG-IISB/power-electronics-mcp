@@ -411,7 +411,7 @@ class Tools:
         families: list[str] | None = None,
         keep: int = 3,
     ):
-        """DAB design-space exploration via lepy.dab.design (L1Table + best_per_family, card dab-modulation).
+        """DAB design-space exploration via lepy.dab.design (L1Table + best_per_family.
 
         design: the reference-design dict (n, L, f, core {material, ref}, winding, dev_hv, dev_lv,
         kh, kl, Tj, P_nom - validated before use). l1_table: path to a level-1 sweep .npz (keys d,
@@ -722,7 +722,7 @@ class Tools:
         edge: str = "turn_on",
         n_out: int = 4000,
     ):
-        """Victim gate-loop crosstalk via lepy.gatedrive (card gate-drive, victim model).
+        """Victim gate-loop crosstalk via lepy.gatedrive .
 
         Simulates the OFF gate of a half-bridge during the partner's switching edge:
         partner_dvdt_vps / partner_v_swing_v define the drain swing (edge 'turn_on' = rising drain,
@@ -904,7 +904,7 @@ class Tools:
 
     @_logged
     def magnetics_planar(self, row: dict):
-        """Planar transformer geometry from a sweep row via lepy.magnetics.planar (card pq-leakage-xfmr).
+        """Planar transformer geometry from a sweep row via lepy.magnetics.planar .
 
         row: {Lp (layer pairs), G (interleaving: 1 = separate, 2 = S-P-S, 2*Lp-1 = fully
         interleaved), Np (primary turns), tcu (copper thickness m), d_ins (insulation m, optional),
@@ -960,7 +960,7 @@ class Tools:
 
     @_logged
     def datasheet_curves(self, svg_path: str):
-        """Digitise curves from a datasheet SVG via lepy.datasheet.svgcurves (card core-loss curve data).
+        """Digitise curves from a datasheet SVG via lepy.datasheet.svgcurves .
 
         svg_path: the caller's SVG file (strokes with fill=none and a stroke-width are read).
         Returns the digitised strokes (points in page coords) plus stroke attributes, so you can
@@ -993,7 +993,7 @@ class Tools:
         clearance_mm: float = 0.05,
         edge_part_min_mm: float = 0.5,
     ):
-        """Layout design-rule check via lepy.layout.drc (cards layout-DRC, switchcell-pcb-design-rules).
+        """Layout design-rule check via lepy.layout.drc .
 
         placed_parts: [{key/label, x0, y0, z0, x1, y1, z1}] in mm (3D axis-aligned boxes);
         board: (bx0, bx1, by0, by1) mm outline. Checks DRC-4:COLLISION (3D body overlaps beyond
@@ -1063,7 +1063,7 @@ class Tools:
         f_band: float = 1.45,
         biases_am: list | None = None,
     ):
-        """Bias-aware ferrite core loss via lepy.magnetics.magnet_model (card potcore-loss).
+        """Bias-aware ferrite core loss via lepy.magnetics.magnet_model .
 
         rows: the measured/simulated loss dataset, one dict per point with columns Frequency [Hz],
         Flux_Density [T] (AC peak), DC_Bias [A/m], Duty_P/Duty_N, Temperature [degC],
@@ -1198,7 +1198,7 @@ class Tools:
         n_s: int = 6,
         mode: str = "free",
     ):
-        """Foil/parallel-layer AC resistance via lepy.magnetics.parallel_layers (card pq-leakage-xfmr).
+        """Foil/parallel-layer AC resistance via lepy.magnetics.parallel_layers .
 
         layers: [{winding ('P'/'S'), z (m, layer position), t (m, copper thickness)}] top-to-bottom;
         i_p_a: primary current (A, peak); f_hz; l_m/b_m: foil length/width (m); rho: resistivity
@@ -1270,7 +1270,7 @@ class Tools:
         rtol: float = 1e-3,
         via_k: dict | None = None,
     ):
-        """Layered-plate spreading resistance via lepy.thermal.spreading (cards thermal-stack, plate-spreading).
+        """Layered-plate spreading resistance via lepy.thermal.spreading .
 
         a_m/b_m: plate size (m); h_bottom: bottom film coefficient (W/(m2 K), > 0). stack: top ->
         bottom, each entry one of {kind: layer, t_m, k, k_xy?}, {kind: contact, r_m2k_w},
@@ -1450,7 +1450,7 @@ class Tools:
         t_from: float | None = None,
         c_oss_f: float | None = None,
     ):
-        """ZVS evaluation of bridge-converter switches via lepy.devices.zvs (cards half-bridge, dab-zvs, pq40-leakage-xfmr).
+        """ZVS evaluation of bridge-converter switches via lepy.devices.zvs .
 
         t_s: common time axis (s). switches: {name: {vds (V), cmd (logic 0/1), compl=<complementary
         switch name>, lo=0, hi=1}} - arrays on t_s. v_bus: bus voltage (V). For every turn-on command
@@ -1565,7 +1565,7 @@ class Tools:
         q: list | tuple = (5, 50, 95),
         output_name: str = "y",
     ):
-        """LHS uncertainty propagation via lepy.thermal.uncertainty (cards thermal-uncertainty, uncertainty).
+        """LHS uncertainty propagation via lepy.thermal.uncertainty .
 
         params: [{name, nominal, dist ('fixed'/'normal'/'lognormal'/'uniform'/'triangular'), spread,
         lo?, hi?}] - 'spread' is the relative sigma for normal (nominal*(1+spread*N)) and the factor
@@ -1815,7 +1815,7 @@ class Tools:
         gap_m: float | None = None,
         stacked: bool = True,
     ):
-        """Exact partial inductances of rectangular bars via lepy.layout.partial (Hoer & Love 1965; card layout-partial).
+        """Exact partial inductances of rectangular bars via lepy.layout.partial (Hoer & Love 1965).
 
         Bars are axis-aligned with current along +z: {x, y, z} = minimum corner, {wx, wy} cross-
         section, l length (m). kind: 'self' (bar -> L_self), 'mutual' (bar_a, bar_b -> L_mutual),
@@ -1916,7 +1916,7 @@ class Tools:
         family: str = "TPS",
         objective: str = "Irms",
     ):
-        """Level-1 DAB modulation analysis via lepy.dab.modulation (card dab-modulation).
+        """Level-1 DAB modulation analysis via lepy.dab.modulation .
 
         All modes take the converter point (v1_v, v2_v, n, l_uh, f_hz; L_sigma primary-referred,
         normalised d = n*V2/V1, P_b = V1^2/(8 f L), I_b = V1/(8 f L)).
@@ -2166,7 +2166,7 @@ class Tools:
         area_m2: float | None = None,
         layers: list | None = None,
     ):
-        """Analytic capacitance references via lepy.layout.capref (cards capref, fastcap sanity).
+        """Analytic capacitance references via lepy.layout.capref .
 
         kind 'sphere' (a_m -> C = 4 pi eps0 a), 'coated_sphere' (a_m, b_m, eps_r -> concentric
         shell), 'love_disks' (r_m, d_m, n -> two coaxial disks, Love integral; the kernel is
@@ -2256,7 +2256,7 @@ class Tools:
         t_c: float,
         f_hz: float | None = None,
     ):
-        """iGSE core loss from an arbitrary piecewise-linear flux waveform via lepy.magnetics.coreloss (card coreloss-igse).
+        """iGSE core loss from an arbitrary piecewise-linear flux waveform via lepy.magnetics.coreloss .
 
         material: the KB material (fitted to a Steinmetz model - k, alpha, beta plus the quadratic
         temperature factor ct). t_s/b_s: one period of the flux waveform (s / T, strictly increasing
@@ -2345,7 +2345,7 @@ class Tools:
         solve_tol: float = 1e-4,
         maxit: int = 60,
     ):
-        """2.5D finite-volume thermal network via lepy.thermal.grid (card cell-thermal D-006).
+        """2.5D finite-volume thermal network via lepy.thermal.grid .
 
         COORDINATES IN mm (stackmesh convention - unlike most other tools). boxes: [{name, x0, x1,
         y0, y1, z0, z1, nz?}] (nz: integer >= 1 sub-layers across the box's z range; several boxes
@@ -2727,7 +2727,7 @@ class Tools:
         port_axis: str = "z",
         timeout_s: int = 120,
     ):
-        """Layout parasitic R/L via lepy.layout.peec (magnetostatic PEEC, card fft-peec)."""
+        """Layout parasitic R/L via lepy.layout.peec (magnetostatic PEEC."""
         import time as _time
 
         from lepy.layout.peec import PEEC, voxelize
@@ -2818,7 +2818,7 @@ class Tools:
             ) from e
         mem = float(p.peak_estimate() / 2**30)
         if mem * 40.0 > timeout_s:
-            # card fft-peec: ~10-80 s at 2.5 GB (roughly 40 s per GB); a synchronous solve can't be
+            # fft-peec: ~10-80 s at 2.5 GB (roughly 40 s per GB); a synchronous solve can't be
             # interrupted, so a large estimate is rejected up front rather than hanging the session
             raise RunnerError(
                 f"PEEC solve would need ~{mem:.1f} GB (est. >{timeout_s} s at ~40 s/GB) - refine h/dz or raise timeout_s"
@@ -2849,7 +2849,7 @@ class Tools:
         order: int = 2,
         tol: float = 1e-3,
     ):
-        """Capacitance matrix via lepy.layout.fastcap (FastCap2 boundary elements, card tool.fastcap).
+        """Capacitance matrix via lepy.layout.fastcap (FastCap2 boundary elements, card ).
 
         conductors: [{name, shape, ...}] in METRES - shape 'sphere' (radius_m, level), 'disk'
         (radius_m, z_m), 'box' (x0,y0,z0, dx,dy,dz) - each becomes one conductor of the C matrix.
@@ -2969,7 +2969,7 @@ class Tools:
         ports: list[dict] | None = None,
         timeout_s: float = 300.0,
     ):
-        """Loop R/L via lepy.layout.fasthenry (FastHenry 3.0.1 filaments, card tool.fasthenry).
+        """Loop R/L via lepy.layout.fasthenry (FastHenry 3.0.1 filaments, card ).
 
         sigma: conductivity S/m (SI, lepy converts for the .units mm file). freqs_hz: one or more
         frequencies (lepy writes a single .freq line - FastHenry silently drops all but the last
@@ -3075,7 +3075,7 @@ class Tools:
         h_max_mm: float = 2.0,
         dz_max_mm: float = 0.5,
     ):
-        """FEM steady-state thermal via lepy.elmer (card tool.elmer, thermal.cell-models)."""
+        """FEM steady-state thermal via lepy.elmer ."""
         import re
         import shutil
         import tempfile
@@ -3242,7 +3242,7 @@ class Tools:
         timeout_s: int = 3600,
         out_dir: str | None = None,
     ):
-        """FEM magnetostatics of a PQ core via lepy.elmer (card tool.elmer.magnetics, magnetics.rev3d/axi2d).
+        """FEM magnetostatics of a PQ core via lepy.elmer .
 
         core: bundled PQ core name (pq40_40_tdk, pq50_50_tdk). conductors: winding regions in the
         r-z meridian (metres) - each {winding, shape: 'rect'|'disk', ...} with rect (r0,r1,z0,z1) or
@@ -3442,7 +3442,7 @@ class Tools:
         dv_dt_vps: float | None = None,
         t_plateau_s: float | None = None,
     ):
-        """Analytic gate-drive waveforms (lepy.gatedrive.analytic, card semi.git-gate-drive)."""
+        """Analytic gate-drive waveforms (lepy.gatedrive.analytic, card )."""
         from lepy.gatedrive import analytic as ga
 
         if kind == "rc_step":
@@ -3544,7 +3544,7 @@ class Tools:
         outer_r_mm: float,
         copper_um: float = 70.0,
     ):
-        """Planar winding PCB via kiutils (card tool.kicad); writes only into out_dir."""
+        """Planar winding PCB via kiutils ; writes only into out_dir."""
         import json as _json
         import math as _math
         import shutil
@@ -3778,7 +3778,7 @@ class Tools:
         sections: list[dict],
         conclusion: str | None = None,
     ):
-        """Write a human-readable markdown design report into out_dir (card tool.report, markdown).
+        """Write a human-readable markdown design report into out_dir .
 
         sections: [{heading, rows: [{key, value, unit}]}] - one ## section per entry, each row a
         table line (Quantity | Value | Unit); conclusion: optional closing paragraph. Writes ONE
@@ -3963,7 +3963,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         Verified at 100 kHz / 0.1 T / 100 C (2026-12 pilot): N97 sin 42.3 kW/m3, N97 trap(D0=0.5) 58.2, 3C97 sin 54.7.
         N97 beats 3C97 on both waveforms (-23 % sin, -17 % trap); the trapezoid penalises both (trap/sin ~1.38 N97).
 
-        Known limits (cards mag.coreloss-interpolation, mag.n97-vs-3c97):
+        Known limits :
         - Band/curve fits carry a ~20 % interpolation reserve between datasheet frequencies; above the highest
           datasheet frequency it is extrapolation (risk). Valid f/B ranges differ per material.
         - The trapezoid branch evaluates local alpha at f_eq = f/(1-d0) - this is required; evaluating at the data
@@ -4005,7 +4005,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         v_r_max_rel is the largest per-edge residual voltage relative to the leg voltage; ZVS holds when it is
         small (verified boundary: <= ~0.05, i.e. 5 % residual). n_hard / n_partial count hard / partial-ZVS edges.
 
-        Accuracy (cards model.dab-cycle, dab.sps-zvs-load-limit):
+        Accuracy :
         - cycle_vec is validated +/-10 % vs SPICE (P and I_rms); vs the ideal analytic waveform it deviates
           1.1-3.1 % at ZVS points because dead time is included - budget comparisons to >= 5 %.
         - No magnetising branch and no core loss: add those separately for full-loss totals.
@@ -4049,7 +4049,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         """Plate-fin heat-sink base temperature and R_sa for a dissipated power (lepy.thermal.convection).
 
         Correlations are NOT accurate to +/-25 % across profiles - carry the result as a band, never a single
-        number (card thermal.platefin-correlations, cell-thermal V0.8):
+        number :
         - forced air 1-2 m/s: Teertstra (fully ducted, no bypass) is optimistic vs catalog -> model h too high;
           expected h_scale band 0.55...1.10 at 1-2 m/s.
         - free convection: Bar-Cohen treats the gap as a closed channel -> pessimistic for short open fins
@@ -4081,7 +4081,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         The LUT conditions are fixed and returned in 'conditions': same-type MOSFET half-bridge (body-diode
         partner, no external diode), vgs_on 18 V / vgs_off -3 V, Rg 1.8 ohm, t_dead 100 ns, L_loop 5 nH.
 
-        Use and caveats (cards semi.dpt-commutation-partner, semi.hard-switching-reservation):
+        Use and caveats :
         - Switching-loss results depend on the commutation partner - these numbers are only valid for the same
           partner type (same-type body diode); never transfer them to another partner (SiC SBD, synchronous,
           GaN). Datasheet curves have the same restriction.
@@ -4128,7 +4128,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         families: list[str] | None = None,
         keep: int = 3,
     ) -> dict[str, Any]:
-        """DAB design-space exploration via lepy.dab.design (L1Table + best_per_family, card dab-modulation).
+        """DAB design-space exploration via lepy.dab.design (L1Table + best_per_family.
 
         design: the reference-design dict - keys n, L, f (SI), core {material, ref}, winding,
         dev_hv/dev_lv (device names with a KB swloss LUT), kh, kl, Tj, P_nom. l1_table: path to a
@@ -4241,7 +4241,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         edge: str = "turn_on",
         n_out: int = 4000,
     ) -> dict[str, Any]:
-        """Victim gate-loop crosstalk via lepy.gatedrive (card gate-drive, victim model).
+        """Victim gate-loop crosstalk via lepy.gatedrive .
 
         Simulates the OFF gate of a half-bridge during the partner's switching edge (dv/dt drain
         swing via partner_dvdt_vps / partner_v_swing_v, optional di/dt component; edge 'turn_on' =
@@ -4310,7 +4310,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
 
     @tool
     def magnetics_planar(row: dict) -> dict[str, Any]:
-        """Planar transformer geometry from a sweep row via lepy.magnetics.planar (card pq-leakage-xfmr).
+        """Planar transformer geometry from a sweep row via lepy.magnetics.planar .
 
         row: {Lp (layer pairs), G (interleaving 1/2/2*Lp-1), Np (primary turns), tcu (m),
         d_ins (m, optional), weff, c, dd (m), N (total turns)}. Returns the layer sequence,
@@ -4322,7 +4322,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
 
     @tool
     def datasheet_curves(svg_path: str) -> dict[str, Any]:
-        """Digitise curves from a datasheet SVG via lepy.datasheet.svgcurves (card core-loss data).
+        """Digitise curves from a datasheet SVG via lepy.datasheet.svgcurves .
 
         svg_path: the caller's .svg file (strokes with fill=none + stroke-width are read). Returns
         the digitised strokes (points in page coords) + attributes, ready to map to physical axes
@@ -4339,7 +4339,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         clearance_mm: float = 0.05,
         edge_part_min_mm: float = 0.5,
     ) -> dict[str, Any]:
-        """Layout design-rule check via lepy.layout.drc (cards layout-DRC, switchcell design rules).
+        """Layout design-rule check via lepy.layout.drc .
 
         placed_parts: [{key/label, x0, y0, z0, x1, y1, z1}] mm (3D axis-aligned boxes); board:
         (bx0, bx1, by0, by1) mm outline. Checks DRC-4:COLLISION (3D body overlaps beyond
@@ -4362,7 +4362,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         f_band: float = 1.45,
         biases_am: list | None = None,
     ) -> dict[str, Any]:
-        """Bias-aware ferrite core loss via lepy.magnetics.magnet_model (card potcore-loss).
+        """Bias-aware ferrite core loss via lepy.magnetics.magnet_model .
 
         rows: one dict per measured point - columns Frequency [Hz], Flux_Density [T] (AC peak),
         DC_Bias [A/m], Duty_P/Duty_N, Temperature [degC], Power_Loss [W/m3]. kind: 'sine' selects
@@ -4392,7 +4392,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         n_s: int = 6,
         mode: str = "free",
     ) -> dict[str, Any]:
-        """Foil/parallel-layer AC resistance via lepy.magnetics.parallel_layers (card pq-leakage-xfmr).
+        """Foil/parallel-layer AC resistance via lepy.magnetics.parallel_layers .
 
         layers: [{winding ('P'/'S'), z (m), t (m copper thickness)}]; i_p_a primary current (A peak),
         f_hz, l_m/b_m foil length/width (m), rho (Ohm m). mode 'free': secondary layers share one
@@ -4419,7 +4419,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         rtol: float = 1e-3,
         via_k: dict | None = None,
     ) -> dict[str, Any]:
-        """Layered-plate spreading resistance via lepy.thermal.spreading (cards thermal-stack, plate-spreading).
+        """Layered-plate spreading resistance via lepy.thermal.spreading .
 
         a_m/b_m plate size (m); h_bottom bottom film coefficient (W/(m2 K), > 0). stack top -> bottom:
         {kind: layer, t_m, k, k_xy?}, {kind: contact, r_m2k_w}, {kind: solder, t_m?, void?},
@@ -4454,7 +4454,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         t_from: float | None = None,
         c_oss_f: float | None = None,
     ) -> dict[str, Any]:
-        """ZVS evaluation of bridge-converter switches via lepy.devices.zvs (cards half-bridge, dab-zvs).
+        """ZVS evaluation of bridge-converter switches via lepy.devices.zvs .
 
         t_s: common time axis (s). switches: {name: {vds (V), cmd (logic 0/1), compl=<complementary
         switch name>, lo=0, hi=1}} on t_s; v_bus (V). For every turn-on command (rising crossing at
@@ -4476,7 +4476,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         q: list | tuple = (5, 50, 95),
         output_name: str = "y",
     ) -> dict[str, Any]:
-        """LHS uncertainty propagation via lepy.thermal.uncertainty (cards thermal-uncertainty).
+        """LHS uncertainty propagation via lepy.thermal.uncertainty .
 
         params: [{name, nominal, dist ('fixed'/'normal'/'lognormal'/'uniform'/'triangular'), spread,
         lo?, hi?}]. model: a LINEAR COMBINATION of the parameter names, e.g. 'x + 10*y' (the lepy
@@ -4563,7 +4563,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         family: str = "TPS",
         objective: str = "Irms",
     ) -> dict[str, Any]:
-        """Level-1 DAB modulation analysis via lepy.dab.modulation (card dab-modulation).
+        """Level-1 DAB modulation analysis via lepy.dab.modulation .
 
         Converter point (v1_v, v2_v, n, l_uh, f_hz); normalised d = n*V2/V1, P_b = V1^2/(8 f L),
         I_b = V1/(8 f L). mode 'evaluate': a1_deg/a2_deg (deg)/phi_rad (scalars or broadcastable
@@ -4609,7 +4609,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         area_m2: float | None = None,
         layers: list | None = None,
     ) -> dict[str, Any]:
-        """Analytic capacitance references via lepy.layout.capref (cards capref, fastcap sanity).
+        """Analytic capacitance references via lepy.layout.capref .
 
         kind 'sphere' (a_m), 'coated_sphere' (a_m, b_m, eps_r), 'love_disks' (r_m, d_m, n - Love
         integral, n >= ~40/kappa with kappa = d/R ENFORCED, unresolvable geometries rejected),
@@ -4630,7 +4630,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         t_c: float,
         f_hz: float | None = None,
     ) -> dict[str, Any]:
-        """iGSE core loss from an arbitrary piecewise-linear flux waveform via lepy.magnetics.coreloss (card coreloss-igse).
+        """iGSE core loss from an arbitrary piecewise-linear flux waveform via lepy.magnetics.coreloss .
 
         material: KB material fitted to a Steinmetz model; t_s/b_s: one period of the flux
         waveform (s / T, strictly increasing t, signed B - peak is max|B|); f_hz optional
@@ -4659,7 +4659,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         solve_tol: float = 1e-4,
         maxit: int = 60,
     ) -> dict[str, Any]:
-        """2.5D finite-volume thermal network via lepy.thermal.grid (card cell-thermal D-006).
+        """2.5D finite-volume thermal network via lepy.thermal.grid .
 
         COORDINATES IN mm (stackmesh convention - unlike most other tools). boxes [{name, x0..z1,
         nz?}] (several boxes may share a name; nz integer >= 1), domain [X0..Z1] mm, k {name:
@@ -4701,7 +4701,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         h2_int: float | None = None,
         lam: float = 0.8,
     ) -> dict[str, Any]:
-        """Strand-level litz AC resistance (card mag.litz-albach, verified vs FEMMT <= 2.5 %).
+        """Strand-level litz AC resistance .
 
         R_ac = R_skin_per_m * length_m + R_prox_ohm. Skin is per metre (Albach: lam * ideal + (1-lam) *
         solid-equivalent); proximity is whole-winding and needs h2_int = integral of |H_hat/I_hat|^2 over the
@@ -4725,7 +4725,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         l_target_h: float,
         n_sec: int = 20,
     ) -> dict[str, Any]:
-        """Fit R_ac(f) to a passive Foster RL ladder (card mag.rac-ladder, fit <= 1.1 % up to 6 MHz).
+        """Fit R_ac(f) to a passive Foster RL ladder .
 
         Uses lepy.magnetics.rac_ladder.fit_ladder (NNLS, R_k >= 0, tau log-spaced 1 kHz-200 MHz, 20 sections
         default - the card's verified recipe). Give R_ac(f) points (R0 = DC resistance = first point), a target
@@ -4745,7 +4745,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         z_kw: list[float],
         n_max: int = 6,
     ) -> dict[str, Any]:
-        """Transient thermal impedance Z_th(t): Foster fit + Foster-to-Cauer conversion (card thermal.cell-models V6.2).
+        """Transient thermal impedance Z_th(t): Foster fit + Foster-to-Cauer conversion .
 
         Fit Z(t) = sum R_i (1 - exp(-t/tau_i)) with up to n_max terms (NNLS + refinement, <= 2 % fit error for
         t >= 1 ms - verified V6.2), then convert to the chainable Cauer ladder (R_k series, C_k to reference).
@@ -4767,13 +4767,13 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         port_axis: str = "z",
         timeout_s: int = 120,
     ) -> dict[str, Any]:
-        """Layout parasitic R/L via lepy FFT-PEEC (magnetostatic, card fft-peec).
+        """Layout parasitic R/L via lepy FFT-PEEC (magnetostatic.
 
         Give conductor boxes as [{name, x0, x1, y0, y1, z0, z1, sigma}] (metres, sigma S/m, 0 = void) and a
         frequency. port_gap is REQUIRED: a thin insulating slot (box + port_axis x/y/z) that leaves the
         conductor connected around it - a full cut is rejected. Returns port R and L, the KCL residual
         (must be tiny) and mem_est_gb so you can see the cost before refining h/dz.
-        Caveats (card fft-peec): magnetoquasistatic - no capacitance; thick bodies are under-resolved when
+        Caveats : magnetoquasistatic - no capacitance; thick bodies are under-resolved when
         h/skin-depth > 1 (skin loss underestimated); cost scales steeply with finer h (10-80 s, up to ~2.5 GB
         at dz 0.25, ~40 s/GB) - solves above the timeout_s cost budget are rejected up front, and a
         non-converged GMRES (info != 0) is an error, never a success. For small models the dense solve is
@@ -4792,7 +4792,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         order: int = 2,
         tol: float = 1e-3,
     ) -> dict[str, Any]:
-        """Capacitance matrix via FastCap2 boundary elements (lepy.layout.fastcap, card tool.fastcap).
+        """Capacitance matrix via FastCap2 boundary elements (lepy.layout.fastcap, card ).
 
         conductors: [{name, shape, ...}] in METRES - shape 'sphere' (radius_m, level 2-4), 'disk'
         (radius_m, z_m) or 'box' (x0, y0, z0, dx, dy, dz); each name becomes a row/column of the
@@ -4815,7 +4815,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         ports: list[dict] | None = None,
         timeout_s: float = 300.0,
     ) -> dict[str, Any]:
-        """Loop R/L of conductor filaments via FastHenry 3.0.1 (lepy.layout.fasthenry, card tool.fasthenry).
+        """Loop R/L of conductor filaments via FastHenry 3.0.1 (lepy.layout.fasthenry, card ).
 
         sigma in S/m; freqs_hz one or more frequencies (lepy writes ONE .freq line - FastHenry
         silently keeps only the last of several). segments: [{n1, n2, w_m, h_m}] in METRES between
@@ -4870,7 +4870,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         timeout_s: int = 3600,
         out_dir: str | None = None,
     ) -> dict[str, Any]:
-        """FEM magnetostatics of a bundled PQ core via lepy.elmer (card tool.elmer.magnetics).
+        """FEM magnetostatics of a bundled PQ core via lepy.elmer .
 
         core: bundled PQ core name (pq40_40_tdk, pq50_50_tdk); mu_r: relative permeability of the
         core (> 1). conductors: winding regions in the r-z meridian in METRES - each
@@ -4904,13 +4904,13 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         dv_dt_vps: float | None = None,
         t_plateau_s: float | None = None,
     ) -> dict[str, Any]:
-        """Analytic gate-drive waveforms (lepy.gatedrive.analytic, card semi.git-gate-drive).
+        """Analytic gate-drive waveforms (lepy.gatedrive.analytic, card ).
 
         kind 'rc_step': t_s [s], v_drive_v, r_ohm, c_f -> v_gate(t) and tau = R*C.
         kind 'divider': c_gd_f, c_gs_f, dv_v -> the capacitive-divider gate shift for a dv/dt on the drain.
         kind 'miller_ramp': t_s [s], r_ohm, c_gd_f, c_gs_f, dv_dt_vps, t_plateau_s -> v_GS during the Miller
         plateau (gate loop R only, L = 0).
-        Caveats (card semi.git-gate-drive): analytic only - no parasitics, no GIT gate diode; use the RC
+        Caveats : analytic only - no parasitics, no GIT gate diode; use the RC
         interface for CoolGaN GITs (a voltage source overloads the gate); negative V_GS raises V_SD in dead
         time. Params depend on the kind - pass only the ones the kind needs; missing or invalid params raise."""
         try:
@@ -4941,7 +4941,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
 
         Returns the effective parameters (A_e, l_e, V_e, A_min, mass) straight from the KB YAMLs
         (pq40_40_tdk, pq50_50_tdk). When f_hz and b_pk_t are given, also returns core_loss_W =
-        P_v(material, f, B, T) * V_e - the lumped estimate: card mag.coreloss-elementwise warns the
+        P_v(material, f, B, T) * V_e - the lumped estimate: card  warns the
         lumped 'B in the centre leg x V_e' overestimates up to x2.7 vs element-wise FEM for linear
         cores (use that when winding/leakage flux matters). No DC bias. Unknown core names raise."""
         try:
@@ -4959,12 +4959,12 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         outer_r_mm: float,
         copper_um: float = 70.0,
     ) -> dict[str, Any]:
-        """Generate a planar-winding PCB via kiutils (card tool.kicad, verified example: DRC 0).
+        """Generate a planar-winding PCB via kiutils .
 
         Writes ONE file, planar_winding.kicad_pcb, into the caller-supplied out_dir (absolute, OUTSIDE the
         knowledge base - refused otherwise; nothing is written anywhere else). A simple spiral of n_turns
         turns (track_w_mm wide, spacing_mm apart, inner/outer radius mm) on F.Cu with a B.Cu return.
-        Caveats (card tool.kicad): KiCad's y axis points DOWN - footprint coordinates taken into a
+        Caveats : KiCad's y axis points DOWN - footprint coordinates taken into a
         right-handed model mirror the part; empty tstamps cause errors (uuids are generated here);
         copper-to-edge rule ~0.25 mm. DRC via kicad-cli runs when it is on PATH (drc.violations),
         otherwise generation-only with an explicit 'kicad-cli not on PATH' note - never a fake DRC pass."""
@@ -4989,7 +4989,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         title: str,
         sweep_id: str | None = None,
     ) -> dict[str, Any]:
-        """Design sweep report via lepy.viz.sweep.write_sweep (card tool.report).
+        """Design sweep report via lepy.viz.sweep.write_sweep .
 
         Give a list of result rows [{col1: v, col2: v, ...}] and the columns to include
         (numeric or string-valued). A column is numeric when EVERY value is a number;
@@ -5011,7 +5011,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         sections: list[dict],
         conclusion: str | None = None,
     ) -> dict[str, Any]:
-        """Write a human-readable markdown design report into out_dir (card tool.report, markdown).
+        """Write a human-readable markdown design report into out_dir .
 
         sections: [{heading, rows: [{key, value, unit}]}] - one ## section per entry, each row a
         table line (Quantity | Value | Unit); conclusion: optional closing paragraph. Writes ONE
@@ -5039,7 +5039,7 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
     ) -> dict[str, Any]:
         """DAB SPS point in ngspice via the verified recipe template (fast smooth-switch model, 1-3 s/point).
 
-        Uses the recipe's D-012 FAST preset (reltol 1e-4, 100 periods, dc_loop, ic_mag): P_out tracks P_set to
+        Uses the recipe's  FAST preset (reltol 1e-4, 100 periods, dc_loop, ic_mag): P_out tracks P_set to
         ~0.02 %, P per period ~0.06 % - do not loosen reltol (1e-3 leaves a random DC offset in L_sigma).
         Transformer: series L_sigma + magnetising L_m (10x L_sigma) on the primary, ideal secondary (n = n_turns).
         By default there is NO Rac ladder -> winding AC loss is not modelled. Pass rac_f_hz/rac_r_ohm (R_ac(f)

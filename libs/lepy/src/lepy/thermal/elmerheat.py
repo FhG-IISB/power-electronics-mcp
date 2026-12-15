@@ -10,7 +10,7 @@
 
 Conventions: coordinates in mm (Coordinate Scaling 0.001); temperatures in °C; flux in W/m² INTO the domain; h either a
 number or a table [(T, h), ...] (Elmer interpolates linearly → nonlinear BC, iterated); body heat sources in W/m³ are
-converted to Elmer's W/kg with an explicit density (tool.elmer pitfall). Mean temperatures per BC via SaveScalars
+converted to Elmer's W/kg with an explicit density (a common pitfall). Mean temperatures per BC via SaveScalars
 'boundary int mean' (AREA-weighted; plain 'boundary mean' averages nodes → biased low by edge refinement, −5 % in V0.3) with a mask; loads = 'Temperature Loads' boundary sum (heat leaving through Dirichlet/Robin BCs).
 """
 from __future__ import annotations

@@ -1,60 +1,59 @@
-# TDK (ehem. EPCOS SIFERRIT) N97 – MnZn-Leistungsferrit, 25–500 kHz
-# Quelle aller Werte: Datenblatt TDK SIFERRIT N97, 06/2025, blob:84aabe612584 (12 S.). Tabelle S. 2 (Text-Export bestätigt), Kurven S. 3–5.
+# TDK (formerly EPCOS SIFERRIT) N97 – MnZn power ferrite, 25–500 kHz
+# Source of all values: TDK SIFERRIT N97 data sheet, 06/2025 (12 pages). Table p. 2 (text export confirmed), curves p. 3–5.
 material: N97
-manufacturer: "TDK Electronics AG (ehem. EPCOS, SIFERRIT-Reihe)"
+manufacturer: "TDK Electronics AG (formerly EPCOS, SIFERRIT series)"
 composition: MnZn
-data_quality: "Alle Tabellenwerte (S. 2) gegen pdftotext-Export und Seitenrender bestätigt (confirmed: text). Kurven aus Vektorpfaden gelesen: P_V(f) 25/100 °C -> pv_f_vector.csv (S. 5, ±3.4 % zu Tabellenwerten); mu_i(T) -> mu_i_T.csv (S. 3, mu_i ±30, T ±1.5 K, Kalibrierung aus Gitterlinien); mu_a(B) -> mu_a_B.csv (S. 3). Nicht digitalisiert: P_V(T) (S. 5), B-H-Kurven (S. 4), mu_rev(H_DC) (S. 4), mu_s'(f) (S. 3)."
+data_quality: "All table values (p. 2) confirmed against the pdftotext export and the page render (confirmed: text). Curves read from vector paths: P_V(f) 25/100 °C -> pv_f_vector.csv (p. 5, ±3.4 % vs. table values); mu_i(T) -> mu_i_T.csv (p. 3, mu_i ±30, T ±1.5 K, calibration from grid lines); mu_a(B) -> mu_a_B.csv (p. 3). Not digitised: P_V(T) (p. 5), B-H curves (p. 4), mu_rev(H_DC) (p. 4), mu_s'(f) (p. 3)."
 source:
   - doc: "TDK Electronics SIFERRIT material N97 data sheet, June 2025 (6/25), 12 pages"
-    blob: "84aabe612584"
-    pages: "2 (Materialtabelle), 3 (mu_i(T), mu_a(B), mu_s(f)), 4 (B-H, mu_rev), 5 (P_V(B,T,f))"
+    pages: "2 (material table), 3 (mu_i(T), mu_a(B), mu_s(f)), 4 (B-H, mu_rev), 5 (P_V(B,T,f))"
     url: https://www.tdk-electronics.tdk.com/download/187242/81166f0de556e5b6a94db7793daed936/pdf-n97.pdf
-  - doc: "TDK Ferrites and Accessories Data Book 2013 (nur historisch/Snippet, nicht mehr als Quelle verwendet)"
+  - doc: "TDK Ferrites and Accessories Data Book 2013 (historical/snippet only, no longer used as a source)"
     url: https://www.tdk-electronics.tdk.com/download/519704/069c210d0363d7b4682d9ff22c2ba503/ferrites-and-accessories-db-130501.pdf
-mu_i: 2300            # 25 °C, ±25 %  (S. 2, text)
+mu_i: 2300            # 25 °C, ±25 %  (p. 2, text)
 mu_i_tol: 0.25
-mu_i_25C: 2300        # Tabelle S. 2; Kurve liest 2295 (konsistent)
-mu_i_100C: 4060       # aus Kurve S. 3 (FAL0617-6), Lesefehler ca. ±40 (Strichbreite + Kalibrierung); nicht im Text
-B_sat:                # H = 1200 A/m, 10 kHz (S. 2, text)
+mu_i_25C: 2300        # table p. 2; curve reads 2295 (consistent)
+mu_i_100C: 4060       # from curve p. 3 (FAL0617-6), reading error approx. ±40 (stroke width + calibration); not in the text
+B_sat:                # H = 1200 A/m, 10 kHz (p. 2, text)
   T25C: 0.510
   T100C: 0.410
 H_Bsat: 1200
-Hc_A_per_m:           # f = 10 kHz (S. 2, text)
+Hc_A_per_m:           # f = 10 kHz (p. 2, text)
   T25C: 21
   T100C: 12
-eta_B_1e-6_per_mT: "<1.0"   # Hysterese-Materialkonstante (S. 2, text)
-alpha_F_1e-6_per_K: 4        # Mittelwert 25...55 °C (S. 2, text)
-Curie_C: 230          # ">230" (S. 2, text); mu_i(T)-Kurve fällt bei ca. 234 °C auf 0
-rho_el: 8             # Ohm·m (S. 2: Einheit "Ωm" im Render bestätigt, text: "m" ohne Ω). Datenblatt-Wert, typ.
+eta_B_1e-6_per_mT: "<1.0"   # hysteresis material constant (p. 2, text)
+alpha_F_1e-6_per_K: 4        # mean value 25...55 °C (p. 2, text)
+Curie_C: 230          # ">230" (p. 2, text); mu_i(T) curve falls to 0 at approx. 234 °C
+rho_el: 8             # Ohm·m (p. 2: unit "Ωm" confirmed in the render, text: "m" without Ω). Datasheet value, typ.
 rho_el_unit: "Ohm*m"
-density: 4850         # kg/m³ typ. (S. 2, text)
-eps_r: null           # nicht im Datenblatt
-thermal_conductivity: null   # nicht im Datenblatt (keine thermischen Daten außer alpha_F)
-f_range_opt_Hz: [25000, 500000]   # S. 2, text
+density: 4850         # kg/m³ typ. (p. 2, text)
+eps_r: null           # not in the datasheet
+thermal_conductivity: null   # not in the datasheet (no thermal data except alpha_F)
+f_range_opt_Hz: [25000, 500000]   # p. 2, text
 digitized: true       # pv_f_vector.csv, mu_i_T.csv, mu_a_B.csv
-pv_points:            # [f_Hz, B_peak_T, T_C, Pv_W_per_m3], Tabelle "relative core losses (typ.)" S. 2, alle text-bestätigt
+pv_points:            # [f_Hz, B_peak_T, T_C, Pv_W_per_m3], table "relative core losses (typ.)" p. 2, all text-confirmed
   - [25000, 0.200, 100, 45000]
   - [100000, 0.200, 100, 300000]
   - [300000, 0.100, 100, 340000]
   - [500000, 0.050, 100, 205000]
 mu_i_vs_T:
-  file: mu_i_T.csv      # Spalten T_C, mu_i; 246 Punkte, Pfadreihenfolge: Anstieg -40..~219 °C, dann steiler Abfall bis ~234 °C
-  source_page: 3        # FAL0617-6, gemessen an R34-Toroiden, B^ <= 0.25 mT
+  file: mu_i_T.csv      # columns T_C, mu_i; 246 points, path order: rise -40..~219 °C, then steep drop to ~234 °C
+  source_page: 3        # FAL0617-6, measured on R34 toroids, B^ <= 0.25 mT
   range_C: [-40, 234]
   at_25C: 2295
   at_100C: 4060
-  features: "Maximum 1 bei ca. 110 °C (~4110), Minimum ca. 150 °C (~3800), Hauptpeak ca. 217 °C (~4845), danach Abfall auf 0 bei ca. 234 °C"
-  reading_uncertainty: "mu_i ±30 (Strichbreite 1.7 pt = ±18 mu, Kalibrierung aus Gitterlinien 0/1000..5000 und 20-K-Raster), T ±1.5 K; Achsenlabel 4000 im Druck fehlt, Gitterlinie vorhanden"
+  features: "First maximum at approx. 110 °C (~4110), minimum approx. 150 °C (~3800), main peak approx. 217 °C (~4845), then drop to 0 at approx. 234 °C"
+  reading_uncertainty: "mu_i ±30 (stroke width 1.7 pt = ±18 mu, calibration from grid lines 0/1000..5000 and 20-K grid), T ±1.5 K; axis label 4000 missing in the print, grid line present"
 mu_a_vs_B:
-  file: mu_a_B.csv      # Spalten T_C, B_T, mu_a; 25 °C (61 Pkt) und 100 °C (73 Pkt)
-  source_page: 3        # FAL0618-E, f < 10 kHz, R34-Toroide
-  B_range_T: [0.100, 0.421]   # Kurve beginnt bei 100 mT, keine Werte darunter gedruckt
+  file: mu_a_B.csv      # columns T_C, B_T, mu_a; 25 °C (61 pts) and 100 °C (73 pts)
+  source_page: 3        # FAL0618-E, f < 10 kHz, R34 toroids
+  B_range_T: [0.100, 0.421]   # curve starts at 100 mT, no values below printed
   temperatures_C: [25, 100]
-  max: {T25C: "~5760 bei ~285 mT", T100C: "~5670 bei ~100-250 mT (Plateau), Abfall ab ~280 mT auf ~3350 bei ~420 mT"}
-  reading_uncertainty: "mu_a ±60 (Teilung 500/Gitterlinie, Strichbreite), B ±5 mT"
+  max: {T25C: "~5760 at ~285 mT", T100C: "~5670 at ~100-250 mT (plateau), drop from ~280 mT to ~3350 at ~420 mT"}
+  reading_uncertainty: "mu_a ±60 (500/grid-line division, stroke width), B ±5 mT"
 extraction_notes:
-  - "Datenblatt 06/2025 liegt vor (blob:84aabe612584); frühere Hinweise 'nicht abrufbar' und OCR-Snippet-Unsicherheiten sind überholt."
-  - "500 kHz/50 mT/100 °C = 205 kW/m3 und rho = 8 Ohm*m sind im Text-Export S. 2 vorhanden und im Seitenrender bestätigt (UNSICHER-Vermerke entfernt)."
-  - "Kurven mit pdftocairo -svg + lepy.datasheet.svgcurves; Achsen aus Gitterlinien kalibriert (mu_i(T): 20 K/Linie, 1000 mu/Linie; mu_a(B): 50 mT/Linie, 500 mu/Linie)."
-  - "P_V(T) (S. 5, FAL0624-N, 100 kHz, 25/50/100/200 mT) nicht digitalisiert; P_V(f) siehe pv_f_vector.csv."
-  - "Alternative mit Apache-2.0-Lizenz: OpenMagnetics MAS core_materials.ndjson enthält N97 (Steinmetz-Fits), siehe OPENMAGNETICS_NOTE.md."
+  - "The 06/2025 datasheet is available; earlier notes 'not retrievable' and OCR-snippet uncertainties are obsolete."
+  - "500 kHz/50 mT/100 °C = 205 kW/m3 and rho = 8 Ohm*m are present in the text export p. 2 and confirmed in the page render (uncertainty notes removed)."
+  - "Curves with pdftocairo -svg + lepy.datasheet.svgcurves; axes calibrated from grid lines (mu_i(T): 20 K/line, 1000 mu/line; mu_a(B): 50 mT/line, 500 mu/line)."
+  - "P_V(T) (p. 5, FAL0624-N, 100 kHz, 25/50/100/200 mT) not digitised; P_V(f) see pv_f_vector.csv."
+  - "Apache-2.0 alternative: OpenMagnetics MAS core_materials.ndjson contains N97 (Steinmetz fits)."

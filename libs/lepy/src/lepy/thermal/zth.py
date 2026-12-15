@@ -1,4 +1,4 @@
-"""Transient thermal impedance Z_th(t): Foster fit and Foster → Cauer conversion (cell-thermal stage 6).
+"""Transient thermal impedance Z_th(t): Foster fit and Foster → Cauer conversion.
 
     R, tau = foster_fit(t, Z, n_max=6)          # Z(t) = Σ R_i (1 − exp(−t/τ_i)), R_i ≥ 0 (NNLS on a log τ grid, merged to ≤ n_max terms)
     Rc, Cc = foster_to_cauer(R, tau)            # Cauer ladder (C_k to the reference node, R_k in series), same Z(s)
@@ -39,7 +39,7 @@ def foster_fit(t, Z, n_max=6, per_decade=4, rel_weight=True, refine=True):
         R, _ = nnls(A, Z * w)
         k = R > 0
         R, tau = R[k], tau[k]
-    if refine and len(R) > 0:                         # joint nonlinear refinement of log R, log τ (start: NNLS) — cell-thermal V6.2
+    if refine and len(R) > 0:                         # joint nonlinear refinement of log R, log τ (start: NNLS)
         from scipy.optimize import least_squares
         x0 = np.r_[np.log(R), np.log(tau)]
         n = len(R)

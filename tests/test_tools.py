@@ -1,7 +1,7 @@
 """Known-answer tests for the pe-design-mcp tools against verified archive values.
 
 References: 2026-12_pilot-le-mcp (core loss N97/3C97), 2026-11_pilot-le-check + dab-modulation
-(cycle_vec), cell-thermal V0.8 (heatsink), pq40-leakage-xfmr D-012 (ngspice DAB).
+(cycle_vec), the plate-fin heatsink model, the ngspice DAB reference.
 """
 
 import itertools
@@ -227,7 +227,7 @@ def test_vischeck_rejects_invalid_inputs(label, kwargs):
 
 def test_gatedrive_victim_rc_divider():
     # slow dV/dt with R_off huge: v_gs settles to the capacitive divider
-    # V*C_gd/(C_gs+C_gd) (lepy closed form, card gate-drive). C_gs 2026.5 pF,
+    # V*C_gd/(C_gs+C_gd) (lepy closed form, gate-drive). C_gs 2026.5 pF,
     # C_gd 11.5 pF, 400 V edge -> 2.26 V victim peak.
     r = T.gatedrive_victim(
         c_gs_f=2026.5e-12,
@@ -459,7 +459,7 @@ def test_magnetics_planar_rejects_bad_row(label, row):
 
 def test_datasheet_curves_strokes(tmp_path):
     # a tiny SVG path (fill none, stroke-width) is digitised; log axis maps
-    # page coords to values (lepy.datasheet.svgcurves, potcore-loss test).
+    # page coords to values (lepy.datasheet.svgcurves).
     svg = tmp_path / "a.svg"
     svg.write_text(
         '<svg xmlns="http://www.w3.org/2000/svg"><g transform="matrix(1,0,0,-1,0,100)">'
@@ -3267,7 +3267,7 @@ def test_rac_ladder_roundtrip(n_sec):
     r0 = 1e-3
     r_ref = r0 * (
         1 + 10.6 * (f / 150e3) ** 2
-    )  # card litz: R_ac/R_DC = 11.6 at 150 kHz (proximity ~ f^2)
+    )  # litz: R_ac/R_DC = 11.6 at 150 kHz (proximity ~ f^2)
     out = T.rac_ladder(
         list(f), list(r_ref), 30e-6, n_sec=n_sec
     )  # L_target 30 uH (fitted SigmaL_k ~ 15 uH)
@@ -3309,9 +3309,7 @@ def test_ngspice_dab_sps_default_still_ideal():
 
 def test_ngspice_dab_sps_with_rac_ladder():
     f = np.logspace(3, 6, 13)
-    r_ref = 1e-3 * (
-        1 + 10.6 * (f / 150e3) ** 2
-    )  # card litz: R_ac/R_DC = 11.6 at 150 kHz
+    r_ref = 1e-3 * (1 + 10.6 * (f / 150e3) ** 2)  # litz: R_ac/R_DC = 11.6 at 150 kHz
     r = T.ngspice_dab_sps(
         400.0, 400.0, 2000.0, 100e3, 30.0, rac_f_hz=list(f), rac_r_ohm=list(r_ref)
     )
@@ -3320,7 +3318,7 @@ def test_ngspice_dab_sps_with_rac_ladder():
         r_ideal["P_wdg"] < 1.0
     )  # ideal primary + ideal secondary: near-zero winding loss
     assert r["winding_model"] == "rac-ladder"
-    # Rac ladder on the primary must add real winding loss vs the ideal case (card mag.rac-ladder:
+    # Rac ladder on the primary must add real winding loss vs the ideal case (rac-ladder:
     # loss = sum v_R^2/R over the ladder resistors; P_wdg reported by the recipe)
     assert r["P_wdg"] > 3.0 * r_ideal["P_wdg"]
 
@@ -3366,7 +3364,7 @@ def test_thermal_zth_rejects_degenerate():
 
 def test_peec_parasitics_straight_bar():
     # 10 mm copper bar (1x1 mm cross-section), z-port via a mid-slot leaving a 0.5 mm bridge
-    # (card fft-peec: magnetoquasistatic; R must track the DC resistance with the bridge/staircase overhead)
+    # (fft-peec: magnetoquasistatic; R must track the DC resistance with the bridge/staircase overhead)
     box = {
         "name": "bar",
         "x0": 0.0,
@@ -3684,7 +3682,7 @@ def test_elmer_magnetics_3d_solves_known_answer(tmp_path):
 )
 def test_fastcap_capacitance_isolated_sphere(tmp_path):
     # Isolated conducting sphere radius 1 mm in free space: C = 4*pi*eps0*a
-    # (independent analytic; the KB card verifies sphere error -0.04 % at 20k panels).
+    # (independent analytic; the analytic reference verifies sphere error -0.04 % at 20k panels).
     r = T.fastcap_capacitance(
         [{"name": "s", "shape": "sphere", "radius_m": 1e-3, "level": 3}],
         dielectrics=[],

@@ -1,10 +1,9 @@
 """vischeck.report — check a Markdown report and its built PDF as TEXT (replaces rendering PDF pages to look at them).
-Origin: 2026-11_visual-checks stage 2 (corpus: arcp BERICHT_D lists/drawings, fill_report placeholders, tool.report math pitfall).
 Use:
   from lepy.vischeck import report as vr
-  rep = vr.check("reports/BERICHT_out.md", "reports/BERICHT_out.pdf"); print(rep.text())
-  python -m lepy.vischeck report reports/BERICHT_out.md [--pdf reports/BERICHT_out.pdf] [--allow ID,…]
-recipes/report/md_report.py runs it after every build (stamp <pdf>.vischeck.json; error → exit 1).
+  rep = vr.check("reports/report_out.md", "reports/report_out.pdf"); print(rep.text())
+  python -m lepy.vischeck report reports/report_out.md [--pdf reports/report_out.pdf] [--allow ID,…]
+the report builder tool runs it after every build (stamp <pdf>.vischeck.json; error → exit 1).
 Markdown: lists without blank line, unfilled placeholders, missing images, raw LaTeX math, heading numbering, figure stamps.
 PDF (pdfplumber): overflow beyond the margins, raw math/placeholders in the rendered text, empty pages, effective figure font size
 (smallest font from the figure's vischeck stamp × the scaling in the PDF).
@@ -24,7 +23,7 @@ _CODE = re.compile(r"`[^`\n]*`")
 _COMMENT = re.compile(r"<!--.*?-->", re.S)
 _MATH_MD = re.compile(r"(?<![\\$\w])\$(?!\s)([^$\n]*?)(?<!\s)\$(?!\w)")
 # pandoc's default HTML math ("plain") converts simple TeX (Greek, sub/superscripts, \cdot, \mathrm) to text; these stay RAW in the PDF
-# (tested 2026-11-26, pandoc via pypandoc_binary + WeasyPrint):
+# (pandoc via pypandoc_binary + WeasyPrint):
 _NOCONV = re.compile(r"\\(?:frac|dfrac|tfrac|sqrt|begin|left|right|overline|underline|underbrace|overbrace|binom|stackrel|cases)\b")
 _PH = re.compile(r"\{\{[^{}\n]{1,60}\}\}|(?<![{$\\])\{[A-Z][A-Z0-9_]{2,}\}(?!\})|(?<![{$\\\w])\{[a-z_][a-z0-9_]*(?::[^{}=\n]*)?\}(?!\})")
 _MATH_PDF = re.compile(r"\$\\[A-Za-z]+|\\\(|\\\)|\\(?:frac|dfrac|sqrt|begin|left|right|overline|mathrm|text|cdot|Delta|alpha|mu|Omega)\b")

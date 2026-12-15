@@ -1,9 +1,9 @@
-"""Which core-loss data exist for a ferrite? One call lists every source in the KB (origin: pq-leakage-xfmr, MagNet overlooked).
+"""Which core-loss data exist for a ferrite? One call lists every source in the KB (MagNet was overlooked initially).
 
     from lepy.magnetics.materials import sources, overview
     sources("N49")   → {'datasheet_points': {...}, 'vector_curves': [...], 'magnet': 'blob:…', 'openmagnetics': True}
 Quality order for DAB/triangular flux: MagNet triangle (measured, ≤ 90 °C, ≤ ~500 kHz) > datasheet vector curves + iGSE >
-datasheet points (data.yaml, often few) > OpenMagnetics (broad, conservative: B̂ at 400 mW/cm³ 20–35 % below MagNet, pq-leakage-xfmr).
+datasheet points (data.yaml, often few) > OpenMagnetics (broad, conservative: B̂ at 400 mW/cm³ 20–35 % below MagNet).
 """
 from __future__ import annotations
 import os

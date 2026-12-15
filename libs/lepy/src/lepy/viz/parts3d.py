@@ -1,7 +1,6 @@
-# Origin: archive/2026-11_switchcell-bot/src/cell/parts3d.py & 2026-11_cell-optim/src/cell/parts3d.py; promoted to KB (D-008)
-"""Central 3D STEP model catalog loader & gmsh OCC tessellator for LE-Atlas (model_viewer / model-viewer) and DRC.
+"""Central 3D STEP model catalog loader & gmsh OCC tessellator for LE-Atlas (model viewer) and DRC.
 
-Reads kb/tools/model_viewer/models3d_catalog.yaml in fixed source priority (vendor STEP -> local KiCad STEP -> build123d).
+Reads the model viewer's models3d_catalog.yaml in fixed source priority (vendor STEP -> local KiCad STEP -> build123d).
 Every catalog entry carries mount type (SMD/THT), pin_z_min_mm, and bbox_mm so lepy.layout.drc detects THT-vs-heatsink
 and 3D body collisions automatically from the exact same component models rendered in LE-Atlas. Units: mm.
 """
@@ -20,7 +19,7 @@ TOLL_COL = {"mould": (40, 40, 42), "mark": (190, 190, 190), "metal": (200, 200, 
 
 
 def load_catalog(path: Path | None = None) -> dict:
-    """Load the central 3D model catalog YAML (tools/model_viewer/models3d_catalog.yaml)."""
+    """Load the central 3D model catalog YAML (the model viewer tool directory's models3d_catalog.yaml)."""
     p = Path(path) if path else CATALOG_PATH
     return yaml.safe_load(p.read_text())
 
@@ -42,7 +41,7 @@ def resolve_step_path(key: str, catalog: dict | None = None) -> Path:
     if src == "kicad_step":
         p = Path(cat["kicad_root"]) / rel
     elif src == "vendor_step":
-        # Resolve relative to claude-le root (KB_ROOT.parent or KB_ROOT.parent.parent when inside project/kb)
+        # Resolve relative to the KB root (or one level up when inside a project kb)
         candidates = [
             KB_ROOT.parent / rel,
             KB_ROOT.parent.parent / rel,
