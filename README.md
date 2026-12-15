@@ -9,7 +9,8 @@ tool definitions.
 - **39 typed MCP tools** (magnetics, core loss, DAB power stage, gate drive, thermal,
   field solvers via Elmer, SPICE via ngspice, layout DRC/creepage, KiCad, PEEC/FastHenry/
   FastCap parasitics, datasheet digitising, reports).
-- **lepy** vendored at `libs/lepy/` — the verified power-electronics library.
+- **lepy** at `libs/lepy/` — the power-electronics library, canonical in this
+  repository.
 - **`data/`** — a redistributable seed knowledge base (ferrite materials, PQ cores, the
   IMT65R020M2H switch data, the ngspice DAB recipe): everything the demo and the test
   suite touch. Point `LEPY_KB` at your own KB to use a bigger dataset.
@@ -41,7 +42,7 @@ The knowledge base resolves from `--kb`, else `$LEPY_KB`, else the bundled `data
 
 ```
 src/pe_design_mcp/     the MCP server (tools, runner, audit, hardening)
-libs/lepy/             vendored lepy (re-vendor with scripts/update_lepy.sh)
+libs/lepy/             the lepy library (canonical source in this repository)
 data/                  seed knowledge base (rebuild with scripts/package_data.py)
 scripts/setup.py       venv sync + opencode.json generation
 scripts/check_env.py   external-solver probe

@@ -3,10 +3,9 @@ NOTICE
 pe-design-mcp bundles two kinds of third-party content:
 
 1. libs/lepy
-   The lepy library is vendored from the internal LE-Workbench le-kb workbench
-   (Fraunhofer IISB). It is developed in this repository under this project's
-   license; the vendored copy in libs/lepy is the canonical source for this
-   repository.
+   The lepy library in this repository is the canonical source (derived from
+   earlier internal work at Fraunhofer IISB). It is developed here under this
+   project's license.
 
 2. data/ (seed knowledge base)
    Manufacturer specifications reproduced as facts from public datasheets;

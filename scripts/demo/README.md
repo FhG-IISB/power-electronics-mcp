@@ -46,7 +46,7 @@ Three artifacts, only the first two are the "report":
    in the same run.
 3. **The LE-Atlas bundle** — `viz_report` writes
    `sweep_report_<n>.js` (`window.registerSweep({...})`) for the browser
-   viewer at `le-kb/tools/model_viewer/` (`GUIDE.md` inside). It is a
+   viewer at the LE-Atlas model viewer (`GUIDE.md` inside). It is a
    parallel-coordinates dataset of your rows, not a human-readable report; use
    it when you want to browse/interact with the numbers, not to read them.
    Loading it is manual: serve the model viewer, point it at the run dir (see
