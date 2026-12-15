@@ -509,6 +509,160 @@ class Tools:
         return {"ok": True, "points": out}
 
     @_logged
+    def dab_l1_table(
+        self,
+        design: dict,
+        out_dir: str,
+        families: list[str] | None = None,
+        objective: str = "Irms",
+        q: float = 0.0,
+        n_d: int = 9,
+        n_p: int = 7,
+        p_lo: float = 0.05,
+        p_hi: float = 0.95,
+        polish: bool = False,
+        step_deg: float = 2.0,
+    ):
+        """Build the level-1 DAB modulation sweep (L1 table) as an .npz for dab_design_space.
+
+        design: reference-design dict (needs n, L, f, V1, and V2 or V2_range; V1_range optional -
+        the d grid spans n*V2/V1 over the ranges). Runs the ideal level-1 optimiser (lepy.dab.
+        modulation.optimise, no losses) over a d x p_rel grid for each family/objective and writes
+        the combined npz (keys d, p_rel, fam, a1, a2, phi, ok) into the caller-supplied out_dir
+        (absolute, OUTSIDE the knowledge base - refused otherwise). Feeds dab_design_space's
+        l1_table argument; a real table unlocks the non-SPS families (an all-infeasible sweep
+        raises, never writes a stub). This is a BATCH build (about a minute for the default grid;
+        polish=False solves the angle grid without the SLSQP polish - the table is a candidate
+        source and best_per_family re-evaluates each candidate with the full loss model, so the
+        grid-quantised angles are acceptable; pass polish=True / step_deg < 2 for a finer table)."""
+        import tempfile
+
+        from lepy.dab import modulation as _M
+        from lepy.dab.design import L1Table
+
+        def _num(v, what):
+            try:
+                f = float(v)
+            except (TypeError, ValueError) as e:
+                raise RunnerError(f"{what} must be a number, got {v!r}") from e
+            if not np.isfinite(f):
+                raise RunnerError(f"{what} must be finite, got {v!r}")
+            return f
+
+        if not isinstance(design, dict) or not design:
+            raise RunnerError("design must be a non-empty dict")
+        for key in ("n", "L", "f", "V1"):
+            if key not in design:
+                raise RunnerError(f"design missing required key {key!r}")
+        if "V2" not in design and "V2_range" not in design:
+            raise RunnerError("design missing required key 'V2' (or 'V2_range')")
+        n_ = _num(design["n"], "n")
+        l_ = _num(design["L"], "L")
+        f_ = _num(design["f"], "f")
+        v1 = _num(design["V1"], "V1")
+        rng2 = design.get("V2_range")
+        if "V2" in design:
+            v2 = _num(design["V2"], "V2")
+        else:
+            v2 = _num(float(np.mean([float(x) for x in rng2])), "V2_range")
+        if n_ <= 0 or l_ <= 0 or f_ <= 0 or v1 <= 0 or v2 <= 0:
+            raise RunnerError("design n, L, f, V1, V2 must all be > 0")
+        valid_obj = {
+            "Irms",
+            "Ipk",
+            "back",
+            "back1",
+            "back2",
+            "Iin_rms",
+            "Iout_rms",
+            "Icin_rms",
+            "Icout",
+            "zvs",
+        }
+        if objective not in valid_obj:
+            raise RunnerError(
+                f"objective must be one of {sorted(valid_obj)}, got {objective!r}"
+            )
+        q = _num(q, "q")
+        if q < 0:
+            raise RunnerError("q must be >= 0")
+        n_d = int(n_d)
+        n_p = int(n_p)
+        if n_d < 1 or n_p < 1:
+            raise RunnerError("n_d and n_p must be >= 1")
+        p_lo = _num(p_lo, "p_lo")
+        p_hi = _num(p_hi, "p_hi")
+        if p_lo < 0 or p_hi <= p_lo:
+            raise RunnerError("p_lo must be >= 0 and p_hi > p_lo")
+        step_deg = _num(step_deg, "step_deg")
+        if step_deg <= 0:
+            raise RunnerError("step_deg must be > 0")
+        fams = list(families) if families is not None else list(_M.FAMILIES)
+        if not fams:
+            raise RunnerError("families must be a non-empty list or None")
+        for fam in fams:
+            if not isinstance(fam, str) or fam not in _M.FAMILIES:
+                raise RunnerError(f"family must be one of {_M.FAMILIES}, got {fam!r}")
+
+        rng1 = design.get("V1_range")
+        rng2 = design.get("V2_range")
+        v1_lo = min(v1, float(rng1[0])) if rng1 else v1
+        v1_hi = max(v1, float(rng1[1])) if rng1 else v1
+        v2_lo = min(v2, float(rng2[0])) if rng2 else v2
+        v2_hi = max(v2, float(rng2[1])) if rng2 else v2
+        d_grid = np.linspace(n_ * v2_lo / v1_hi, n_ * v2_hi / v1_lo, n_d)
+        p_grid = np.linspace(p_lo, p_hi, n_p)
+        p_b = v1 * v1 / (8 * f_ * l_)
+        rows: dict[tuple, list] = {}
+        for d in d_grid:
+            for fam in fams:
+                o = _M.optimise(
+                    d,
+                    p_grid,
+                    fam,
+                    objective=objective,
+                    q=q,
+                    polish=polish,
+                    step_deg=step_deg,
+                )
+                for j in range(n_p):
+                    if bool(o["ok"][j]):
+                        key = (round(float(d), 3), round(float(p_grid[j]), 3))
+                        rows.setdefault(key, []).append(
+                            (
+                                fam,
+                                float(o["a1"][j]),
+                                float(o["a2"][j]),
+                                float(o["phi"][j]),
+                            )
+                        )
+        if not rows:
+            raise RunnerError(
+                "level-1 sweep produced no feasible points - widen the p_rel range or check the design"
+            )
+        n_ok = sum(len(v) for v in rows.values())
+        out = _require_out_dir(out_dir, self.kb)
+        out.mkdir(parents=True, exist_ok=True)
+        dest = _safe_dest(out, "l1_table.npz")
+        with tempfile.TemporaryDirectory(dir=str(out.resolve())) as td:
+            tmp = Path(td) / "l1_table.npz"
+            l1 = L1Table.__new__(L1Table)
+            l1.rows = rows
+            l1.save_combined(tmp)
+            os.replace(tmp, dest)
+        return {
+            "ok": True,
+            "path": str(dest),
+            "d_grid": [float(x) for x in d_grid],
+            "p_rel_grid": [float(x) for x in p_grid],
+            "families": list(fams),
+            "n_points": int(n_d * n_p * len(fams)),
+            "n_ok": int(n_ok),
+            "p_b_w": float(p_b),
+            "p_rel_ceiling": float(max(d_grid)),
+        }
+
+    @_logged
     def vischeck(
         self,
         kind: str,
@@ -4140,6 +4294,49 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         solver call; a bad L1 path, design or point raises."""
         try:
             return t.dab_design_space(design, l1_table, points, families, keep)
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def dab_l1_table(
+        design: dict,
+        out_dir: str,
+        families: list[str] | None = None,
+        objective: str = "Irms",
+        q: float = 0.0,
+        n_d: int = 9,
+        n_p: int = 7,
+        p_lo: float = 0.05,
+        p_hi: float = 0.95,
+        polish: bool = False,
+        step_deg: float = 2.0,
+    ) -> dict[str, Any]:
+        """Build the level-1 DAB modulation sweep (L1 table) as an .npz for dab_design_space.
+
+        design: reference-design dict (needs n, L, f, V1, and V2 or V2_range; V1_range optional -
+        the d grid spans n*V2/V1 over the ranges). Runs the ideal level-1 optimiser (lepy.dab.
+        modulation.optimise, no losses) over a d x p_rel grid for each family/objective and writes
+        the combined npz (keys d, p_rel, fam, a1, a2, phi, ok) into the caller-supplied out_dir
+        (absolute, OUTSIDE the knowledge base - refused otherwise). Feeds dab_design_space's
+        l1_table argument; a real table unlocks the non-SPS families (an all-infeasible sweep
+        raises, never writes a stub). This is a BATCH build (about a minute for the default grid;
+        polish=False solves the angle grid without the SLSQP polish - the table is a candidate
+        source and best_per_family re-evaluates each candidate with the full loss model, so the
+        grid-quantised angles are acceptable; pass polish=True / step_deg < 2 for a finer table)."""
+        try:
+            return t.dab_l1_table(
+                design,
+                out_dir,
+                families,
+                objective,
+                q,
+                n_d,
+                n_p,
+                p_lo,
+                p_hi,
+                polish,
+                step_deg,
+            )
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
 

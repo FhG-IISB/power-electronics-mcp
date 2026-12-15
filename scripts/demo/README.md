@@ -1,6 +1,6 @@
 # pe-design-mcp demo — run the full toolset end to end
 
-Two self-checking demo scenarios exercise the 39 pe-design-mcp tools in a
+Two self-checking demo scenarios exercise the 40 pe-design-mcp tools in a
 coherent 3 kW DAB converter design (400/400 V, n=1, L_sigma 30 uH, 100 kHz,
 SiC IMT65R020M2H, PQ40/40 N97):
 
@@ -53,6 +53,15 @@ Three artifacts, only the first two are the "report":
    the viewer's `GUIDE.md`), or open the `.js` in a JS context that defines
    `window.registerSweep`. The `viz_publish` variant (3D field data in the
    same viewer) is the visual companion for elmer runs.
+
+### The L1 table (design-space exploration)
+
+`dab_design_space` explores the full DAB modulation design space (all families,
+detailed loss model) but needs a **level-1 sweep** (the "L1 table") as its
+candidate source. Build it once per converter with `dab_l1_table` (write-gated,
+~1 min for the default grid — a batch build, reuse the npz), then pass the
+returned path to `dab_design_space`. Without a real table the exploration
+silently degrades to the SPS fallback.
 
 ### The datasheet digitising workflow
 

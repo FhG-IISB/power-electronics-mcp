@@ -119,6 +119,75 @@ def test_dab_design_space_sps_fallback(tmp_path):
     assert "SPS" in r["points"][0]["fam"]
 
 
+def test_dab_l1_table_writes_npz(tmp_path):
+    from lepy.dab.design import L1Table
+
+    r = T.dab_l1_table(
+        _sic_dab_design(),
+        str(tmp_path / "l1"),
+        families=["SPS", "TPS"],
+        n_d=3,
+        n_p=3,
+    )
+    assert r["ok"] is True
+    npz_path = Path(r["path"])
+    assert npz_path.is_file() and npz_path.suffix == ".npz"
+    z = np.load(npz_path)
+    for k in ("d", "p_rel", "fam", "a1", "a2", "phi", "ok"):
+        assert k in z
+    assert len(z["d"]) == r["n_ok"] == len(z["fam"]) == len(z["a1"]) == len(z["phi"])
+    assert 0 < r["n_ok"] <= r["n_points"] == 3 * 3 * 2
+    assert r["families"] == ["SPS", "TPS"]
+    assert np.all(z["a1"] >= 0) and np.all(z["a1"] <= np.pi)
+    assert np.all(z["a2"] >= 0) and np.all(z["a2"] <= np.pi)
+    assert np.all(z["phi"] >= 0) and np.all(z["phi"] <= np.pi)
+    t = L1Table(npz_path)
+    assert t.candidates(1.0, 0.5, "TPS")  # a nearby point yields angle sets
+
+
+def test_dab_l1_table_feeds_design_space(tmp_path):
+    # A real sweep -> dab_design_space evaluates more than the SPS fallback.
+    D = _sic_dab_design()
+    r = T.dab_l1_table(D, str(tmp_path / "l1"), n_d=4, n_p=4)
+    assert r["ok"] is True and r["n_ok"] > 0
+    ds = T.dab_design_space(
+        D,
+        r["path"],
+        [{"v1_v": 400.0, "v2_v": 400.0, "p_w": 3000.0}],
+    )
+    assert ds["ok"] is True
+    fam = ds["points"][0]["fam"]
+    assert len(fam) > 1  # real candidates, not the bare SPS fallback
+    assert "TPS" in fam
+
+
+@pytest.mark.parametrize(
+    "label,overrides",
+    [
+        ("empty design", {"design": {}}),
+        ("missing L", {"design": {"n": 1.0, "f": 200e3, "V1": 400.0, "V2": 400.0}}),
+        ("bad n_d", {"n_d": 0}),
+        ("bad n_p", {"n_p": 0}),
+        ("inverted p range", {"p_lo": 0.8, "p_hi": 0.2}),
+        ("negative p_lo", {"p_lo": -0.1}),
+        ("unknown family", {"families": ["XPS"]}),
+        ("unknown objective", {"objective": "bogus"}),
+        ("kb out_dir", {"out_dir": str(KB)}),
+        ("all infeasible", {"families": ["SPS"], "p_lo": 4.0, "p_hi": 5.0}),
+    ],
+)
+def test_dab_l1_table_rejects_invalid_inputs(tmp_path, label, overrides):
+    base = {
+        "design": _sic_dab_design(),
+        "out_dir": str(tmp_path / "out"),
+        "n_d": 3,
+        "n_p": 3,
+    }
+    base.update(overrides)
+    with pytest.raises(RunnerError):
+        T.dab_l1_table(**base)
+
+
 @pytest.mark.parametrize(
     "label,overrides",
     [
