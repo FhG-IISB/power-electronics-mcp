@@ -22,11 +22,14 @@ build-backend = "hatchling.build"
 packages = ["src/pe_design_mcp"]
 
 [tool.uv.sources]
-lepy = { path = "../../../LE-Workbench/le-kb/lib/lepy", editable = true }
+lepy = { path = "libs/lepy", editable = true }
 
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
+
+[tool.ruff]
+extend-exclude = ["libs/"]
 

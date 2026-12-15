@@ -1,0 +1,26 @@
+NOTICE
+
+pe-design-mcp bundles two kinds of third-party content:
+
+1. libs/lepy
+   The lepy library is vendored from the internal LE-Workbench le-kb workbench
+   (Fraunhofer IISB). It is developed in this repository under this project's
+   license; the vendored copy in libs/lepy is the canonical source for this
+   repository.
+
+2. data/ (seed knowledge base)
+   Manufacturer specifications reproduced as facts from public datasheets;
+   no vendor documents are included:
+   - Ferrite materials: TDK Electronics (N97, N87, N49, PC95) and Ferroxcube
+     (3C95, 3C97, 3F36) - material properties, permeability and loss curves,
+     Steinmetz fits.
+   - Cores: TDK PQ 40/40 and PQ 50/50 geometry data.
+   - Semiconductors: Infineon IMT65R020M2H CoolSiC device data and the
+     switching-loss table produced by double-pulse simulations of the vendor
+     model (lepy.devices.swloss).
+   - The verified ngspice DAB recipe (recipes/ngspice/dab_sps_power_control.py).
+   Trade names and trademarks belong to their respective owners.
+
+Vendor datasheet documents (le-kb-blobs) are intentionally NOT redistributed;
+tools that read them degrade with a clear error until a KB containing the
+blobs is provided via LEPY_KB.

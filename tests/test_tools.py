@@ -18,7 +18,7 @@ from scipy import stats
 from pe_design_mcp.runner import RunnerError
 from pe_design_mcp.server import Tools
 
-KB = Path(os.environ.get("LEPY_KB", "/user_data/coelho/LE-Workbench/le-kb"))
+KB = Path(os.environ.get("LEPY_KB", Path(__file__).resolve().parents[1] / "data"))
 T = Tools(KB)
 
 
@@ -1406,7 +1406,7 @@ def test_mcp_transport_registers_and_calls_new_tools():
     from pe_design_mcp.server import build_server
 
     async def run():
-        srv = build_server(Path("/user_data/coelho/LE-Workbench/le-kb"))
+        srv = build_server(KB)
         names = {t.name for t in await srv.list_tools()}
         assert {
             "magnetics_bias_loss",

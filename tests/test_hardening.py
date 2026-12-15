@@ -102,7 +102,9 @@ def test_gmsh_tools_work_in_worker_thread():
 
     from pe_design_mcp.server import Tools
 
-    t = Tools("/user_data/coelho/LE-Workbench/le-kb")
+    t = Tools(
+        os.environ.get("LEPY_KB", str(Path(__file__).resolve().parents[1] / "data"))
+    )
     out: dict = {}
 
     def run():

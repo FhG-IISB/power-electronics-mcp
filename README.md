@@ -1,80 +1,112 @@
 # pe-design-mcp
 
-MCP server for power-electronics design with a local LLM: **typed tools over the verified
-[lepy](https://gitlab.internal/lepy) library**. No shell, no arbitrary code, no file writes by the
-agent — the trust boundary is the tool definitions.
+MCP server for power-electronics design with a local LLM: **typed tools over the
+[lepy](libs/lepy/) library**. No shell, no arbitrary code — the trust boundary is the
+tool definitions.
+
+## What's in the box
+
+- **39 typed MCP tools** (magnetics, core loss, DAB power stage, gate drive, thermal,
+  field solvers via Elmer, SPICE via ngspice, layout DRC/creepage, KiCad, PEEC/FastHenry/
+  FastCap parasitics, datasheet digitising, reports).
+- **lepy** vendored at `libs/lepy/` — the verified power-electronics library.
+- **`data/`** — a redistributable seed knowledge base (ferrite materials, PQ cores, the
+  IMT65R020M2H switch data, the ngspice DAB recipe): everything the demo and the test
+  suite touch. Point `LEPY_KB` at your own KB to use a bigger dataset.
+- **Two self-checking demo scenarios** (`scripts/demo/`) — run the full toolset end to
+  end through opencode, or replay recorded fixtures (see `scripts/demo/README.md`).
+
+## Quickstart
+
+```bash
+uv sync --dev                # or: python scripts/setup.py (syncs + writes opencode.json)
+python scripts/setup.py --no-sync
+python scripts/check_env.py  # probes elmer/ngspice/kicad-cli/fasthenry/fastcap/gmsh
+opencode                     # the pe-design-mcp server is wired up in opencode.json
+```
+
+`setup.py` writes `opencode.json` (gitignored; template in `opencode.json.example`) with
+auto-detected paths: the repo venv, the bundled `data/` as the knowledge base, and the
+Elmer prefix if an install is found.
+
+Start the server standalone with:
+
+```bash
+.venv/bin/python -m pe_design_mcp.cli --kb data      # stdio MCP server
+```
+
+The knowledge base resolves from `--kb`, else `$LEPY_KB`, else the bundled `data/`.
+
+## Layout
+
+```
+src/pe_design_mcp/     the MCP server (tools, runner, audit, hardening)
+libs/lepy/             vendored lepy (re-vendor with scripts/update_lepy.sh)
+data/                  seed knowledge base (rebuild with scripts/package_data.py)
+scripts/setup.py       venv sync + opencode.json generation
+scripts/check_env.py   external-solver probe
+scripts/acceptance/    fixture replay + live-scenario checker
+scripts/demo/          the two demo scenarios + expectations + fixtures
+```
 
 ## Safety model
 
-- Every tool is a **fixed lepy entry point** with validated data parameters only. There is no
-  script-path, command-string or freeform-code parameter anywhere.
-- The agent cannot execute arbitrary Python, cannot write files, and has no shell access. If a
-  capability is missing, it is added as a new typed tool — never as a backdoor.
-- The one solver subprocess (ngspice, via the `ngspice_dab_sps` tool) runs the verified recipe, which
-  invokes ngspice with a fixed argv list in a private temp directory with a timeout — never a
-  caller-supplied command or netlist, and no output files reach the KB.
-- **Hardening knobs (all off by default; defaults change nothing):**
-  - `--audit-log PATH` / `PE_DESIGN_MCP_AUDIT` — append one JSON line per tool call (name, args,
-    result, timestamp) including error paths, for accountability.
-  - `--mem-limit GB` / `PE_DESIGN_MCP_MEM_LIMIT` — soft `RLIMIT_AS` on the server process, so a
-    misbehaving prompt cannot exhaust host memory. The cap is inherited by the ngspice child, so it
-    must cover both. Caps below current usage are rejected.
-  - `PE_DESIGN_MCP_SANDBOX=1` — runs the ngspice subprocess under `bwrap` (read-only root, private
-    `/tmp`, only the temp workdir writable). If `bwrap` is missing it degrades to the unsandboxed
-    path with a warning — never a hard failure.
-- **Write boundary (v3):** two tools (`kicad_planar_winding`, `viz_report`) are allowed to write
-  files, but ONLY into a caller-supplied `out_dir` that is absolute and outside the knowledge base
-  (refused otherwise) — the KB stays clean for `check_kb`. Nothing else writes anywhere.
-- **Threat model:** the LLM is treated as a remote, possibly malicious caller. Everything it can
-  trigger must be safe even then.
+- Every tool is a **fixed lepy entry point** with validated data parameters only. There
+  is no script-path, command-string or freeform-code parameter anywhere.
+- The agent cannot execute arbitrary Python and has no shell access; the only subprocess
+  (ngspice, via `ngspice_dab_sps`) runs a verified recipe with a fixed argv list in a
+  private temp dir with a timeout.
+- **Write boundary:** five tools (`kicad_planar_winding`, `viz_report`, `design_report`,
+  `viz_publish`, `elmer_magnetics`) write files, but ONLY into a caller-supplied
+  `out_dir` that is absolute and outside the knowledge base (refused otherwise). Nothing
+  else writes anywhere.
+- **Hardening knobs (all off by default):** `--audit-log` / `PE_DESIGN_MCP_AUDIT`
+  (one JSON line per tool call), `--mem-limit` / `PE_DESIGN_MCP_MEM_LIMIT` (soft
+  `RLIMIT_AS`, inherited by the ngspice child), `PE_DESIGN_MCP_SANDBOX=1` (ngspice under
+  `bwrap` when available).
+- **Threat model:** the LLM is treated as a remote, possibly malicious caller.
 
-## Tools
+## External solvers
 
-| Tool | What it does |
-|---|---|
-| `core_loss` | Ferrite P_v [W/m³] — sine (datasheet curve model) or DAB trapezoid (local Steinmetz at f_eq), verified against the 2026-12 pilot |
-| `material_lookup` | Bundled ferrite material metadata |
-| `dab_operating_point` | DAB point via `lepy.dab.cycle_vec`: powers, Irms, ZVS residuals, LUT switching losses |
-| `dab_phi_solve` | Inverse DAB design: phase shift for a target power (waveform model, includes inner angles) |
-| `litz_winding_loss` | Strand-level litz R_ac per metre — Albach skin + proximity (needs the field integral h2_int) |
-| `rac_ladder` | Fit R_ac(f) to a passive Foster RL ladder (card recipe: 1 kHz–200 MHz, ≤1.1 %) |
-| `magnetics_cores` | PQ core geometry (A_e, l_e, V_e, mass) from the bundled YAMLs + P_v × V_e loss scaling |
-| `peec_parasitics` | Layout parasitic R/L via lepy FFT-PEEC (magnetostatic; KCL convergence check, mem estimate) |
-| `gatedrive_design` | Analytic gate-drive waveforms — RC step, capacitive divider, Miller ramp (card semi.git-gate-drive) |
-| `heatsink_sizing` | Plate-fin heat-sink base temperature and R_sa (`lepy.thermal.convection`) |
-| `switch_loss` | Hard-switching E_on/E_off from the bundled DPT LUT |
-| `thermal_zth` | Transient thermal impedance — Foster fit + Cauer conversion (card V6.2) |
-| `elmer_thermal` | Steady-state thermal FEM via lepy.elmer (needs Elmer + gmsh installed; clear error otherwise) |
-| `kicad_planar_winding` | Planar-winding PCB via kiutils — writes one `.kicad_pcb` into the caller-supplied `out_dir` (write-gated) |
-| `viz_report` | Design sweep report via lepy.viz — writes one report file into the caller-supplied `out_dir` (write-gated) |
-| `ngspice_dab_sps` | DAB SPS point in ngspice via the verified recipe template (smooth-switch fast model); optional Rac ladder for winding loss |
+The tools degrade honestly (clear `ok: false` + reason) when a solver is missing:
 
-## Usage
+| Solver | Used by | Install hint |
+|---|---|---|
+| Elmer FEM | `elmer_magnetics`, `elmer_thermal`, `viz_publish` | set `LEPY_ELMER_PREFIX` to an elmer-mumps install |
+| ngspice | `ngspice_dab_sps` | on `PATH` (or `/opt/ngspice47/bin`) |
+| kicad-cli | `kicad_planar_winding` | on `PATH` (or `~/bin/kicad-cli`) |
+| fasthenry2 / fastcap2 | parasitics tools | on `PATH` |
+| gmsh | elmer mesh | pip dependency |
 
-```bash
-pip install -e .
-pe-design-mcp --kb /path/to/le-kb     # stdio MCP server
-```
-
-The KB is resolved via `--kb`, else `$LEPY_KB`. Configure the server in your MCP client
-(OpenCode, Claude Desktop, ...); run it with a local model of your choice. See the Safety model
-section for the optional audit-log, memory-limit and sandbox knobs.
+`python scripts/check_env.py` probes all of them and prints a table.
 
 ## Verification
 
-`pytest` — known-answer tests against verified archive values (2026-12 pilot core loss,
-dab-modulation cycle_vec, cell-thermal V0.8 heatsink + zth, mag.rac-ladder / mag.litz-albach,
-fft-peec straight-bar R, pq40 D-012 ngspice DAB, bundled PQ core YAMLs), plus audit-log / rlimit /
-sandbox / write-boundary unit tests.
+```bash
+ruff check src/ tests/ scripts/
+pytest tests/ -k 'not slow'          # fast suite (no LEPY_KB needed; uses data/)
+LEPY_ELMER_PREFIX=... PE_MCP_SLOW=1 pytest tests/   # + slow field-solver tests
+```
 
-`python scripts/acceptance/checker.py` — end-to-end acceptance: runs the DAB design scenario
-headless through a local LLM, verifies every expected pe-design-mcp tool was called with in-bounds
-args and that the model reported the correct numbers (recorded report: `scripts/acceptance/runs/`).
+The demo scenarios replay green against the bundled seed:
+
+```bash
+LEPY_ELMER_PREFIX=... python scripts/acceptance/checker.py \
+  --scenario scripts/demo/design.md \
+  --expectations scripts/demo/design_expectations.json \
+  --fixture scripts/demo/runs/design_fixture.ndjson --check-fixture
+```
+
+## Data and licensing
+
+`data/` holds manufacturer facts (ferrite material curves, core geometries, the
+IMT65R020M2H switch data and its DPT switching-loss table, the verified ngspice DAB
+recipe) — see `NOTICE` for provenance. Vendor datasheet *documents* are not bundled;
+tools that need them (`datasheet_curves` on PDFs) degrade until you provide a KB with
+blobs.
 
 ## Status
 
-v3: 16 tools, all with known-answer tests; hardening (audit log, memory rlimit, optional sandbox);
-end-to-end acceptance passing (2026-12-10, 7/7 tools); Batch B tools write-gated to a caller
-`out_dir` outside the KB. Elmer and kicad-cli are optional runtime deps (clear degrade without them).
-Internal GitLab first; planned open-source. Roadmap: LLC tank design, user-datasheet import,
-CI + license.
+39 tools with known-answer tests, write-gated outputs, hardening knobs, and two
+self-checking demo scenarios (design 22/22, verify 14/14). Open-sourced from the
+internal le-kb workbench; the full knowledge base stays internal.

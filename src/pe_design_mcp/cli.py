@@ -20,7 +20,7 @@ def main(argv: list[str] | None = None) -> int:
         "--kb",
         type=Path,
         default=None,
-        help="knowledge base root (default: $LEPY_KB or the lepy checkout parent)",
+        help="knowledge base root (default: $LEPY_KB or the bundled data/ dir)",
     )
     ap.add_argument(
         "--audit-log",
@@ -36,8 +36,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = ap.parse_args(argv)
     kb = args.kb or Path(
-        os.environ.get("LEPY_KB", "/user_data/coelho/LE-Workbench/le-kb")
+        os.environ.get("LEPY_KB", Path(__file__).resolve().parents[2] / "data")
     )
+    os.environ["LEPY_KB"] = str(kb)
     audit_path = args.audit_log or os.environ.get("PE_DESIGN_MCP_AUDIT")
     mem_gb = (
         args.mem_limit

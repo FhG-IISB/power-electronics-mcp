@@ -1,0 +1,257 @@
+# TDK PQ 50/50 core geometry, extracted from the datasheet drawing.
+# Extraction: 2026-11-20, subagent. Drawing values are copied exactly as printed.
+# Values marked "scaled_from_drawing" were measured on a 600-dpi render of the
+# drawing (scale ~16.9 px/mm top view, ~14.4 px/mm side view, approx. +-0.2 mm)
+# and are NOT dimensions printed by TDK.
+
+name: "PQ 50/50 TDK"   # read by lepy PQCore.from_yaml
+source:
+  file: vendor/incoming/tdk/pq_50_50.pdf
+  title: "Ferrites and accessories - PQ 50/50 - Core and accessories"
+  series_type: "B65981A (core), B65982E (coil former)"
+  date: "October 2022 (page footer 10/22)"
+  standard: "To IEC 63093-13"
+  delivery_mode: sets
+  core_drawing:
+    page: 2
+    drawing_id: FPK0480-T
+    views: ["top view onto the mating plane (one half, from the open side)",
+            "side view of the set, sectioned through the centre post along x (two halves, cross-hatched in opposite directions)"]
+  coil_former_drawing:
+    page: 3
+    drawing_id: FPK0433-H
+    ordering_code: B65982E0012D001
+  core_ordering_codes: [B65981A0000R092, B65981A0000R087, B65981A0000R097, B65981A0000R095]
+  units: mm
+
+# --------------------------------------------------------------------------
+# 1. Dimensions exactly as printed on page 2 (drawing FPK0480-T).
+#    The drawing has no letter labels; the "label" is the printed text.
+#    "id" is a short handle introduced here (IEC-63093-style letters where
+#    the meaning is obvious) for use in formulas below.
+# --------------------------------------------------------------------------
+dimensions:
+  - id: A
+    label: "50±0.7"
+    view: side (section)
+    nominal: 50.0
+    tol_plus: 0.7
+    tol_minus: 0.7
+    min: 49.3
+    max: 50.7
+    measures: "overall length in x (outer face of one outer leg to outer face of the other)"
+  - id: C
+    label: "32±0.5"
+    view: top
+    nominal: 32.0
+    tol_plus: 0.5
+    tol_minus: 0.5
+    min: 31.5
+    max: 32.5
+    measures: "overall width in y (depth of back plate and of the outer legs; full straight outer edges y = ±C/2)"
+  - id: E
+    label: "44±0.7"
+    view: top
+    nominal: 44.0
+    tol_plus: 0.7
+    tol_minus: 0.7
+    min: 43.3
+    max: 44.7
+    measures: "inner diameter of the outer-leg arc: distance in x between the two concave inner leg faces, measured at y = 0 (arc apexes)"
+  - id: G
+    label: "31.5 min."
+    view: top
+    nominal: null
+    min: 31.5
+    max: null
+    measures: "clear opening between the leg tips in x at the window opening: distance between the two short straight leg-tip faces near y = ±C/2 (extension lines start at the leg tip corners on the top edge y = C/2)"
+  - id: F
+    label: "ø20±0.35"
+    view: side (section)
+    nominal: 20.0
+    tol_plus: 0.35
+    tol_minus: 0.35
+    min: 19.65
+    max: 20.35
+    measures: "centre post diameter (round, solid)"
+  - id: 2B
+    label: "50+0.2/-0.3"
+    view: side (section)
+    nominal: 50.0
+    tol_plus: 0.2
+    tol_minus: 0.3
+    min: 49.7
+    max: 50.2
+    measures: "overall height of the SET (two halves mated, ungapped) in z; one half B = 25.0 nominal"
+  - id: 2D
+    label: "36.1±0.3"
+    view: side (section)
+    nominal: 36.1
+    tol_plus: 0.3
+    tol_minus: 0.3
+    min: 35.8
+    max: 36.4
+    measures: "window height of the SET in z (window floor of lower half to window floor of upper half); one half D = 18.05 nominal"
+
+derived_dimensions:
+  B:   {formula: "2B/2", value: 25.0, measures: "height of one half (back of plate to mating plane)"}
+  D:   {formula: "2D/2", value: 18.05, measures: "window height of one half = height of centre post and outer legs above the plate"}
+  t_plate: {formula: "B - D = (2B - 2D)/2", value: 6.95, measures: "back-plate thickness in z"}
+  R_post: {formula: "F/2", value: 10.0}
+  R_arc:  {formula: "E/2", value: 22.0, measures: "radius of the concave inner leg face (arc centred on the post axis, see unclear U2)"}
+  x_tip:  {value_used: 16.0, formula: "G/2 (min) ... use nominal 16.0 from drawing scale", value_min: 15.75, value_scaled: 16.0,
+           measures: "x of the straight leg-tip face near the window opening"}
+  leg_width_at_y0: {formula: "(A - E)/2", value: 3.0, measures: "radial thickness of each outer leg at y = 0 (thinnest point); confirmed by side-section scale (3.0 mm)"}
+  A_post: {formula: "pi*(F/2)^2", value: 314.16, note: "= A_min 314 mm2 printed -> centre post is the minimum section"}
+  A_legs_total_per_set_cross_section:
+    formula: "2 * 2 * integral_0^(C/2) (A/2 - x_in(y)) dy, x_in = arc R_arc for y<y_t, = x_tip for y>=y_t"
+    value_xtip_16: 326.9
+    value_xtip_15p75: 327.7
+    note: "both outer legs together, from the nominal outline built below (without corner rounding)"
+
+# --------------------------------------------------------------------------
+# 3. Top-view outline (z looking down onto the mating plane), first quadrant.
+#    Coordinates: x = direction of the two outer legs, y = direction of the
+#    window openings, z = centre-post axis, origin on the post axis in the
+#    mating plane. Core symmetric to x=0 and y=0 -> mirror.
+#    All numbers nominal.
+# --------------------------------------------------------------------------
+coordinate_system:
+  x: "towards the outer legs (legs at |x| between ~E/2 and A/2)"
+  y: "towards the window openings (open at |y| -> C/2)"
+  z: "centre-post axis; z = 0 mating plane; one half occupies z in [0, B] (back of plate at z = B)"
+  symmetry: "mirror about x = 0 and y = 0 (and z = 0 for the second half)"
+
+outline_top_view:
+  overall_footprint:
+    description: "Outer contour of a half = rectangle |x| <= A/2, |y| <= C/2 (plate and legs share it), minus nothing; outer corners slightly rounded."
+    corners_q1: [[0.0, 0.0], [25.0, 0.0], [25.0, 16.0], [0.0, 16.0]]
+
+  back_plate:
+    z_range: "[D, B] = [18.05, 25.0]"
+    description: >
+      Back plate contour (projection onto the mating plane). In y it is NOT the full rectangle
+      in the window region: between the leg tip and the centre post the plate edge is set back
+      by two straight slanted segments (the typical PQ 'bow-tie' cut-out). Outline in Q1,
+      counter-clockwise from the x axis:
+    segments_q1:
+      - {n: 1, type: line, from: [25.0, 0.0], to: [25.0, 16.0], formula: "x = A/2, y 0..C/2", note: "shared with outer leg; outer corner (25,16) slightly rounded, see U6"}
+      - {n: 2, type: line, from: [25.0, 16.0], to: [16.0, 16.0], formula: "y = C/2, x from A/2 to x_tip", note: "shared with outer-leg top edge"}
+      - {n: 3, type: line, from: [16.0, 16.0], to: [16.0, 15.1], formula: "x = x_tip, from y = C/2 down to y_t = sqrt(R_arc^2 - x_tip^2) = 15.10",
+         note: "leg-tip face; drawn with a small rounding at (16,16), see U6. Drawing scale gives end point (15.95, 15.09).", unclear: true}
+      - {n: 4, type: line, from: [16.0, 15.1], to: [4.76, 11.36],
+         formula: "NOT DIMENSIONED - coordinates scaled from drawing",
+         slope_deg: 18.4, note: "first slanted plate edge (window side of the plate); starts at the leg tip / arc end point", unclear: true}
+      - {n: 5, type: line, from: [4.76, 11.36], to: [3.70, 9.59],
+         formula: "NOT DIMENSIONED - coordinates scaled from drawing",
+         slope_deg: 59, note: "short steeper segment (neck) joining the post; end point lies on the post circle within drawing accuracy (r_scaled = 10.28 vs 10.0) - snap to post circle r = F/2; the knee at (4.76,11.36) is drawn with a small rounding", unclear: true}
+      - {n: 6, type: arc_or_merge, from: [3.70, 9.59], to: [0.0, 10.0],
+         note: "In top view the plate edge meets the centre post at this point; between |x| < ~3.7 the plate outline coincides with the post circle (plate is at least as wide as the post, i.e. the post circle r=10 is the plate edge there). Exact neck geometry not dimensioned.", unclear: true}
+    alternative_simplified: >
+      If only printed dimensions may be used, the slanted window-side plate edge cannot be built;
+      the only fully dimensioned option is plate = full rectangle A x C (overestimates plate volume).
+
+  outer_leg:
+    z_range: "[0, D] = [0, 18.05] (from mating plane to plate)"
+    description: "One outer leg at x > 0 (the other mirrored about x=0). Q1 part, counter-clockwise:"
+    segments_q1:
+      - {n: 1, type: line, from: [22.0, 0.0], to: [25.0, 0.0], formula: "y = 0 (symmetry line), x from E/2 to A/2"}
+      - {n: 2, type: line, from: [25.0, 0.0], to: [25.0, 16.0], formula: "x = A/2", note: "outer face; corner (25,16) small rounding (U6)"}
+      - {n: 3, type: line, from: [25.0, 16.0], to: [16.0, 16.0], formula: "y = C/2, x from A/2 to x_tip (x_tip = G/2 >= 15.75; drawing 16.0)"}
+      - {n: 4, type: line, from: [16.0, 16.0], to: [16.0, 15.1], formula: "x = x_tip, y from C/2 to y_t = sqrt((E/2)^2 - x_tip^2)",
+         note: "short straight leg-tip face (seen as the vertical line at x = ±16.1 in the side section, running the full window height); corner at (16,16) slightly rounded", unclear: true}
+      - {n: 5, type: arc, from: [16.0, 15.1], to: [22.0, 0.0], center: [0.0, 0.0], radius: 22.0, direction: "clockwise as seen from +z (concave towards the post)",
+         formula: "x^2 + y^2 = (E/2)^2", note: "concave inner leg face. Centre at origin is inferred (drawing consistent: scaled arc end (15.95,15.09) gives r = 21.96); not explicitly dimensioned as R", unclear: true}
+    leg_area_one_leg_nominal: 163.5   # mm2, both quadrants of one leg, sharp corners, x_tip = 16
+
+  centre_post:
+    z_range: "[0, D] = [0, 18.05]"
+    shape: "circle r = F/2 = 10.0 centred at origin; solid (no centre hole drawn)"
+
+  window_floor:
+    description: "Region between centre post and leg arc, above the plate (z = D = 18.05), open towards ±y; bounded in y by the slanted plate edges (back_plate segments 4-5). The window floor is the plate face z = D."
+
+# --------------------------------------------------------------------------
+# 4. Side view (section through post along x, page 2)
+# --------------------------------------------------------------------------
+side_view:
+  half_height_B: 25.0
+  set_height: {nominal: 50.0, tol_plus: 0.2, tol_minus: 0.3}
+  window_height_one_half_D: 18.05
+  window_height_set: {nominal: 36.1, tol: 0.3}
+  plate_thickness: 6.95
+  centre_post_height_above_plate: 18.05
+  outer_leg_height_above_plate: 18.05
+  centre_post_vs_legs: "flush (same height) in the ungapped version; no centre-post grinding shown"
+  centre_hole: none
+  gap: "ungapped only; drawing shows halves touching at z = 0 on post and legs"
+  section_observations:
+    - "Section cut at y = 0: legs 3.0 mm thick (x 22..25), post ø20 solid, window 12.0 mm wide in x (10..22) at y = 0."
+    - "Additional vertical lines inside the window at x ≈ ±16.1 over the full window height = visible leg-tip faces (outline segment 4) behind the section plane."
+    - "Window floor corners (post/plate and leg/plate) drawn with very small fillets - not dimensioned (U6)."
+
+# --------------------------------------------------------------------------
+# 5. Effective parameters (page 2, per set, ungapped)
+# --------------------------------------------------------------------------
+effective_parameters:
+  sum_l_over_A: {value: 0.342, unit: "mm^-1"}
+  l_e: {value: 113, unit: mm}
+  A_e: {value: 332, unit: "mm^2"}
+  A_min: {value: 314, unit: "mm^2"}
+  V_e: {value: 37630, unit: "mm^3"}
+  mass_approx: {value: 190, unit: "g/set"}
+
+AL_table_ungapped:
+  - {material: N92, AL_nH: 4700, AL_tol: "+30/-20%", mu_e: 1280, PV_W_per_set: "< 6.50 (100 mT, 100 kHz, 100 °C)", ordering_code: B65981A0000R092}
+  - {material: N87, AL_nH: 6500, AL_tol: "+30/-20%", mu_e: 1770, PV_W_per_set: "< 3.80 (100 mT, 100 kHz, 100 °C)", ordering_code: B65981A0000R087}
+  - {material: N97, AL_nH: 6700, AL_tol: "+30/-20%", mu_e: 1825, PV_W_per_set: "< 3.50 (100 mT, 100 kHz, 100 °C)", ordering_code: B65981A0000R097}
+  - {material: N95, AL_nH: 8200, AL_tol: "+30/-20%", mu_e: 2230, PV_W_per_set: "< 4.50 (100 mT, 100 kHz, 50 °C - 100 °C); < 5.40 (100 mT, 100 kHz, 120 °C)", ordering_code: B65981A0000R095}
+
+AL_table_gapped: null
+gapped_note: "No gapped versions listed. Printed: 'Other AL values/air gaps and materials available on request - see Processing remarks on page 4. Combination with I core available on request.'"
+
+coil_former_B65982E0012D001:   # page 3, for winding-window reference only
+  sections: 1
+  A_N_mm2: 340
+  l_N_mm: 100.5
+  A_R_uOhm: 10.2
+  terminals: 12
+  printed_dimensions:
+    - {label: "ø20.8±0.2", measures: "inner diameter of the bobbin tube (fits ø20 post)"}
+    - {label: "ø23.2±0.2", measures: "outer diameter of the bobbin tube"}
+    - {label: "35.2±0.3", measures: "flange outer-to-outer distance in z (section A-A)"}
+    - {label: "30.4±0.3", measures: "clear winding height between flanges in z"}
+    - {label: "51±0.5", measures: "overall height of the bobbin incl. pin rows (side view)"}
+    - {label: "51±0.3", measures: "length of the terminal rows (top view)"}
+    - {label: "45.72±0.3", measures: "pin row pitch (x)"}
+    - {label: "34.4±0.3", measures: "flange width between terminal blocks (top view)"}
+    - {label: "51.6±0.3", measures: "bottom-view overall length"}
+    - {label: "43-0.3", measures: "bottom-view overall width"}
+    - {label: "12.7±0.2 / 7.62±0.2", measures: "pin spacing groups"}
+    - {label: "7.6±0.3 / 1 / 8.5", measures: "pin standoff / pin-related heights"}
+    - {label: "ø1.2(12x)", measures: "pin diameter"}
+
+# --------------------------------------------------------------------------
+# 6. Notes / ambiguities
+# --------------------------------------------------------------------------
+notes:
+  - id: U1
+    unclear: true
+    text: "The slanted window-side edges of the back plate (bow-tie cut-out) are NOT dimensioned at all (no angle, no width at the post, no knee position). Coordinates given in back_plate segments 4-5 are scaled from the 600-dpi render (±0.2 mm): leg-tip point (15.95,15.09), knee (4.76,11.36), post junction (3.70,9.59); slopes ≈18.4° and ≈59° to the x axis. IEC 63093-13 (referenced by TDK) may define these - not available here."
+  - id: U2
+    unclear: true
+    text: "The concave inner leg face is dimensioned only by its chord-free apex distance 44±0.7 (no radius, no centre). Centre on the post axis with R = E/2 = 22 is an inference; it matches the drawing scale (r = 21.96 at the arc end point) and the IEC PQ convention."
+  - id: U3
+    unclear: true
+    text: "'31.5 min.' is a minimum only (no nominal). Drawing scale gives 32.1 mm between the leg-tip faces, i.e. x_tip ≈ 16.0. Use x_tip = 16.0 for the nominal model, 15.75 is the worst case. With x_tip = 16 the arc ends at y_t = 15.10, leaving a 0.9 mm straight tip face up to y = 16."
+  - id: U4
+    text: "Height dimensions 50 and 36.1 are for the SET; half values (25, 18.05, plate 6.95) are derived by halving. Plate thickness itself is not printed."
+  - id: U5
+    text: "Post and legs are drawn flush; no gap/grinding for any listed version. A_min = 314 mm2 equals the post area π·10² = 314.2 mm2. Outer-leg area from the nominal outline ≈ 327 mm2 (both legs)."
+  - id: U6
+    unclear: true
+    text: "Small roundings visible but not dimensioned: outer corners of the footprint (≈0.5 mm by scale), leg-tip corner at (±16, ±16), knee of the slanted plate edge, and fillets at the window floor corners in the section. Suggest modelling sharp or r = 0.5 mm; effect on A_e/l_e negligible."
+  - id: U7
+    text: "No centre hole, no clip slots, no chamfers on the back face are drawn; the back face is a plain rectangle A x C."
+  - id: U8
+    text: "Effective parameters are per set; l_e/A_e/V_e are TDK (IEC 60205-type) values, not checked against the outline here."

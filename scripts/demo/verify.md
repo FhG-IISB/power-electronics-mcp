@@ -4,8 +4,10 @@ Verify the 3 kW DAB converter design (400/400 V, n = 1, L_sigma = 30 uH,
 100 kHz, SiC IMT65R020M2H, PQ40/40 N97) with field solvers, SPICE, layout
 checks and the delivery tools. Use the pe-design-mcp tools for every value.
 Never invent numbers; if a tool fails, say so. Report each answer with units.
-Write any output files under /user_data/coelho/tmp (scratch, kept only while
-the run lasts).
+Write any output files under a scratch dir such as /user_data/coelho/tmp
+(adjust to your machine's scratch dir, e.g. $HOME/tmp; kept only while the
+run lasts). Use the shell ONLY for a step that explicitly says so; every
+other value and file comes from a pe-design-mcp tool.
 
 ## Phase A — field solvers and parasitics
 1. `elmer_magnetics` axisym for core "pq40_40_tdk", mu_r 1500, one 5-turn
@@ -49,21 +51,23 @@ the run lasts).
    min_spacing_mm.
 10. `kicad_planar_winding` for a planar winding (12 turns, inner radius 3 mm,
     outer 8 mm, conductor width 0.4 mm, 1.6 mm FR4): write to an out_dir under
-    /user_data/coelho/tmp and report the DRC result.
-
+    <scratch> and report the DRC result.
 ## Phase E — datasheet digitising
-11. Create a small SVG with the shell at /user_data/coelho/tmp/curve.svg
-    containing a path element `<path d="M10,200 L100,110 L190,20"
-    fill="none" stroke="black" stroke-width="2"/>` inside an svg tag with
-    viewBox "0 0 200 220", then `datasheet_curves` on it: report the
-    digitised stroke points (expect three points).
+11. `datasheet_curves` on the COMMITTED demo asset at
+    <repo>/scripts/demo/assets/curve.svg (a small stroke plot: a path element
+    `<path d="M10,200 L100,110 L190,20" fill="none" stroke="black"
+    stroke-width="2"/>` in a 200x220 viewBox; <repo> = the pe-design-mcp
+    checkout root, resolve its absolute path from your cwd). Do NOT create
+    your own SVG and do NOT use the shell for this step. Report the digitised
+    stroke points (expect three points).
 
 ## Phase F — delivery
 12. `viz_report` with rows of the key design values (phase, quantity, value,
     unit) and columns [phase, quantity, value, unit], title "3 kW DAB design
-    summary", writing to an out_dir under /user_data/coelho/tmp: report
+    summary", writing to an out_dir under <scratch>: report
     n_rows and the written file.
-13. `design_report` into /user_data/coelho/tmp/demo_verify/report with title
+13. `design_report` into <scratch>/demo_verify/report (scratch = your
+    machine's scratch dir, e.g. /user_data/coelho/tmp on this machine) with title
     "3 kW DAB verification summary" and sections: Field solvers and parasitics
     (L elmer, R/L fasthenry, R/L peec, C fastcap, C love_disks), SPICE
     verification (fit_max_rel_err, P_out, P_wdg), Thermal FEM (probe T),
@@ -71,8 +75,9 @@ the run lasts).
     each with rows {key, value, unit} taken from the tool results (values with
     units, e.g. key "L", value "4.45", unit "uH"). Add a conclusion naming the
     cross-checks that agreed (elmer L vs analytic, peec R vs DC resistance,
-    ngspice P_out vs p_nom). Then `vischeck` kind "report" on the written
-    report.md: report passed and any findings.
+    ngspice P_out vs p_nom). design_report writes report.md itself - do NOT
+    create report.md with the shell. Then `vischeck` kind "report" on the
+    written report.md: report passed and any findings.
 
 Final answer: one table per phase with every reported value and its units,
 and the paths of the files written.

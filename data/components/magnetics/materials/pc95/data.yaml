@@ -1,0 +1,37 @@
+# TDK PC95 – MnZn-Leistungsferrit mit breitem Verlustminimum (TDK Corporation, Japan-Linie "PC"; nicht EPCOS)
+material: PC95
+manufacturer: "TDK Corporation (Ferrit-Linie PCxx, Japan); Vertrieb via product.tdk.com"
+composition: MnZn
+data_quality: "NUR Sekundärquellen (WebSearch-Snippets); TDK-Datenblätter per Akamai 403 blockiert"
+source:
+  - doc: "TDK Ferrite Mn-Zn material characteristics (nicht abrufbar, 403)"
+    url: https://product.tdk.com/system/files/dam/doc/product/ferrite/ferrite/ferrite-core/catalog/ferrite_mn-zn_material_characteristics_en.pdf
+  - doc: "TDK Tech Library, Product overview PEL95/PEM95 (Vergleichstabelle; 403 für WebFetch, nur Snippet)"
+    url: https://product.tdk.com/en/techlibrary/productoverview/pel95.html
+  - doc: "TDK-Fachartikel 2003 (Dempa Shimbun) zu PC95 (Spiegel file.elecfans.com, außerhalb Allowlist, nur Snippet)"
+    url: https://file.elecfans.com/web1/M00/20/AD/oYYBAFmkxFGAbgBRAAh_D0R7vHg985.pdf
+mu_i: 3300            # 25 °C, ±25 %
+mu_i_tol: 0.25
+B_sat:                # H = 1194 A/m
+  T25C: 0.530
+  T100C: 0.410
+H_Bsat: 1194
+Curie_C: 215          # > 215
+rho_el: null          # Snippet "0.2–0.5 Ω·m" verstümmelt -> nicht übernommen
+density: null         # nicht gefunden
+eps_r: null
+thermal_conductivity: null
+T_operating_C: [-30, 105]   # laut Planar-Kern-Datenblatt (Snippet)
+digitized: false
+pv_points:            # [f_Hz, B_peak_T, T_C, Pv_W_per_m3], Tabellen-/Textwerte (typ.)
+  - [100000, 0.200, 25, 350000]
+  - [100000, 0.200, 80, 280000]
+  - [100000, 0.200, 100, 290000]
+  - [100000, 0.200, 120, 350000]   # Snippet aus Tabelle PC90/PC95, garbled -> mittlere Konfidenz
+mu_i_vs_T: null
+mu_a_vs_B: null
+extraction_notes:
+  - "PC95 ist ein TDK-Material (TDK Corporation, PC-Reihe), nicht EPCOS/SIFERRIT."
+  - "Aussage TDK 2003: Pv ≤ 350 kW/m³ (100 kHz, 200 mT) über 25–120 °C."
+  - "Keine Kurven (Pv vs B/f/T, mu vs T) verfügbar -> nicht digitalisiert; nach manuellem Download nachholen."
+  - "Alternative: OpenMagnetics MAS enthält PC95 (Apache-2.0), siehe OPENMAGNETICS_NOTE.md."

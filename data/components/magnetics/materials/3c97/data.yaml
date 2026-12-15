@@ -1,0 +1,159 @@
+# Ferroxcube 3C97 – MnZn-Leistungsferrit, Verlustminimum 60–140 °C, bis 0.5 MHz
+material: 3C97
+manufacturer: Ferroxcube
+composition: MnZn
+source:
+  - doc: "Ferroxcube Data Sheet 3C97, Material specification, 2018-08-09 (supersedes 2013-06)"
+    url: https://www.ferroxcube.com/upload/media/product/file/MDS/3c97.pdf
+    local_path: vendor/raw/ferroxcube/mds_3c97/3c97.pdf
+    pages: "2 (Tabelle, Fig.1–3), 3 (Fig.4–6)"
+mu_i: 3000            # 25 °C, 10 kHz, 0.25 mT; ±25 %
+mu_i_tol: 0.25
+mu_a_25C_25kHz_200mT: 5000   # ≈
+B_sat:                # H = 1200 A/m, 10 kHz (≈)
+  T25C: 0.550
+  T100C: 0.430
+  T140C: 0.360
+H_Bsat: 1200
+Curie_C: 215          # ≥
+rho_el: 10            # Ohm·m, DC 25 °C (≈)
+density: 4850         # kg/m³ (≈)
+eps_r: null
+thermal_conductivity: null
+max_continuous_T_C: 150   # "should not be exposed to temperatures exceeding 150 °C for long time"
+pv_table:             # Tabellenwerte (≈), [f_Hz, B_peak_T, T_C, Pv_W_per_m3]
+  - [100000, 0.200, 60, 320000]
+  - [100000, 0.200, 140, 380000]
+test_core: "unstressed ring T25/15/12"
+generic_MnZn_handbook:   # NICHT materialspezifisch; Ferroxcube Data Handbook 2013 (vendor/raw/ferroxcube/handbook_2013/FXC_HB2013.pdf)
+  source_pages: "S. 12 Tab. 3/5 (Resistivität/Permittivität vs f, MnZn), S. 60 (mech./therm. Eigenschaften)"
+  eps_r_vs_f: [[1.0e+5, 2.0e+5], [1.0e+6, 1.0e+5], [1.0e+7, 5.0e+4], [1.0e+8, 1.0e+4]]    # [f_Hz, eps_r] ≈
+  rho_vs_f: [[1.0e+5, 2.0], [1.0e+6, 0.5], [1.0e+7, 0.1], [1.0e+8, 0.01]]                  # [f_Hz, Ohm·m] ≈
+  thermal_conductivity: [3.5, 5.0]       # W/(m·K), Bereich
+  specific_heat: [700, 800]              # J/(kg·K)
+  CTE: [10.0e-6, 12.0e-6]                # 1/K
+  youngs_modulus: [90.0e+9, 150.0e+9]    # Pa
+  tensile_strength: [20.0e+6, 65.0e+6]   # Pa
+  compressive_strength: [200.0e+6, 600.0e+6]  # Pa
+digitized: true
+digitize_method: >
+  Vektorpfade (pdftocairo -svg), Achsen über Rahmen/Gitter kalibriert, log-log-Interpolation
+  für Fig.5. Fig.5: durchgezogen = 60 °C, gestrichelt = 140 °C.
+pv_points:
+  - [25000, 0.050, 60, 1190]   # Fig.5 Pv(B) 25 kHz, 60 C
+  - [25000, 0.075, 60, 3350]   # Fig.5 Pv(B) 25 kHz, 60 C
+  - [25000, 0.100, 60, 7140]   # Fig.5 Pv(B) 25 kHz, 60 C
+  - [25000, 0.150, 60, 21000]   # Fig.5 Pv(B) 25 kHz, 60 C
+  - [25000, 0.200, 60, 45400]   # Fig.5 Pv(B) 25 kHz, 60 C
+  - [25000, 0.250, 60, 84300]   # Fig.5 Pv(B) 25 kHz, 60 C
+  # Kurvenbereich B 50..250 mT
+  - [25000, 0.075, 140, 2030]   # Fig.5 Pv(B) 25 kHz, 140 C
+  - [25000, 0.100, 140, 5310]   # Fig.5 Pv(B) 25 kHz, 140 C
+  - [25000, 0.150, 140, 20200]   # Fig.5 Pv(B) 25 kHz, 140 C
+  - [25000, 0.200, 140, 48900]   # Fig.5 Pv(B) 25 kHz, 140 C
+  - [25000, 0.250, 140, 95100]   # Fig.5 Pv(B) 25 kHz, 140 C
+  # Kurvenbereich B 63..250 mT
+  - [100000, 0.025, 60, 1660]   # Fig.5 Pv(B) 100 kHz, 60 C
+  - [100000, 0.050, 60, 8730]   # Fig.5 Pv(B) 100 kHz, 60 C
+  - [100000, 0.075, 60, 24800]   # Fig.5 Pv(B) 100 kHz, 60 C
+  - [100000, 0.100, 60, 50200]   # Fig.5 Pv(B) 100 kHz, 60 C
+  - [100000, 0.150, 60, 141000]   # Fig.5 Pv(B) 100 kHz, 60 C
+  - [100000, 0.200, 60, 301000]   # Fig.5 Pv(B) 100 kHz, 60 C
+  - [100000, 0.250, 60, 542000]   # Fig.5 Pv(B) 100 kHz, 60 C
+  # Kurvenbereich B 25..250 mT
+  - [100000, 0.050, 140, 4890]   # Fig.5 Pv(B) 100 kHz, 140 C
+  - [100000, 0.075, 140, 18200]   # Fig.5 Pv(B) 100 kHz, 140 C
+  - [100000, 0.100, 140, 44900]   # Fig.5 Pv(B) 100 kHz, 140 C
+  - [100000, 0.150, 140, 154000]   # Fig.5 Pv(B) 100 kHz, 140 C
+  - [100000, 0.200, 140, 359000]   # Fig.5 Pv(B) 100 kHz, 140 C
+  - [100000, 0.250, 140, 693000]   # Fig.5 Pv(B) 100 kHz, 140 C
+  # Kurvenbereich B 32..250 mT
+  - [200000, 0.025, 60, 4920]   # Fig.5 Pv(B) 200 kHz, 60 C
+  - [200000, 0.050, 60, 26300]   # Fig.5 Pv(B) 200 kHz, 60 C
+  - [200000, 0.075, 60, 72600]   # Fig.5 Pv(B) 200 kHz, 60 C
+  - [200000, 0.100, 60, 147000]   # Fig.5 Pv(B) 200 kHz, 60 C
+  - [200000, 0.150, 60, 427000]   # Fig.5 Pv(B) 200 kHz, 60 C
+  - [200000, 0.200, 60, 916000]   # Fig.5 Pv(B) 200 kHz, 60 C
+  # Kurvenbereich B 25..200 mT
+  - [200000, 0.025, 140, 4110]   # Fig.5 Pv(B) 200 kHz, 140 C
+  - [200000, 0.050, 140, 24200]   # Fig.5 Pv(B) 200 kHz, 140 C
+  - [200000, 0.075, 140, 73300]   # Fig.5 Pv(B) 200 kHz, 140 C
+  - [200000, 0.100, 140, 168000]   # Fig.5 Pv(B) 200 kHz, 140 C
+  - [200000, 0.150, 140, 532000]   # Fig.5 Pv(B) 200 kHz, 140 C
+  # Kurvenbereich B 25..186 mT
+  - [400000, 0.025, 60, 21500]   # Fig.5 Pv(B) 400 kHz, 60 C
+  - [400000, 0.050, 60, 107000]   # Fig.5 Pv(B) 400 kHz, 60 C
+  - [400000, 0.075, 60, 282000]   # Fig.5 Pv(B) 400 kHz, 60 C
+  # Kurvenbereich B 25..100 mT
+  - [400000, 0.025, 140, 30400]   # Fig.5 Pv(B) 400 kHz, 140 C
+  - [400000, 0.050, 140, 142000]   # Fig.5 Pv(B) 400 kHz, 140 C
+  - [400000, 0.075, 140, 369000]   # Fig.5 Pv(B) 400 kHz, 140 C
+  # Kurvenbereich B 25..100 mT
+  - [25000, 0.250, 50, 85700]   # Fig.6 Pv(T) 25 kHz/250 mT
+  - [25000, 0.250, 60, 85800]   # Fig.6 Pv(T) 25 kHz/250 mT
+  - [25000, 0.250, 80, 86000]   # Fig.6 Pv(T) 25 kHz/250 mT
+  - [25000, 0.250, 100, 86600]   # Fig.6 Pv(T) 25 kHz/250 mT
+  - [25000, 0.250, 120, 88600]   # Fig.6 Pv(T) 25 kHz/250 mT
+  - [25000, 0.250, 140, 95200]   # Fig.6 Pv(T) 25 kHz/250 mT
+  - [100000, 0.200, 50, 300000]   # Fig.6 Pv(T) 100 kHz/200 mT
+  - [100000, 0.200, 60, 301000]   # Fig.6 Pv(T) 100 kHz/200 mT
+  - [100000, 0.200, 80, 303000]   # Fig.6 Pv(T) 100 kHz/200 mT
+  - [100000, 0.200, 100, 313000]   # Fig.6 Pv(T) 100 kHz/200 mT
+  - [100000, 0.200, 120, 328000]   # Fig.6 Pv(T) 100 kHz/200 mT
+  - [100000, 0.200, 140, 359000]   # Fig.6 Pv(T) 100 kHz/200 mT
+  - [200000, 0.150, 50, 433000]   # Fig.6 Pv(T) 200 kHz/150 mT
+  - [200000, 0.150, 60, 433000]   # Fig.6 Pv(T) 200 kHz/150 mT
+  - [200000, 0.150, 80, 434000]   # Fig.6 Pv(T) 200 kHz/150 mT
+  - [200000, 0.150, 100, 444000]   # Fig.6 Pv(T) 200 kHz/150 mT
+  - [200000, 0.150, 120, 473000]   # Fig.6 Pv(T) 200 kHz/150 mT
+  - [200000, 0.150, 140, 532000]   # Fig.6 Pv(T) 200 kHz/150 mT
+  - [400000, 0.050, 50, 110000]   # Fig.6 Pv(T) 400 kHz/50 mT
+  - [400000, 0.050, 60, 110000]   # Fig.6 Pv(T) 400 kHz/50 mT
+  - [400000, 0.050, 80, 112000]   # Fig.6 Pv(T) 400 kHz/50 mT
+  - [400000, 0.050, 100, 116000]   # Fig.6 Pv(T) 400 kHz/50 mT
+  - [400000, 0.050, 120, 125000]   # Fig.6 Pv(T) 400 kHz/50 mT
+  - [400000, 0.050, 140, 142000]   # Fig.6 Pv(T) 400 kHz/50 mT
+mu_i_vs_T:  # [T_C, mu_i] Fig.2
+  - [0, 2600]
+  - [25, 3000]
+  - [60, 3190]
+  - [80, 3280]
+  - [100, 3370]
+  - [120, 3470]
+  - [140, 3540]
+  - [160, 3600]
+  - [180, 3680]
+  - [200, 3690]
+  - [210, 3610]
+  - [220, 2930]
+mu_a_vs_B_25C:  # [B_peak_T, mu_a] Fig.4
+  - [0.050, 3770]
+  - [0.100, 4140]
+  - [0.150, 4440]
+  - [0.200, 4680]
+  - [0.250, 4860]
+  - [0.300, 4970]
+  - [0.350, 4930]
+mu_a_vs_B_60C:  # [B_peak_T, mu_a] Fig.4
+  - [0.025, 3600]
+  - [0.050, 3880]
+  - [0.100, 4330]
+  - [0.150, 4690]
+  - [0.200, 4940]
+  - [0.250, 5100]
+  - [0.300, 5050]
+  - [0.350, 4800]
+mu_a_vs_B_140C:  # [B_peak_T, mu_a] Fig.4
+  - [0.025, 3850]
+  - [0.050, 4110]
+  - [0.100, 4610]
+  - [0.150, 5030]
+  - [0.200, 5270]
+  - [0.250, 5270]
+extraction_notes:
+  - "Pv-vs-B (Fig.5) nur bei 60 °C und 140 °C; Frequenzen 25/100/200/400 kHz."
+  - "Pv-vs-T (Fig.6) nur 50..150 °C; KEINE Verlustdaten bei 25 °C im Datenblatt."
+  - "400-kHz-Kurven enden bei 100 mT (Punkt 0.1 T fällt auf Kurvenende, nicht ausgegeben)."
+  - "mu_i_vs_T: Kurve beginnt bei −40 °C (Wert ≈1120), steil ansteigend bis 0 °C; Abfall oberhalb ~215 °C."
+  - "Fig.1 (komplexe Permeabilität) und Fig.3 (BH-Schleife) nicht digitalisiert."
+  - "eps_r, Wärmeleitfähigkeit nicht angegeben."

@@ -37,7 +37,7 @@ Three artifacts, only the first two are the "report":
 1. **The transcript** — the per-phase tables in the chat are the full design
    record (every value with units, cross-checks called out).
 2. **`report.md`** — written by the `design_report` tool into
-   `/user_data/coelho/tmp/<scenario>/report/` (scratch, as the scenarios say).
+   `<scratch>/<scenario>/report/` (scratch, as the scenarios say).
    A single `# title`, one `## section` per phase with `Quantity | Value |
    Unit` tables and a conclusion naming the cross-checks. Open it in any
    Markdown viewer (VS Code, GitLab, `glow`) — this is the piece to show
@@ -91,6 +91,15 @@ result matches the known answers (cross-checks included: `thermal_grid` R vs
 `thermal_spreading` R, `dab_operating_point` P_out vs `dab_phi_solve`,
 `ngspice_dab_sps` P_out vs the analytic value, peec R vs DC resistance), and
 the model reported each number.
+
+Replay is self-contained: the checker materializes the fixture's recorded
+file writes before replay (curve.svg, report.md, ...), and tool-written
+outputs (the report from `design_report`) are recreated by the replayed call
+itself. Only the write-gated `out_dir` arguments are recorded absolute scratch
+paths - a fixture replay writes its demo artifacts there, so it needs a
+writable scratch dir (any machine works, the path just has to exist; on a
+fresh machine re-record or point the scenario's `<scratch>` at a writable
+dir).
 
 ### Regenerate a fixture (after a scenario/expectation change)
 

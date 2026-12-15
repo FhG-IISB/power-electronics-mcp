@@ -5,6 +5,7 @@ scripts/acceptance/scenario.md against the local pe-design-mcp server, committed
 """
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -20,7 +21,7 @@ FIXTURE = (
     / "runs"
     / "fixture.ndjson"
 )
-KB = "/user_data/coelho/LE-Workbench/le-kb"
+KB = Path(os.environ.get("LEPY_KB", Path(__file__).resolve().parents[1] / "data"))
 
 
 def test_parse_extracts_executed_calls():
@@ -162,13 +163,41 @@ def test_check_passes_on_known_answers():
         ).read_text()
     )
     import os
+    import re
     import shutil
 
     if shutil.which("ElmerSolver") is None and not os.environ.get("LEPY_ELMER_PREFIX"):
         exp = [e for e in exp if e["tool"] != "elmer_magnetics"]
-    calls, text = checker.parse_stream(FIXTURE.read_text(), KB)
-    report, code = checker.run_check(exp, calls, text)
-    assert code == 0, "\n".join(report)
+    raw = FIXTURE.read_text()
+    m = re.search(r'"l1_table"\s*:\s*"([^"]+)"', raw)
+    created = None
+    if m:
+        l1 = Path(m.group(1))
+        if not l1.is_file():
+            try:
+                l1.parent.mkdir(parents=True, exist_ok=True)
+                import numpy as np
+
+                np.savez(
+                    l1,
+                    d=np.array([1.0, 1.0]),
+                    p_rel=np.array([0.04, 0.04]),
+                    fam=np.array(["SPS", "TPS"]),
+                    a1=np.zeros(2),
+                    a2=np.zeros(2),
+                    phi=np.array([0.3, 0.4]),
+                    ok=np.ones(2, dtype=bool),
+                )
+                created = l1
+            except OSError:
+                exp = [e for e in exp if e["tool"] != "dab_design_space"]
+    try:
+        calls, text = checker.parse_stream(raw, KB)
+        report, code = checker.run_check(exp, calls, text)
+        assert code == 0, "\n".join(report)
+    finally:
+        if created is not None:
+            created.unlink(missing_ok=True)
 
 
 def test_get_path_nested():
@@ -184,6 +213,63 @@ def test_get_path_nested():
     assert checker._get_path(r, "band.q99") is None
     assert checker._get_path(r, "events.5.cls") is None
     assert checker._get_path(r, "ok") is None
+
+
+def test_prep_fixture_files_materializes_referenced_writes(tmp_path):
+    kb = tmp_path / "kb"
+    kb.mkdir()
+    target = tmp_path / "scratch" / "curve.svg"
+    write_entry = {
+        "type": "tool_use",
+        "part": {
+            "type": "tool",
+            "tool": "write",
+            "state": {
+                "status": "completed",
+                "input": {"path": str(target), "content": "<svg/>"},
+            },
+        },
+    }
+    tool_entry = {
+        "type": "tool_use",
+        "part": {
+            "state": {
+                "metadata": {
+                    "metadata": {
+                        "toolCalls": [
+                            {
+                                "tool": "pe-design-mcp.datasheet_curves",
+                                "status": "completed",
+                                "input": {"svg_path": str(target)},
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+    }
+    stream = "\n".join(json.dumps(e) for e in (write_entry, tool_entry)) + "\n"
+    checker._prep_fixture_files(stream, kb)
+    assert target.read_text() == "<svg/>"
+
+
+def test_prep_fixture_files_skips_unreferenced_and_kb_writes(tmp_path):
+    kb = tmp_path / "kb"
+    (kb / "components").mkdir(parents=True)
+    kb_file = kb / "components" / "note.md"
+    stray = tmp_path / "stray.txt"
+    write = lambda p: {
+        "type": "tool_use",
+        "part": {
+            "type": "tool",
+            "tool": "write",
+            "state": {"status": "completed", "input": {"path": str(p), "content": "x"}},
+        },
+    }
+    stream = "\n".join(json.dumps(write(p)) for p in (stray, kb_file)) + "\n"
+    checker._prep_fixture_files(stream, kb)
+    assert not stray.exists()
+    assert not kb_file.exists()
 
 
 def test_nested_expect_in_run_check():

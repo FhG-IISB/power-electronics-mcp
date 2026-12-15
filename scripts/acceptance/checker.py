@@ -124,6 +124,68 @@ def _call_matches(exp: dict, call: dict) -> bool:
     return True
 
 
+def _walk_paths(node):
+    """Recursively collect absolute-path strings from a tool-call input tree."""
+    if isinstance(node, dict):
+        for v in node.values():
+            yield from _walk_paths(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _walk_paths(v)
+    elif isinstance(node, str) and node.startswith("/"):
+        yield node
+
+
+def _prep_fixture_files(raw: str, kb: Path) -> None:
+    """Materialize the fixture's recorded file writes before replay.
+
+    The live agent creates prep files (curve.svg, report.md, ...) with its own
+    write tool; the fixture records those writes with their content. Replay
+    re-runs the pe-design-mcp tools, which need those files - so re-create any
+    recorded write whose path a recorded tool call references, and that is not
+    inside the KB. Writes only when missing; never touches the KB."""
+    referenced = set()
+    kb_res = kb.resolve()
+    for line in raw.splitlines():
+        try:
+            d = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if d.get("type") != "tool_use":
+            continue
+        st = d.get("part", {}).get("state", {}) or {}
+        calls = (st.get("metadata") or {}).get("metadata", {}).get(
+            "toolCalls", []
+        ) or []
+        for tc in calls:
+            if not str(tc.get("tool", "")).startswith("pe-design-mcp."):
+                continue
+            referenced.update(_walk_paths(tc.get("input", {})))
+    if not referenced:
+        return
+    for line in raw.splitlines():
+        try:
+            d = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        p = d.get("part", {}) or {}
+        if p.get("type") != "tool" or p.get("tool") != "write":
+            continue
+        st = p.get("state", {}) or {}
+        if st.get("status") != "completed":
+            continue
+        inp = st.get("input", {}) or {}
+        path, content = inp.get("path"), inp.get("content")
+        if not isinstance(path, str) or not isinstance(content, str):
+            continue
+        dst = Path(path).resolve()
+        if dst.is_relative_to(kb_res) or str(dst) not in referenced:
+            continue
+        if not dst.exists():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_text(content, encoding="utf-8")
+
+
 def parse_stream(ndjson: str, kb: Path):
     """Return (replays, final_text). replays = list of executed call dicts with
     'result' replayed from Tools for each recorded toolCalls entry."""
@@ -255,7 +317,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--kb",
         type=Path,
-        default=Path(os.environ.get("LEPY_KB", "/user_data/coelho/LE-Workbench/le-kb")),
+        default=Path(
+            os.environ.get("LEPY_KB", Path(__file__).resolve().parents[2] / "data")
+        ),
     )
     ap.add_argument(
         "--expectations",
@@ -280,6 +344,7 @@ def main(argv: list[str] | None = None) -> int:
     exp = json.loads(args.expectations.read_text(encoding="utf-8"))
     if args.check_fixture:
         ndjson = args.fixture.read_text(encoding="utf-8")
+        _prep_fixture_files(ndjson, args.kb)
     else:
         r = _live_run(args.scenario)
         if r.returncode != 0:

@@ -117,6 +117,7 @@ class Tools:
 
     def __post_init__(self):
         self.kb = Path(self.kb)
+        os.environ["LEPY_KB"] = str(self.kb)
         if self.audit is None:
             self.audit = AuditLog(None)
         if os.environ.get("PATH", "").find("/opt/ngspice47/bin") < 0:

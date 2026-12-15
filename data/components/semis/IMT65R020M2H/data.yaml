@@ -1,0 +1,120 @@
+part: IMT65R020M2H
+manufacturer: Infineon
+technology: SiC-MOSFET
+family: "CoolSiC MOSFET 650 V G2"
+package: "PG-HSOF-8 (TOLL), Kelvin-Source"
+side: HV
+datasheet_revision: "Rev. 2.1, 2025-01-16"
+ratings:
+  V_DS_max: 650
+  I_D_25C: 105
+  I_D_100C: 74
+  I_DM: 294                    # T_C = 25 °C, V_GS = 18 V
+  Tj_max_C: 175
+  V_GS_max: 23                 # statisch; transient 25 V (tp <= 500 ns, D <= 1 %)
+  V_GS_min: -7                 # statisch; transient -10 V
+  P_tot_25C: 440
+  E_AS: 0.272
+  dv_dt_max: 200.0e+9
+r_ds_on:
+  typ_25C: 0.020
+  max_25C: 0.024
+  V_GS_drive: 18
+  test_current: 46.9
+  typ_25C_VGS15: 0.026
+  typ_25C_VGS20: 0.018
+  typ_175C: 0.033
+  vs_Tj:                       # Diagram 8, I_D = 46.9 A, V_GS = 18 V
+    digitized: true
+    points: [[-50, 0.97], [-25, 0.955], [0, 0.96], [25, 1.0], [50, 1.07], [75, 1.15], [100, 1.25], [125, 1.37], [150, 1.50], [175, 1.65]]
+gate:
+  V_th_typ: 4.5
+  V_th_min: 3.5
+  V_th_max: 5.6
+  Q_g: 57.0e-9                 # V_DD = 400 V, I_D = 46.9 A, V_GS = 0..18 V
+  Q_gs: 15.0e-9                # Q_GS(pl)
+  Q_gd: 10.7e-9
+  R_g_int: 2.5
+  V_GS_on_rec: 18
+  V_GS_off_rec: 0
+capacitances:
+  at_V:
+    V_DS: 400
+    f_Hz: 250.0e+3
+    C_iss: 2038.0e-12
+    C_oss: 151.0e-12           # max 196 pF
+    C_rss: 11.5e-12
+  C_iss_curve:                 # Diagram 15 (log)
+    digitized: true
+    points: [[0, 2770.0e-12], [5, 2200.0e-12], [10, 2070.0e-12], [50, 2070.0e-12], [200, 2070.0e-12], [400, 2070.0e-12], [650, 2070.0e-12]]
+  C_oss_curve:                 # Diagram 15 (log)
+    digitized: true
+    points: [[0, 2450.0e-12], [5, 1550.0e-12], [10, 930.0e-12], [20, 590.0e-12], [50, 393.0e-12], [100, 279.0e-12], [150, 221.0e-12], [200, 191.0e-12], [250, 176.0e-12], [300, 166.0e-12], [400, 155.0e-12], [500, 152.0e-12], [650, 150.0e-12]]
+  C_rss_curve:                 # Diagram 15 (log)
+    digitized: true
+    points: [[0, 440.0e-12], [5, 187.0e-12], [10, 94.0e-12], [15, 42.0e-12], [25, 26.5e-12], [50, 19.2e-12], [100, 14.9e-12], [150, 13.3e-12], [200, 12.4e-12], [300, 11.9e-12], [400, 11.6e-12], [500, 12.2e-12], [650, 12.9e-12]]
+output_charge:
+  Q_oss_typ_400V: 108.0e-9     # max 140 nC
+  E_oss_typ_400V: 14.7e-6
+  C_o_er: 183.0e-12            # V_DS = 0..400 V
+  C_o_tr: 271.0e-12            # V_DS = 0..400 V
+  Q_rr: null
+  Q_fr: {at_1000A_per_us: 110.0e-9, at_4000A_per_us: 184.0e-9, note: "MOSFET forward recovery charge inkl. Qoss, V_DD = 400 V, I_S = 46.9 A"}
+  t_fr: {at_1000A_per_us: 18.0e-9, at_4000A_per_us: 13.2e-9}
+  I_frm: {at_1000A_per_us: 12.2, at_4000A_per_us: 28}
+  Q_oss_at:                    # Diagram 17
+    digitized: true
+    points: [[0, 0], [10, 18.0e-9], [50, 43.0e-9], [100, 55.0e-9], [150, 67.0e-9], [200, 77.0e-9], [250, 85.0e-9], [300, 93.0e-9], [400, 108.0e-9], [500, 122.0e-9], [650, 145.0e-9]]
+  E_oss_at:                    # Diagram 16
+    digitized: true
+    points: [[0, 0], [50, 0.6e-6], [100, 1.8e-6], [150, 3.2e-6], [200, 5.0e-6], [250, 7.0e-6], [300, 9.3e-6], [350, 11.9e-6], [400, 14.7e-6], [450, 17.8e-6], [500, 21.2e-6], [550, 25.0e-6], [600, 29.3e-6], [650, 34.2e-6]]
+switching_losses:
+  conditions: "V_DD = 400 V, V_GS = 0/18 V, I_D = 46.9 A, R_G,ext = 1.8 Ohm (TO-263-7-Messung, 4-Pin)"
+  E_on: 59.0e-6
+  E_off: 64.0e-6
+  E_tot: 123.0e-6
+third_quadrant:
+  V_SD_typ: 4.3                # V_GS = 0 V, I_S = 46.9 A, 25 °C (Body-Diode)
+  conditions: "V_GS = 0 V, Tj = 25 °C (Body-Diode)"
+  curve:                       # Diagram 11, 25 °C, [I_SD, V_SD]
+    digitized: true
+    points: [[0.1, 2.0], [1, 2.6], [10, 3.5], [46.9, 4.3], [100, 5.3], [200, 6.6], [300, 7.7]]
+  curve_175C:                  # Diagram 11, 175 °C
+    digitized: true
+    points: [[0.1, 1.7], [1, 2.3], [10, 3.0], [100, 4.7], [300, 6.9]]
+  curve_VGS18_25C:             # Diagram 12, Kanal-Rueckwaertsleitung V_GS = 18 V
+    digitized: true
+    points: [[10, 0.25], [50, 0.95], [100, 1.7], [200, 3.0], [300, 4.2]]
+  I_S_DC_VGS0: 72
+thermal:
+  R_th_jc: 0.34                # max, JESD51-14
+  cooling: bottomside
+footprint_mm: {L: 11.68, W: 9.9, H: 2.3}
+spice_model:
+  available: true
+  url: "https://www.infineon.com/part/IMT65R020M2H"
+  local_path: null
+  levels: [L1, L3]
+  format: "PSpice (Infineon CoolSiC-Bibliothek, getestet mit SIMetrix)"
+  notes: >-
+    Download nicht automatisierbar: Produktseite laedt Dokumentliste per JavaScript, curl erhaelt AWS-WAF-Challenge;
+    exakte Datei-URL nicht ermittelbar. Levels nach Infineon-Konvention fuer CoolSiC (L1 Basis, L3 thermisch) – nicht verifiziert.
+    Siehe vendor/DOWNLOADS.md.
+source:
+  - {doc: infineon-imt65r020m2h-datasheet-en.pdf, url: "https://www.infineon.com/assets/row/public/documents/24/49/infineon-imt65r020m2h-datasheet-en.pdf", page: 3, table: "Table 2 Maximum ratings"}
+  - {doc: infineon-imt65r020m2h-datasheet-en.pdf, page: 4, table: "Table 3 Thermal"}
+  - {doc: infineon-imt65r020m2h-datasheet-en.pdf, page: 5, table: "Table 4 Operating range"}
+  - {doc: infineon-imt65r020m2h-datasheet-en.pdf, page: 6, table: "Table 5 Static, Table 6 Dynamic"}
+  - {doc: infineon-imt65r020m2h-datasheet-en.pdf, page: 7, table: "Table 6 (Schaltverluste)"}
+  - {doc: infineon-imt65r020m2h-datasheet-en.pdf, page: 7, table: "Table 7 Gate charge, Table 8 Reverse diode"}
+  - {doc: infineon-imt65r020m2h-datasheet-en.pdf, page: 9, figure: "Diagram 8"}
+  - {doc: infineon-imt65r020m2h-datasheet-en.pdf, page: 10, figure: "Diagram 11, 12"}
+  - {doc: infineon-imt65r020m2h-datasheet-en.pdf, page: 11, figure: "Diagram 15, 16"}
+  - {doc: infineon-imt65r020m2h-datasheet-en.pdf, page: 12, figure: "Diagram 17"}
+  - {doc: infineon-imt65r020m2h-datasheet-en.pdf, page: 14, figure: "Package outline PG-HSOF-8"}
+extraction_notes: >-
+  Lokale Datei: vendor/raw/infineon/IMT65R020M2H/infineon-imt65r020m2h-datasheet-en.pdf (per WebFetch geladen; curl bekam AWS-WAF-Challenge).
+  Die gewuenschten Typen IMT65R022M2H/033M2H/048M2H existieren nicht; TOLL-G2-Reihe 20/40/50 mOhm gewaehlt (030M2H: 404).
+  Q_rr nicht angegeben, stattdessen Q_fr (forward recovery, inkl. Q_oss). R_th_ja nicht angegeben.
+  Keine Gehaeuse-Parasitics angegeben. Kapazitaeten bei f = 250 kHz gemessen.
+  E_oss-Plausibilitaet: 0.5*C_o_er*(400 V)^2 = 14.6 µJ passt.
