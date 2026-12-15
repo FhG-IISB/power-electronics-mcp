@@ -1,35 +1,98 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
 [project]
 name = "pe-design-mcp"
 version = "0.1.0"
 description = "MCP server for power-electronics design: typed tools over the verified lepy library (no shell, no arbitrary code)"
-requires-python = ">=3.12"
+readme = "README.md"
+requires-python = ">=3.11"
+# TODO(authors): set the maintainer(s) before the first release - the skeleton ships
+# without a default identity:
+# authors = [{ name = "Your Name", email = "you@example.com" }]
+# SPDX license expression (PEP 639); do not duplicate it as a classifier - modern
+# setuptools/hatchling reject that. EPL-2.0 is the house default - revisit before the
+# first public release (LICENSE, this field and CITATION.cff change together).
+license = "EPL-2.0"
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering",
+]
+# Lean core: everything import-time needs. Heavy/optional capability goes into an
+# extra below and is imported lazily, inside try/except, with an error that names the
+# extra (`pip install pe-design-mcp[extra]`) - the house pattern.
 dependencies = [
     "mcp>=1.2",
-    "lepy",
-    "kiutils>=1.4.8",
+    "numpy",
+    "scipy",
+    "pyyaml",
+    "matplotlib",
+    "pandas",
+    "mpmath",
+]
+
+[project.optional-dependencies]
+field = ["gmsh>=4.15.2", "meshio>=5.3.5"]
+kicad = ["kiutils>=1.4.8"]
+render = ["pyvista"]
+datasheet = ["pdfplumber", "tables"]
+full = [
     "gmsh>=4.15.2",
     "meshio>=5.3.5",
+    "kiutils>=1.4.8",
+    "pyvista",
+    "pdfplumber",
+    "tables",
 ]
 
 [project.scripts]
 pe-design-mcp = "pe_design_mcp.cli:main"
 
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+[project.urls]
+Homepage = "https://iisb-gitlab.iisb.fraunhofer.de/oe320/playground/pe-design-mcp"
+Source = "https://iisb-gitlab.iisb.fraunhofer.de/oe320/playground/pe-design-mcp"
+Issues = "https://iisb-gitlab.iisb.fraunhofer.de/oe320/playground/pe-design-mcp/-/issues"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/pe_design_mcp"]
+packages = ["src/pe_design_mcp", "libs/lepy/src/lepy"]
 
 [tool.uv.sources]
 lepy = { path = "libs/lepy", editable = true }
 
+[tool.hatch.build.targets.wheel.force-include]
+"data" = "pe_design_mcp/data"
+
 [dependency-groups]
 dev = [
+    "lepy",
+    "gmsh>=4.15.2",
+    "meshio>=5.3.5",
+    "kiutils>=1.4.8",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
+    "pre-commit>=4.0",
+    "build>=1.0",
+    "twine>=5.0",
+    "mkdocs>=1.6",
+    "mkdocs-material>=9.0",
+    "pymdown-extensions>=10.0",
 ]
 
 [tool.ruff]
 extend-exclude = ["libs/"]
 
+[tool.pytest.ini_options]
+markers = [
+    "slow: minutes-long tests (skip unless PE_MCP_SLOW=1)",
+    "integration: crosses a process/IO boundary",
+    "gpu: requires a GPU",
+    "serial: must not run in parallel",
+]

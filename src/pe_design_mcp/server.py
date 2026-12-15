@@ -56,6 +56,22 @@ def _np(v):
     return None if v is None else float(np.ravel(v)[0])
 
 
+_EXTRA_FOR_MODULE = {
+    "gmsh": "field",
+    "meshio": "field",
+    "kiutils": "kicad",
+    "pyvista": "render",
+    "pdfplumber": "datasheet",
+    "tables": "datasheet",
+}
+
+
+def _missing_extra_message(fn_name: str, err: ImportError) -> str:
+    extra = _EXTRA_FOR_MODULE.get(getattr(err, "name", "") or "")
+    hint = f" (pip install pe-design-mcp[{extra}])" if extra else ""
+    return f"{fn_name} needs a missing dependency: {err}{hint}"
+
+
 def _logged(fn):
     """Record every tool call (name, bound args, result/error) to Tools.audit."""
     import functools
@@ -75,6 +91,8 @@ def _logged(fn):
             result = {"ok": False, "error": str(e)}
             self.audit.record(fn.__name__, call_args, result)
             raise
+        except ImportError as e:
+            raise RunnerError(_missing_extra_message(fn.__name__, e)) from e
         except Exception as e:
             result = {"ok": False, "error": f"{type(e).__name__}: {e}"}
             self.audit.record(fn.__name__, call_args, result)
@@ -4576,8 +4594,17 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
     t = Tools(kb, audit=audit)
 
     def tool(fn: Any) -> Any:
-        server.add_tool(fn)
-        return fn
+        import functools as _ft
+
+        @_ft.wraps(fn)
+        def wrapped(*a, **k):
+            try:
+                return fn(*a, **k)
+            except ImportError as e:
+                return {"ok": False, "error": _missing_extra_message(fn.__name__, e)}
+
+        server.add_tool(wrapped)
+        return wrapped
 
     @tool
     def core_loss(

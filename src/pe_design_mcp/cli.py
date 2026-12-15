@@ -11,6 +11,13 @@ from pe_design_mcp.hardening import apply_mem_limit
 from pe_design_mcp.server import serve
 
 
+def _bundled_data() -> Path:
+    bundled = Path(__file__).resolve().parent / "data"
+    if bundled.is_dir():
+        return bundled
+    return Path(__file__).resolve().parents[2] / "data"
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="pe-design-mcp",
@@ -35,9 +42,7 @@ def main(argv: list[str] | None = None) -> int:
         help="soft RLIMIT_AS in GB (default: $PE_DESIGN_MCP_MEM_LIMIT, disabled; cap is inherited by the ngspice child)",
     )
     args = ap.parse_args(argv)
-    kb = args.kb or Path(
-        os.environ.get("LEPY_KB", Path(__file__).resolve().parents[2] / "data")
-    )
+    kb = args.kb or Path(os.environ.get("LEPY_KB", _bundled_data()))
     os.environ["LEPY_KB"] = str(kb)
     audit_path = args.audit_log or os.environ.get("PE_DESIGN_MCP_AUDIT")
     mem_gb = (

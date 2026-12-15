@@ -8,6 +8,7 @@ import itertools
 import math
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -4594,3 +4595,64 @@ def test_efficiency_summary_errors():
         T.efficiency_summary(10.0, 1.0, 1.0, 1.0, 1.0, t_amb_c=25.0)  # partial thermal
     with pytest.raises(RunnerError):
         T.efficiency_summary(10.0, 1.0, 1.0, -1.0, 1.0)  # negative loss
+
+
+_BLOCKED = {"gmsh", "meshio", "kiutils", "pyvista", "pdfplumber", "tables"}
+
+
+def _run_blocked(code: str, tmp_path) -> subprocess.CompletedProcess:
+    import subprocess as _sp
+
+    root = Path(__file__).resolve().parents[1]
+    prologue = (
+        "import sys\n"
+        "class B:\n"
+        "    def find_spec(self, name, path=None, target=None):\n"
+        f"        if name.split('.')[0] in {sorted(_BLOCKED)!r}:\n"
+        "            raise ModuleNotFoundError(f\"No module named '{name}'\", name=name)\n"
+        "        return None\n"
+        "sys.meta_path.insert(0, B())\n"
+    )
+    env = {**os.environ, "PYTHONPATH": str(root / "src")}
+    return _sp.run(
+        [sys.executable, "-c", prologue + code],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+
+
+def test_core_install_surface_import_blocked(tmp_path):
+    code = (
+        "from pe_design_mcp.server import Tools\n"
+        "T = Tools('data')\n"
+        "assert T.material_lookup('n97')['material'] == 'N97'\n"
+        "r = T.transformer_design('pq40_40_tdk', 400.0, 100e3, 0.1, l_sigma_uh=30.0)\n"
+        "assert r['n_turns_pri'] == 53 and r['l_m_vs_l_sigma_ok'] is True\n"
+        "assert T.core_loss('n97', 100e3, 0.1)['P_v'] > 40000\n"
+        "assert T.efficiency_summary(3044.0, 7.28, 0.27, 1.0, 3.9)['eta'] > 0.9\n"
+        "print('CORE_OK')\n"
+    )
+    out = _run_blocked(code, tmp_path)
+    assert out.returncode == 0, out.stderr
+    assert "CORE_OK" in out.stdout
+
+
+def test_tool_missing_extra_names_the_extra(tmp_path):
+    code = (
+        "import tempfile\n"
+        "from pe_design_mcp.server import Tools\n"
+        "from pe_design_mcp.runner import RunnerError\n"
+        "T = Tools('data')\n"
+        "try:\n"
+        "    T.kicad_planar_winding(tempfile.mkdtemp(), 4, 1.0, 0.5, 5.0, 20.0)\n"
+        "    raise SystemExit('no error raised')\n"
+        "except RunnerError as e:\n"
+        "    assert 'kiutils' in str(e) and '[kicad]' in str(e), e\n"
+        "print('DEGRADE_OK')\n"
+    )
+    out = _run_blocked(code, tmp_path)
+    assert out.returncode == 0, out.stderr
+    assert "DEGRADE_OK" in out.stdout

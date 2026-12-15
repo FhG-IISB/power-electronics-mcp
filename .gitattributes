@@ -1,0 +1,6 @@
+*.html linguist-detectable=false
+*.css linguist-detectable=false
+*.js linguist-detectable=false
+site/** linguist-vendored
+# uv.lock is generated and large: keep it out of diffs and merges
+uv.lock linguist-language=TOML linguist-generated=true merge=binary -diff

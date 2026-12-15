@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it."
+title: "pe-design-mcp"
+# Keep in sync with pyproject.toml at release time.
+version: "0.1.0"
+date-released: # TODO: set at the first release
+license: EPL-2.0
+repository-code: "https://iisb-gitlab.iisb.fraunhofer.de/oe320/playground/pe-design-mcp"
+url: "https://iisb-gitlab.iisb.fraunhofer.de/oe320/playground/pe-design-mcp"
+
+abstract: >
+  MCP server for power-electronics design: a local LLM drives typed tools over the
+  verified lepy library to design and verify power converters (core loss, DAB power
+  stage, thermal, field solvers, SPICE, layout) - no shell, honest degradation when a
+  solver is missing.
+
+keywords:
+  - power electronics
+  - MCP
+  - DAB converter
+  - magnetics
+  - LLM
+
+authors:
+  - name: TODO
+    affiliation: Fraunhofer IISB

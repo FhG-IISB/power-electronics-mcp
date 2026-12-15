@@ -1,0 +1,57 @@
+site_name: pe-design-mcp
+site_url: https://iisb-gitlab.iisb.fraunhofer.de/oe320/playground/pe-design-mcp
+site_description: >-
+  MCP server for power-electronics design: a local LLM drives typed tools over the
+  verified lepy library to design and verify power converters.
+repo_url: https://iisb-gitlab.iisb.fraunhofer.de/oe320/playground/pe-design-mcp
+repo_name: pe-design-mcp
+docs_dir: docs
+site_dir: site
+use_directory_urls: true
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: teal
+      accent: teal
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: teal
+      accent: teal
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - toc.follow
+    - content.code.copy
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.inlinehilite
+  - pymdownx.snippets:
+      base_path: docs
+      check_paths: true
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - Home: index.md
+  - Get started:
+      - Installation: getting-started/installation.md
+      - Quickstart: getting-started/quickstart.md
+  - Guide: guide/index.md
+  - Reference:
+      - API: reference/api.md
+  - Development:
+      - Layout: development/layout.md
+      - Testing: development/testing.md

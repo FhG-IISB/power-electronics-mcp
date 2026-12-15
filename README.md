@@ -4,6 +4,14 @@ MCP server for power-electronics design with a local LLM: **typed tools over the
 [lepy](libs/lepy/) library**. No shell, no arbitrary code — the trust boundary is the
 tool definitions.
 
+```bash
+pip install pe-design-mcp          # core; heavy capability in extras: pe-design-mcp[full]
+```
+
+The wheel bundles the lepy library and the seed knowledge base, so a plain install is
+self-contained; external solver binaries (elmer, ngspice, kicad-cli) are optional and
+tools degrade with a clear error when missing.
+
 ## What's in the box
 
 - **43 typed MCP tools** (magnetics, core loss, transformer design, DAB power stage, gate drive, thermal,

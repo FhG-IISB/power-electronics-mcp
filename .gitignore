@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 dist/
 build/
+site/
 *.egg-info/
 scripts/acceptance/runs/latest.ndjson
 scripts/demo/runs/latest.ndjson
