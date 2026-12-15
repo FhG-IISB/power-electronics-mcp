@@ -31,7 +31,7 @@ opencode
 then paste the content of `scripts/demo/demo.md` as the first message. Watch
 the agent call the tools phase by phase. The scenario tells it to report every
 value with units, so the transcript itself is the demo, and it ends by writing
-the `demo.html` dashboards.
+the single `demo.html` dashboard with both parts' results.
 
 ## What a run produces
 
@@ -46,14 +46,14 @@ The combined demo writes two report dirs — `<scratch>/demo_design/report/` and
    Markdown viewer (VS Code, GitLab, `glow`). It is deterministic:
    `design_report` formats it, so quality does not depend on the model's
    markdown. `vischeck` (kind `report`) verifies it in the same run.
-3. **`demo.html`** (one per part) — written by the `design_html` tool into the
-   same report dir. A single self-contained interactive page (inline CSS/JS,
-   images embedded as base64, no external assets — works offline from
-   `file://`): the per-phase tables, charts of the key results, and the KiCad
-   PCB render / elmer |B| field renders where available. Copy it to your
-   machine and open it in any browser — this is the showcase artifact. Each
-   optional render degrades independently (a missing kicad-cli/elmer run shows
-   a placeholder, reported in the tool's `degraded` list).
+3. **`demo.html`** (ONE, the showcase) — written by the final `design_html`
+   call into `<scratch>/demo_verify/report/`. A single self-contained
+   interactive page (inline CSS/JS, images embedded as base64, no external
+   assets — works offline from `file://`) showing BOTH parts: every per-phase
+   table, all the charts, the KiCad PCB 3D render and the elmer |B| field
+   render. Copy it to your machine and open it in any browser. Each optional
+   render degrades independently (a missing kicad-cli/elmer run shows a
+   placeholder, reported in the tool's `degraded` list).
 4. **`planar_winding.kicad_pcb`** (+ `drc.json`) — the planar-winding board
    from the verify part, openable in KiCad.
 5. **The LE-Atlas bundle** — `viz_report` writes

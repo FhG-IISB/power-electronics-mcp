@@ -13,7 +13,9 @@ while the run lasts). Use the shell ONLY for a step that explicitly says so;
 every other value and file comes from a pe-design-mcp tool.
 
 Part 1 is the DESIGN (core, losses, power stage, gate drive, thermal);
-Part 2 is the VERIFICATION (field solvers, SPICE, layout, delivery).
+Part 2 is the VERIFICATION (field solvers, SPICE, layout, delivery). The run
+ends with ONE demo.html dashboard that shows BOTH parts - every table, the
+charts, the PCB render and the |B| field render.
 
 ## Part 1 — Design
 
@@ -103,7 +105,7 @@ Part 2 is the VERIFICATION (field solvers, SPICE, layout, delivery).
     uniform (1..3), model "x + 10*y", n 2000, seed 1: report the 5/50/95 band
     and the tornado ranking.
 
-### Phase I — design delivery
+### Phase I — design report
 23. `design_report` into out_dir <scratch>/demo_design/report (scratch = your
     machine's scratch dir, e.g. $HOME/tmp) with
     title "3 kW DAB design summary" and sections: one per phase (A-H) titled
@@ -115,62 +117,56 @@ Part 2 is the VERIFICATION (field solvers, SPICE, layout, delivery).
     n_sections, n_rows and the written path.
 24. `vischeck` kind "report" on the written report.md: report passed and any
     findings.
-25. `design_html` into out_dir <scratch>/demo_design/report with the same title
-    "3 kW DAB design summary" and the same sections as step 23, plus charts:
-    a bar of P_v sin vs trapezoid (step 3/4), a line of the Rac-ladder R_ac(f)
-    (the step-10 points), and a bar of the spreading vs grid R cross-check
-    (steps 19/20). Add the same conclusion. Report the written path, n_charts,
-    images and any degraded components.
 
 ## Part 2 — Verification
 
 ### Phase A — field solvers and parasitics
-26. `elmer_magnetics` axisym for core "pq40_40_tdk", mu_r 1500, one 5-turn
+25. `elmer_magnetics` axisym for core "pq40_40_tdk", mu_r 1500, one 5-turn
     winding passed as `conductors` = r-z meridian disks around r 12..16 mm at
     z 6 mm (radius 0.2 mm, metres), cases {"sc": {"p": 1.0}}, axisym True,
     out_dir <scratch>/demo_verify/elmer (persists the run for the field
     render): report L = 2W/I^2 in uH.
-27. `fasthenry_parasitics` for a simple commutation loop: sigma 5.8e7 S/m
+26. `fasthenry_parasitics` for a simple commutation loop: sigma 5.8e7 S/m
     (copper), frequencies [100e3], two straight segments (n1 p1, n2 p2; and
     n2 p2, n3 p3) forming a 10 mm x 5 mm loop, w 1 mm, h 35 um, nodes at the
     corners (metres), port (p1, p3): report R_ohm and L_H.
-28. `peec_parasitics` for a straight copper bar (magnetostatic PEEC): a
+27. `peec_parasitics` for a straight copper bar (magnetostatic PEEC): a
     10 mm long, 1 x 1 mm cross-section bar (box x0 0, x1 1e-3, y0 0, y1 1e-3,
     z0 0, z1 10e-3, sigma 5.8e7), f 1 kHz, h_mm 0.25, port_axis "z", port_gap
     = a mid-slot across the cross-section leaving a 0.5 mm bridge (name "gap",
     x0 0, x1 1e-3, y0 0, y1 0.5e-3, z0 4.7e-3, z1 5.3e-3, sigma 0): report R
     and L (R should track the DC resistance l/(sigma*w*t) = 1.72e-4 ohm and L
     should be a few nH).
-29. `fastcap_capacitance` for two parallel plates 10 x 10 mm at 1 mm in air:
+28. `fastcap_capacitance` for two parallel plates 10 x 10 mm at 1 mm in air:
     report C (compare to the analytic parallel-plate value eps0*A/d).
-30. `capacitance_reference` kind "love_disks" for two coaxial disks of radius
+29. `capacitance_reference` kind "love_disks" for two coaxial disks of radius
     10 mm at 1 mm (n 400): report C in F.
 
 ### Phase B — SPICE verification
-31. `rac_ladder` for R_ac(f) = 1e-3*(1 + 10.6*(f/150e3)^2) over f 1 kHz..6 MHz,
+30. `rac_ladder` for R_ac(f) = 1e-3*(1 + 10.6*(f/150e3)^2) over f 1 kHz..6 MHz,
     L_target 30 uH: report fit_max_rel_err. Then `ngspice_dab_sps` at 400/400 V,
     n 1, 100 kHz, L 30 uH, p_nom 2000 W WITH the Rac ladder (pass the fitted
     R/L): report P_out, winding_model and P_wdg.
 
 ### Phase C — thermal FEM
-32. `elmer_thermal` for a 20 x 20 x 1 mm copper block (k 385 W/(m K)), a top
+31. `elmer_thermal` for a 20 x 20 x 1 mm copper block (k 385 W/(m K)), a top
     face flux of 2500 W/m2 on "zmax:cu", a bottom robin h 50 W/(m2 K) at
     0 C on "zmin:cu", probe at (10, 10, 0.5) mm: report the probe temperature
     in C (steady state q/h = 50 K, copper drop ~0.007 K).
 
 ### Phase D — layout and compliance
-33. `layout_drc` for a small board: parts a (2..7, 2..5, 0..1 mm) and b
+32. `layout_drc` for a small board: parts a (2..7, 2..5, 0..1 mm) and b
     (9..14, 2..5, 0..1 mm) on a 20 x 10 mm board, clearance 0.5 mm: report
     passed and any violations (the parts are 2 mm apart and inside the edges,
     so the layout must pass).
-34. `layout_creepage` mode "ipc2221" for a peak voltage of 600 V: report
+33. `layout_creepage` mode "ipc2221" for a peak voltage of 600 V: report
     min_spacing_mm.
-35. `kicad_planar_winding` for a planar winding (12 turns, inner radius 3 mm,
+34. `kicad_planar_winding` for a planar winding (12 turns, inner radius 3 mm,
     outer 8 mm, conductor width 0.4 mm, 1.6 mm FR4): write to an out_dir under
     <scratch> and report the DRC result.
 
 ### Phase E — datasheet digitising
-36. `datasheet_curves` on the COMMITTED demo asset at
+35. `datasheet_curves` on the COMMITTED demo asset at
     <repo>/scripts/demo/assets/curve.svg (a small stroke plot: a path element
     `<path d="M10,200 L100,110 L190,20" fill="none" stroke="black"
     stroke-width="2"/>` in a 200x220 viewBox; <repo> = the pe-design-mcp
@@ -178,12 +174,12 @@ Part 2 is the VERIFICATION (field solvers, SPICE, layout, delivery).
     your own SVG and do NOT use the shell for this step. Report the digitised
     stroke points (expect three points).
 
-### Phase F — verification delivery
-37. `viz_report` with rows of the key design values (phase, quantity, value,
+### Phase F — verification report and final dashboard
+36. `viz_report` with rows of the key design values (phase, quantity, value,
     unit) and columns [phase, quantity, value, unit], title "3 kW DAB design
     summary", writing to an out_dir under <scratch>: report
     n_rows and the written file.
-38. `design_report` into <scratch>/demo_verify/report (scratch = your
+37. `design_report` into <scratch>/demo_verify/report (scratch = your
     machine's scratch dir, e.g. $HOME/tmp) with title
     "3 kW DAB verification summary" and sections: Field solvers and parasitics
     (L elmer, R/L fasthenry, R/L peec, C fastcap, C love_disks), SPICE
@@ -195,14 +191,18 @@ Part 2 is the VERIFICATION (field solvers, SPICE, layout, delivery).
     ngspice P_out vs p_nom). design_report writes report.md itself - do NOT
     create report.md with the shell. Then `vischeck` kind "report" on the
     written report.md: report passed and any findings.
-39. `design_html` into <scratch>/demo_verify/report with the same title and
-    sections as step 38, plus charts: a bar of peec R vs the DC resistance
-    (step 28), a bar of ngspice P_out vs p_nom (step 31), and a line of the
-    Rac-ladder R_ac(f) (the step-31 points). pcb_path = the
-    planar_winding.kicad_pcb from step 35; field_dirs = [<scratch>/
-    demo_verify/elmer] (the elmer run from step 26). Report the written path,
-    n_charts, images and any degraded components.
+38. `design_html` into <scratch>/demo_verify/report with title
+    "3 kW DAB design & verification summary" and sections: the DESIGN sections
+    from step 23 followed by the VERIFICATION sections from step 37 (one
+    section per phase, all of them). charts: a bar of P_v sin vs trapezoid
+    (step 3/4), a line of the Rac-ladder R_ac(f) (the step-10 points), a bar
+    of the spreading vs grid R cross-check (steps 19/20), a bar of peec R vs
+    the DC resistance (step 27), and a bar of ngspice P_out vs p_nom
+    (step 30). pcb_path = the planar_winding.kicad_pcb from step 34;
+    field_dirs = [<scratch>/demo_verify/elmer] (the elmer run from step 25).
+    Add a conclusion naming the cross-checks that agreed. Report the written
+    path, n_sections, n_charts, images and any degraded components.
 
 Final answer: one table per phase (Part 1 and Part 2) with every reported
 value and its units, and the paths of the files written (both report.md
-files, both demo.html files, the kicad pcb and the LE-Atlas bundle).
+files, the single demo.html, the kicad pcb and the LE-Atlas bundle).
