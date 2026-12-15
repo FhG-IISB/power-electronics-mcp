@@ -1,22 +1,25 @@
 # pe-design-mcp demo — run the full toolset end to end
 
-Two self-checking demo scenarios exercise the 41 pe-design-mcp tools in a
+One demo scenario (**`demo.md`**) exercises the 41 pe-design-mcp tools in a
 coherent 3 kW DAB converter design (400/400 V, n=1, L_sigma 30 uH, 100 kHz,
-SiC IMT65R020M2H, PQ40/40 N97):
+SiC IMT65R020M2H, PQ40/40 N97), in two parts:
 
-- **`design.md`** — magnetics, DAB power stage, gate drive, thermal, delivery
-  (material/core, core loss incl. DC bias and iGSE, litz/foil/planar winding,
-  Rac ladder, phase solve, operating point, modulation optimisation, ZVS,
-  switch loss, gate drive design + victim, Zth, spreading, grid, electro-
-  thermal, uncertainty, markdown design report + check).
-- **`verify.md`** — field solvers, SPICE, layout, delivery
-  (elmer magnetics, fasthenry, peec, fastcap, capacitance reference, ngspice
-  with the Rac ladder, elmer thermal, layout DRC + creepage, kicad planar
-  winding, datasheet curve digitising, viz bundle + markdown report + check).
+- **Part 1 — design** (steps 1–25): magnetics, DAB power stage, gate drive,
+  thermal, design delivery (material/core, core loss incl. DC bias and iGSE,
+  litz/foil/planar winding, Rac ladder, phase solve, operating point,
+  modulation optimisation, ZVS, switch loss, gate drive design + victim, Zth,
+  spreading, grid, electro-thermal, uncertainty, report + HTML dashboard).
+- **Part 2 — verification** (steps 26–39): field solvers, SPICE, layout,
+  verification delivery (elmer magnetics, fasthenry, peec, fastcap,
+  capacitance reference, ngspice with the Rac ladder, elmer thermal, layout
+  DRC + creepage, kicad planar winding, datasheet curve digitising, LE-Atlas
+  bundle + report + HTML dashboard with the PCB render and |B| field render).
 
-Both run through **opencode with only the typed pe-design-mcp MCP tools** (no
-arbitrary shell except the one file-prep step the scenarios call out: the
-SVG for `datasheet_curves`, which must be created as data).
+The two halves also exist separately as **`design.md`** and **`verify.md`** —
+they are the source of the recorded fixtures (see Replayable below).
+
+The demo runs through **opencode with only the typed pe-design-mcp MCP tools**
+(no arbitrary shell).
 
 ## Interactive (recommended for a first look)
 
@@ -25,34 +28,35 @@ cd ~/projects/active/pe-design-mcp
 opencode
 ```
 
-then paste the content of `scripts/demo/design.md` (or `verify.md`) as the
-first message. Watch the agent call the tools phase by phase. The scenario
-tells it to report every value with units, so the transcript itself is the
-demo. Run `verify.md` afterwards for the field/layout/delivery half.
+then paste the content of `scripts/demo/demo.md` as the first message. Watch
+the agent call the tools phase by phase. The scenario tells it to report every
+value with units, so the transcript itself is the demo, and it ends by writing
+the `demo.html` dashboards.
 
 ## What a run produces
 
-Three artifacts, only the first two are the "report":
+The combined demo writes two report dirs — `<scratch>/demo_design/report/` and
+`<scratch>/demo_verify/report/` — plus the KiCad PCB and the LE-Atlas bundle:
 
 1. **The transcript** — the per-phase tables in the chat are the full design
    record (every value with units, cross-checks called out).
-2. **`report.md`** — written by the `design_report` tool into
-   `<scratch>/<scenario>/report/` (scratch, as the scenarios say).
+2. **`report.md`** (one per part) — written by the `design_report` tool.
    A single `# title`, one `## section` per phase with `Quantity | Value |
    Unit` tables and a conclusion naming the cross-checks. Open it in any
-   Markdown viewer (VS Code, GitLab, `glow`) — this is the piece to show
-   someone. It is deterministic: `design_report` formats it, so quality does
-   not depend on the model's markdown. `vischeck` (kind `report`) verifies it
-   in the same run.
-3. **`demo.html`** — written by the `design_html` tool into the same report
-   dir. A single self-contained interactive page (inline CSS/JS, images
-   embedded as base64, no external assets — works offline from `file://`):
-   the per-phase tables, charts of the key results, and the KiCad PCB render /
-   elmer |B| field renders where available. Copy it to your machine and open
-   it in any browser — this is the showcase artifact. Each optional render
-   degrades independently (a missing kicad-cli/elmer run shows a placeholder,
-   reported in the tool's `degraded` list).
-4. **The LE-Atlas bundle** — `viz_report` writes
+   Markdown viewer (VS Code, GitLab, `glow`). It is deterministic:
+   `design_report` formats it, so quality does not depend on the model's
+   markdown. `vischeck` (kind `report`) verifies it in the same run.
+3. **`demo.html`** (one per part) — written by the `design_html` tool into the
+   same report dir. A single self-contained interactive page (inline CSS/JS,
+   images embedded as base64, no external assets — works offline from
+   `file://`): the per-phase tables, charts of the key results, and the KiCad
+   PCB render / elmer |B| field renders where available. Copy it to your
+   machine and open it in any browser — this is the showcase artifact. Each
+   optional render degrades independently (a missing kicad-cli/elmer run shows
+   a placeholder, reported in the tool's `degraded` list).
+4. **`planar_winding.kicad_pcb`** (+ `drc.json`) — the planar-winding board
+   from the verify part, openable in KiCad.
+5. **The LE-Atlas bundle** — `viz_report` writes
    `sweep_report_<n>.js` (`window.registerSweep({...})`) for the browser
    viewer at the LE-Atlas model viewer (`GUIDE.md` inside). It is a
    parallel-coordinates dataset of your rows, not a human-readable report; use

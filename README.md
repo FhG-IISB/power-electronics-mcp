@@ -14,8 +14,9 @@ tool definitions.
 - **`data/`** — a redistributable seed knowledge base (ferrite materials, PQ cores, the
   IMT65R020M2H switch data, the ngspice DAB recipe): everything the demo and the test
   suite touch. Point `LEPY_KB` at your own KB to use a bigger dataset.
-- **Two self-checking demo scenarios** (`scripts/demo/`) — run the full toolset end to
-  end through opencode, or replay recorded fixtures (see `scripts/demo/README.md`).
+- **One self-checking demo scenario** (`scripts/demo/demo.md`, design +
+  verification in a single run) — run the full toolset end to end through
+  opencode, or replay the recorded fixtures (see `scripts/demo/README.md`).
 
 ## Quickstart
 
@@ -47,7 +48,7 @@ data/                  seed knowledge base (rebuild with scripts/package_data.py
 scripts/setup.py       venv sync + opencode.json generation
 scripts/check_env.py   external-solver probe
 scripts/acceptance/    fixture replay + live-scenario checker
-scripts/demo/          the two demo scenarios + expectations + fixtures
+scripts/demo/          the demo scenario (demo.md) + expectations + fixtures
 ```
 
 ## Safety model
