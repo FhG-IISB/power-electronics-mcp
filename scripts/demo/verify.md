@@ -63,9 +63,16 @@ the run lasts).
     unit) and columns [phase, quantity, value, unit], title "3 kW DAB design
     summary", writing to an out_dir under /user_data/coelho/tmp: report
     n_rows and the written file.
-13. Create a small markdown report at /user_data/coelho/tmp/report.md with the
-    shell (a title line and a two-column table), then `vischeck` kind "report"
-    on it: report passed and the cell types.
+13. `design_report` into /user_data/coelho/tmp/demo_verify/report with title
+    "3 kW DAB verification summary" and sections: Field solvers and parasitics
+    (L elmer, R/L fasthenry, R/L peec, C fastcap, C love_disks), SPICE
+    verification (fit_max_rel_err, P_out, P_wdg), Thermal FEM (probe T),
+    Layout and compliance (DRC passed, creepage min_spacing_mm, kicad DRC),
+    each with rows {key, value, unit} taken from the tool results (values with
+    units, e.g. key "L", value "4.45", unit "uH"). Add a conclusion naming the
+    cross-checks that agreed (elmer L vs analytic, peec R vs DC resistance,
+    ngspice P_out vs p_nom). Then `vischeck` kind "report" on the written
+    report.md: report passed and any findings.
 
 Final answer: one table per phase with every reported value and its units,
 and the paths of the files written.

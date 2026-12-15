@@ -1,22 +1,22 @@
 # pe-design-mcp demo — run the full toolset end to end
 
-Two self-checking demo scenarios exercise the 38 pe-design-mcp tools in a
+Two self-checking demo scenarios exercise the 39 pe-design-mcp tools in a
 coherent 3 kW DAB converter design (400/400 V, n=1, L_sigma 30 uH, 100 kHz,
 SiC IMT65R020M2H, PQ40/40 N97):
 
-- **`design.md`** — magnetics, DAB power stage, gate drive, thermal
+- **`design.md`** — magnetics, DAB power stage, gate drive, thermal, delivery
   (material/core, core loss incl. DC bias and iGSE, litz/foil/planar winding,
   Rac ladder, phase solve, operating point, modulation optimisation, ZVS,
   switch loss, gate drive design + victim, Zth, spreading, grid, electro-
-  thermal, uncertainty).
+  thermal, uncertainty, markdown design report + check).
 - **`verify.md`** — field solvers, SPICE, layout, delivery
   (elmer magnetics, fasthenry, peec, fastcap, capacitance reference, ngspice
   with the Rac ladder, elmer thermal, layout DRC + creepage, kicad planar
-  winding, datasheet curve digitising, viz report + check).
+  winding, datasheet curve digitising, viz bundle + markdown report + check).
 
 Both run through **opencode with only the typed pe-design-mcp MCP tools** (no
-arbitrary shell except the two file-prep steps the scenarios call out: the
-level-1 design table and the SVG/report files, which must be created as data).
+arbitrary shell except the one file-prep step the scenarios call out: the
+SVG for `datasheet_curves`, which must be created as data).
 
 ## Interactive (recommended for a first look)
 
@@ -29,6 +29,40 @@ then paste the content of `scripts/demo/design.md` (or `verify.md`) as the
 first message. Watch the agent call the tools phase by phase. The scenario
 tells it to report every value with units, so the transcript itself is the
 demo. Run `verify.md` afterwards for the field/layout/delivery half.
+
+## What a run produces
+
+Three artifacts, only the first two are the "report":
+
+1. **The transcript** — the per-phase tables in the chat are the full design
+   record (every value with units, cross-checks called out).
+2. **`report.md`** — written by the `design_report` tool into
+   `/user_data/coelho/tmp/<scenario>/report/` (scratch, as the scenarios say).
+   A single `# title`, one `## section` per phase with `Quantity | Value |
+   Unit` tables and a conclusion naming the cross-checks. Open it in any
+   Markdown viewer (VS Code, GitLab, `glow`) — this is the piece to show
+   someone. It is deterministic: `design_report` formats it, so quality does
+   not depend on the model's markdown. `vischeck` (kind `report`) verifies it
+   in the same run.
+3. **The LE-Atlas bundle** — `viz_report` writes
+   `sweep_report_<n>.js` (`window.registerSweep({...})`) for the browser
+   viewer at `le-kb/tools/model_viewer/` (`GUIDE.md` inside). It is a
+   parallel-coordinates dataset of your rows, not a human-readable report; use
+   it when you want to browse/interact with the numbers, not to read them.
+   Loading it is manual: serve the model viewer, point it at the run dir (see
+   the viewer's `GUIDE.md`), or open the `.js` in a JS context that defines
+   `window.registerSweep`. The `viz_publish` variant (3D field data in the
+   same viewer) is the visual companion for elmer runs.
+
+### The datasheet digitising workflow
+
+`datasheet_curves` turns a plotted curve from a vendor PDF/SVG into points
+that the analysis tools can consume. Workflow: export the plot as SVG (e.g.
+`<path d="M10,200 L100,110 L190,20" fill="none" stroke="black"
+stroke-width="2"/>`), point `datasheet_curves` at it, then feed the digitised
+points into `core_loss` / `magnetics_bias_loss` as measured data instead of
+the built-in fit. The verify scenario demos the digitising half; a real
+datasheet replaces the placeholder path.
 
 ## Replayable (fixture + checker, the "did it pass?" proof)
 

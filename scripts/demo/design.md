@@ -8,7 +8,8 @@ Never invent numbers; if a tool fails, say so. Report each answer with units.
 RULES: every reported number must carry its unit INLINE with the value (e.g.
 "42.3 kW/m3" or "42312 W/m3") - a unit only in a table header does not count.
 Work through the phases in order. Use `execute` with the pe-design-mcp MCP
-tools.
+tools. Write any output files under /user_data/coelho/tmp (scratch, kept only
+while the run lasts).
 
 ## Phase A — core selection
 1. `material_lookup` for material "n97": report the material overview.
@@ -91,4 +92,17 @@ tools.
     uniform (1..3), model "x + 10*y", n 2000, seed 1: report the 5/50/95 band
     and the tornado ranking.
 
-Final answer: one table per phase with every reported value and its units.
+## Phase I — delivery
+23. `design_report` into out_dir /user_data/coelho/tmp/demo_design/report with
+    title "3 kW DAB design summary" and sections: one per phase (A-H) titled
+    Core / Core loss / Winding loss / Rac ladder / DAB power stage / ZVS and
+    device loss / Gate drive / Thermal, each with rows {key, value, unit} taken
+    from the tool results above (2-4 rows each, e.g. key "P_v sin",
+    value "42.3", unit "kW/m3"). Add a conclusion naming the cross-checks that
+    agreed (grid vs spreading R, P_out vs analytic, TPS vs SPS Irms). Report
+    n_sections, n_rows and the written path.
+24. `vischeck` kind "report" on the written report.md: report passed and any
+    findings.
+
+Final answer: one table per phase with every reported value and its units,
+and the path of the written report.

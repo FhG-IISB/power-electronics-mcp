@@ -4166,6 +4166,93 @@ def test_viz_report_validates_every_row(tmp_path):
         T.viz_report(str(tmp_path / "out"), [{"a": 1.0}, {}], ["a"], "t")
 
 
+def test_design_report_writes_markdown(tmp_path):
+    out = tmp_path / "rep"
+    r = T.design_report(
+        str(out),
+        "3 kW DAB design summary",
+        [
+            {
+                "heading": "Core",
+                "rows": [
+                    {"key": "Core", "value": "PQ 40/40 TDK", "unit": "-"},
+                    {"key": "Ae", "value": "189", "unit": "mm2"},
+                ],
+            },
+            {
+                "heading": "Core loss",
+                "rows": [
+                    {"key": "P_v sin", "value": "42.3", "unit": "kW/m3"},
+                    {"key": "P_v trapezoid", "value": "58.2", "unit": "kW/m3"},
+                ],
+            },
+        ],
+        conclusion="Trapezoid flux is 1.37x the sine loss.",
+    )
+    assert r["ok"] is True
+    md = Path(r["path"])
+    assert md.is_file() and md.suffix == ".md"
+    text = md.read_text()
+    assert "# 3 kW DAB design summary" in text
+    assert "## Core" in text and "## Core loss" in text
+    assert "PQ 40/40 TDK" in text and "42.3" in text and "58.2" in text
+    assert "Trapezoid flux is 1.37x" in text
+    assert r["n_sections"] == 2 and r["n_rows"] == 4
+    # the markdown passes the vischeck report checker
+    c = T.vischeck("report", target=str(md))
+    assert c["ok"] is True and c["passed"] is True
+    # only the one report file was written
+    assert len(list(out.glob("*.md"))) == 1
+
+
+def test_design_report_rejects_invalid_inputs(tmp_path):
+    good = [{"heading": "A", "rows": [{"key": "k", "value": "v", "unit": "W"}]}]
+    cases = [
+        ("empty title", {"title": "", "sections": good}),
+        ("empty sections", {"title": "t", "sections": []}),
+        ("empty rows", {"title": "t", "sections": [{"heading": "A", "rows": []}]}),
+        (
+            "missing heading",
+            {
+                "title": "t",
+                "sections": [{"rows": [{"key": "k", "value": "v", "unit": "W"}]}],
+            },
+        ),
+        (
+            "missing row key",
+            {
+                "title": "t",
+                "sections": [{"heading": "A", "rows": [{"value": "v", "unit": "W"}]}],
+            },
+        ),
+        (
+            "missing row unit",
+            {
+                "title": "t",
+                "sections": [{"heading": "A", "rows": [{"key": "k", "value": "v"}]}],
+            },
+        ),
+        ("kb out_dir", {"title": "t", "sections": good, "out_dir": str(KB)}),
+        (
+            "bad row value",
+            {
+                "title": "t",
+                "sections": [
+                    {
+                        "heading": "A",
+                        "rows": [{"key": "k", "value": {"nested": 1}, "unit": "W"}],
+                    }
+                ],
+            },
+        ),
+    ]
+    for label, kw in cases:
+        args = {"out_dir": str(tmp_path / "out"), "title": "t", "sections": good}
+        args.update(kw)
+        with pytest.raises(RunnerError):
+            T.design_report(**args)
+
+
 def test_kicad_winding_is_connected_spiral(tmp_path):
     # F3: the generated winding must be a connected spiral on F.Cu (not collinear radial stubs),
     # honor outer_r/copper, and round-trip via kiutils

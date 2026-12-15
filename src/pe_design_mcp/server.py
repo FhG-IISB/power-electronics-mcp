@@ -3757,6 +3757,76 @@ class Tools:
         }
 
     @_logged
+    def design_report(
+        self,
+        out_dir: str,
+        title: str,
+        sections: list[dict],
+        conclusion: str | None = None,
+    ):
+        """Write a human-readable markdown design report into out_dir (card tool.report, markdown).
+
+        sections: [{heading, rows: [{key, value, unit}]}] - one ## section per entry, each row a
+        table line (Quantity | Value | Unit); conclusion: optional closing paragraph. Writes ONE
+        report.md into the caller-supplied out_dir (absolute, OUTSIDE the knowledge base -
+        refused otherwise; nothing is written anywhere else, a pre-existing symlink at the path is
+        refused). No simulation happens here - feed it tool results. Returns the written path and
+        the section/row counts. The report passes the vischeck 'report' checker."""
+        import tempfile
+
+        if not isinstance(title, str) or not title.strip():
+            raise RunnerError("title must be a non-empty string")
+        if not sections:
+            raise RunnerError("sections must be a non-empty list of {heading, rows}")
+        lines = [f"# {title.strip()}", ""]
+        n_rows = 0
+        for i, sec in enumerate(sections):
+            heading = sec.get("heading")
+            rows = sec.get("rows")
+            if not isinstance(heading, str) or not heading.strip():
+                raise RunnerError(f"sections {i}: heading must be a non-empty string")
+            if not isinstance(rows, list) or not rows:
+                raise RunnerError(f"sections {i}: rows must be a non-empty list")
+            for j, row in enumerate(rows):
+                for k in ("key", "value", "unit"):
+                    if k not in row:
+                        raise RunnerError(f"sections {i} row {j}: missing {k!r}")
+                    if not isinstance(row[k], (str, int, float)) or isinstance(
+                        row[k], bool
+                    ):
+                        raise RunnerError(
+                            f"sections {i} row {j}: {k} must be a string or number"
+                        )
+            lines += [f"## {heading.strip()}", ""]
+            lines += ["| Quantity | Value | Unit |", "|---|---|---|"]
+            for row in rows:
+                cells = [
+                    str(row[k]).replace("|", "\\|").replace("\n", " ").strip()
+                    for k in ("key", "value", "unit")
+                ]
+                lines.append(f"| {cells[0]} | {cells[1]} | {cells[2]} |")
+            lines += ["", ""]
+            n_rows += len(rows)
+        if conclusion is not None:
+            if not isinstance(conclusion, str) or not conclusion.strip():
+                raise RunnerError("conclusion must be a non-empty string")
+            lines.append(conclusion.strip())
+            lines.append("")
+        out = _require_out_dir(out_dir, self.kb)
+        out.mkdir(parents=True, exist_ok=True)
+        dest = _safe_dest(out, "report.md")
+        with tempfile.TemporaryDirectory(dir=str(out.resolve())) as td:
+            tmp = Path(td) / "report.md"
+            tmp.write_text("\n".join(lines), encoding="utf-8")
+            os.replace(tmp, dest)
+        return {
+            "ok": True,
+            "path": str(dest),
+            "n_sections": len(sections),
+            "n_rows": n_rows,
+        }
+
+    @_logged
     def ngspice_dab_sps(
         self,
         vin_v: float,
@@ -4914,6 +4984,26 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
         Raises when columns are missing from the rows."""
         try:
             return t.viz_report(out_dir, rows, columns, title, sweep_id)
+        except RunnerError as e:
+            return {"ok": False, "error": str(e)}
+
+    @tool
+    def design_report(
+        out_dir: str,
+        title: str,
+        sections: list[dict],
+        conclusion: str | None = None,
+    ) -> dict[str, Any]:
+        """Write a human-readable markdown design report into out_dir (card tool.report, markdown).
+
+        sections: [{heading, rows: [{key, value, unit}]}] - one ## section per entry, each row a
+        table line (Quantity | Value | Unit); conclusion: optional closing paragraph. Writes ONE
+        report.md into the caller-supplied out_dir (absolute, OUTSIDE the knowledge base -
+        refused otherwise; nothing is written anywhere else, a pre-existing symlink at the path is
+        refused). No simulation happens here - feed it tool results. Returns the written path and
+        the section/row counts. The report passes the vischeck 'report' checker."""
+        try:
+            return t.design_report(out_dir, title, sections, conclusion)
         except RunnerError as e:
             return {"ok": False, "error": str(e)}
 
