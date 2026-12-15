@@ -4166,6 +4166,31 @@ def test_viz_report_validates_every_row(tmp_path):
         T.viz_report(str(tmp_path / "out"), [{"a": 1.0}, {}], ["a"], "t")
 
 
+def test_viz_report_mixed_value_column_coerces_to_string(tmp_path):
+    # F9: a column mixing numbers and strings (a 'value' column with "3044"
+    # and "PQ 40/40 TDK") must export as categorical strings, not fail the
+    # float conversion that the first-row-only kind inference would trigger
+    out = tmp_path / "rep"
+    rows = [
+        {"quantity": "P_out", "value": 3044, "unit": "W"},
+        {"quantity": "Core", "value": "PQ 40/40 TDK", "unit": "-"},
+    ]
+    r = T.viz_report(str(out), rows, ["quantity", "value", "unit"], "mixed")
+    assert r["ok"] is True and r["n_rows"] == 2
+    js = Path(r["report_js"]).read_text()
+    assert "PQ 40/40 TDK" in js  # the string value survived, not dropped/NaN
+    assert '"kind":"cat"' in js  # the mixed column exported as categorical
+
+
+def test_viz_report_numeric_column_stays_numeric(tmp_path):
+    out = tmp_path / "rep"
+    rows = [{"f_khz": 100.0, "P_loss_w": 12.3}, {"f_khz": 200.0, "P_loss_w": 15.1}]
+    r = T.viz_report(str(out), rows, ["f_khz", "P_loss_w"], "num")
+    assert r["ok"] is True
+    js = Path(r["report_js"]).read_text()
+    assert '"kind":"num"' in js
+
+
 def test_design_report_writes_markdown(tmp_path):
     out = tmp_path / "rep"
     r = T.design_report(

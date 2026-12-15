@@ -3715,7 +3715,12 @@ class Tools:
         title: str,
         sweep_id: str | None = None,
     ):
-        """Design sweep report via lepy.viz.sweep.write_sweep; writes only into out_dir."""
+        """Design sweep report via lepy.viz.sweep.write_sweep; writes only into out_dir.
+
+        Give a list of result rows [{col1: v, col2: v, ...}] and the columns to include.
+        A column is numeric when EVERY value is a number; otherwise the whole column is
+        exported as categorical strings (a mixed 'value' column like [3044, "PQ 40/40"]
+        is fine - it becomes a category axis)."""
         import re as _re
         import tempfile
 
@@ -3746,8 +3751,16 @@ class Tools:
                 df.insert(0, "key", [str(i) for i in range(len(df))])
             cols = []
             for c in columns:
-                kind = "cat" if isinstance(df[c].iloc[0], str) else "num"
-                cols.append(Col(key=c, label=c, kind=kind))
+                vals = df[c]
+                is_num = all(
+                    isinstance(v, (int, float)) and not isinstance(v, bool)
+                    for v in vals
+                )
+                if is_num:
+                    cols.append(Col(key=c, label=c, kind="num"))
+                else:
+                    df[c] = vals.astype(str)
+                    cols.append(Col(key=c, label=c, kind="cat"))
             entry = write_sweep(tmp_out, df, cols, sweep_id=sid, title=title)
             os.replace(tmp_out / entry["file"], dest)
         return {
@@ -4977,10 +4990,13 @@ def build_server(kb: Path, audit: AuditLog | None = None) -> Any:
     ) -> dict[str, Any]:
         """Design sweep report via lepy.viz.sweep.write_sweep (card tool.report).
 
-        Give a list of result rows [{col1: v, col2: v, ...}] and the columns to include (numeric or
-        string-valued); the tool writes ONE report file into the caller-supplied out_dir (absolute,
-        OUTSIDE the knowledge base - refused otherwise; nothing is written anywhere else). No simulation
-        happens here - feed it tool results (e.g. a frequency sweep of core_loss) to summarize.
+        Give a list of result rows [{col1: v, col2: v, ...}] and the columns to include
+        (numeric or string-valued). A column is numeric when EVERY value is a number;
+        otherwise the whole column is exported as categorical strings - a mixed 'value'
+        column like [3044, "PQ 40/40"] is fine. The tool writes ONE report file into the
+        caller-supplied out_dir (absolute, OUTSIDE the knowledge base - refused otherwise;
+        nothing is written anywhere else). No simulation happens here - feed it tool
+        results (e.g. a frequency sweep of core_loss) to summarize.
         Raises when columns are missing from the rows."""
         try:
             return t.viz_report(out_dir, rows, columns, title, sweep_id)
