@@ -20,14 +20,14 @@ issue**. Public disclosure before a fix is available puts other users at risk.
 Report privately by one of:
 
 - Email the project maintainer (TODO: set the contact address here and in
-  `pyproject.toml`'s `authors`) with `[pe-design-mcp security]` in the subject line.
+  `pyproject.toml`'s `authors`) with `[power-electronics-mcp security]` in the subject line.
 - The GitLab project's private vulnerability reporting, if available.
 
 Please include:
 
 1. A description of the vulnerability and what it allows.
 2. The shortest reproduction you have.
-3. The version (`python -c "import pe_design_mcp; print(pe_design_mcp.__version__)"`)
+3. The version (`python -c "import power_electronics_mcp; print(power_electronics_mcp.__version__)"`)
    and environment details.
 4. Whether you would like to be credited, and how.
 

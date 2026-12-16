@@ -6,7 +6,7 @@ The demo is one scenario that designs and verifies a 3 kW DAB converter end to e
 checkout, start opencode with the local MCP server and paste the scenario:
 
 ```bash
-cd pe-design-mcp
+cd power-electronics-mcp
 opencode
 ```
 
@@ -37,9 +37,9 @@ matches the known answers, and the model reported each number.
 Every tool is a typed MCP tool, but the underlying `Tools` class is importable too:
 
 ```python
-from pe_design_mcp.server import Tools
+from power_electronics_mcp.server import Tools
 
-t = Tools("data")   # or the bundled data path from pe_design_mcp.cli._bundled_data()
+t = Tools("data")   # or the bundled data path from power_electronics_mcp.cli._bundled_data()
 print(t.magnetics_cores("pq40_40_tdk", 100e3, 0.1))
 print(t.transformer_design("pq40_40_tdk", 400.0, 100e3, 0.1, l_sigma_uh=30.0))
 ```

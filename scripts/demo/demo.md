@@ -1,16 +1,16 @@
-# pe-design-mcp demo — 3 kW DAB: design and verification
+# power-electronics-mcp demo — 3 kW DAB: design and verification
 
 Design and verify a 3 kW isolated DAB converter in one run:
 primary/secondary 400/400 V, n = 1, L_sigma = 30 uH, f = 100 kHz, SiC devices
-IMT65R020M2H, core PQ40/40 in N97. Use the pe-design-mcp tools for every value.
+IMT65R020M2H, core PQ40/40 in N97. Use the power-electronics-mcp tools for every value.
 Never invent numbers; if a tool fails, say so. Report each answer with units.
 
 RULES: every reported number must carry its unit INLINE with the value (e.g.
 "42.3 kW/m3" or "42312 W/m3") - a unit only in a table header does not count.
-Work through the steps in order. Use `execute` with the pe-design-mcp MCP
+Work through the steps in order. Use `execute` with the power-electronics-mcp MCP
 tools. Write any output files under a scratch dir (e.g. $HOME/tmp; kept only
 while the run lasts). Use the shell ONLY for a step that explicitly says so;
-every other value and file comes from a pe-design-mcp tool.
+every other value and file comes from a power-electronics-mcp tool.
 
 Part 1 is the DESIGN (core, transformer, losses, power stage, gate drive,
 thermal, efficiency); Part 2 is the VERIFICATION (field solvers, SPICE, layout,
@@ -191,7 +191,7 @@ every table, the charts, the PCB render and the |B| field render.
 37. `datasheet_curves` on the COMMITTED demo asset at
     <repo>/scripts/demo/assets/curve.svg (a small stroke plot: a path element
     `<path d="M10,200 L100,110 L190,20" fill="none" stroke="black"
-    stroke-width="2"/>` in a 200x220 viewBox; <repo> = the pe-design-mcp
+    stroke-width="2"/>` in a 200x220 viewBox; <repo> = the power-electronics-mcp
     checkout root, resolve its absolute path from your cwd). Do NOT create
     your own SVG and do NOT use the shell for this step. Report the digitised
     stroke points (expect three points).

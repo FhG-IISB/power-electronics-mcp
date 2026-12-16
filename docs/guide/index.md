@@ -4,7 +4,7 @@
 
 Every tool is a typed MCP tool. Adding one is a fixed four-step pattern:
 
-1. A `Tools.<name>` method in `src/pe_design_mcp/server.py` that wraps a lepy entry
+1. A `Tools.<name>` method in `src/power_electronics_mcp/server.py` that wraps a lepy entry
    point: validate the inputs (raise `RunnerError` with a clear message), document the
    caveats in the docstring, and return plain values.
 2. A `@tool` wrapper in `build_server()` that delegates to the method and converts
@@ -26,7 +26,7 @@ YAML and a known-answer test.
 
 - Missing external binary (elmer/ngspice/kicad-cli/fasthenry/fastcap): the tool returns
   `ok: false` with "not installed (set ...)" - never a fabricated result.
-- Missing Python extra: a `RunnerError` naming `pip install pe-design-mcp[<extra>]`.
+- Missing Python extra: a `RunnerError` naming `pip install power-electronics-mcp[<extra>]`.
 - Missing KB entry (e.g. a material not in `data/`): a clear "not found" error.
 
 Never add a silent fallback: if a case cannot occur, remove it; if a value is wrong,

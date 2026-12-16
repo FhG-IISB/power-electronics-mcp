@@ -11,7 +11,7 @@ inside it, and a folder's name says what it holds. One line per entry below.
   mkdocs.yml          # docs site config
   README.md           # front door: what it is, quickstart, conventions summary
   AGENTS.md           # agent orientation - quick map; normative rules in docs/development/
-  src/pe_design_mcp/  # the package - see below
+  src/power_electronics_mcp/  # the package - see below
   libs/lepy/          # the vendored lepy library (its own pyproject; imported as `lepy`)
   data/               # the seed knowledge base (materials, cores, devices, recipes)
   tests/              # flat: test_<file>.py per area; fixtures live in scripts/demo/runs/
@@ -26,16 +26,16 @@ inside it, and a folder's name says what it holds. One line per entry below.
 - **One concept per folder at every level.** Lowercase names: hyphens in docs paths,
   underscores in Python.
 
-## The `pe_design_mcp` package
+## The `power_electronics_mcp` package
 
 ```
-src/pe_design_mcp/
+src/power_electronics_mcp/
   __init__.py   __version__ + one-line summary
   server.py     the Tools class (implementations) + build_server() (@tool wrappers)
   runner.py     RunnerError + subprocess runner helpers
   hardening.py  RLIMIT / bwrap sandbox knobs
   audit.py      per-call audit log
-  cli.py        pe-design-mcp --kb <dir> (stdio MCP transport)
+  cli.py        power-electronics-mcp --kb <dir> (stdio MCP transport)
   py.typed      ships with the wheel
 ```
 
@@ -48,7 +48,7 @@ src/pe_design_mcp/
   install must import cleanly (enforced by a blocked-import test).
 - `libs/lepy/` is canonical: it is edited in place here, never re-vendored from
   elsewhere.
-- `data/` resolves via `$LEPY_KB` or the bundled `pe_design_mcp/data` inside the wheel.
+- `data/` resolves via `$LEPY_KB` or the bundled `power_electronics_mcp/data` inside the wheel.
 
 ### Keeping this page true
 

@@ -7,7 +7,7 @@ import shutil
 import warnings
 from pathlib import Path
 
-from pe_design_mcp.runner import RunnerError
+from power_electronics_mcp.runner import RunnerError
 
 SANDBOX_ENV = "PE_DESIGN_MCP_SANDBOX"
 NGSPICE = "/opt/ngspice47/bin/ngspice"

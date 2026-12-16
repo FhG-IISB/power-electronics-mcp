@@ -1,7 +1,7 @@
 """Unit tests for the acceptance NDJSON parser and arg/text matchers.
 
 Fixture: scripts/demo/runs/design_fixture.ndjson (a real headless opencode run of
-scripts/demo/design.md against the local pe-design-mcp server, committed).
+scripts/demo/design.md against the local power-electronics-mcp server, committed).
 """
 
 import json
@@ -61,7 +61,7 @@ def test_dead_branch_call_not_counted():
     # a call inside an unreachable branch is never in metadata.toolCalls
     stream = (
         '{"type":"tool_use","part":{"tool":"execute","state":{"metadata":{"metadata":'
-        '{"toolCalls":[{"tool":"pe-design-mcp.dab_phi_solve","status":"completed",'
+        '{"toolCalls":[{"tool":"power-electronics-mcp.dab_phi_solve","status":"completed",'
         '"input":{"v1_v":400,"v2_v":400,"n":1,"l_uh":30,"f_hz":100000,"p_target_w":3000}}]}}}}}'
     )
     calls, _ = checker.parse_stream(stream, KB)
@@ -72,7 +72,7 @@ def test_dead_branch_call_not_counted():
 def test_failed_call_status_excluded():
     stream = (
         '{"type":"tool_use","part":{"tool":"execute","state":{"metadata":{"metadata":'
-        '{"toolCalls":[{"tool":"pe-design-mcp.core_loss","status":"error",'
+        '{"toolCalls":[{"tool":"power-electronics-mcp.core_loss","status":"error",'
         '"input":{"material":"n97","f_hz":100000,"b_pk_t":0.1}}]}}}}}'
     )
     calls, _ = checker.parse_stream(stream, KB)
@@ -214,7 +214,7 @@ def test_prep_fixture_files_materializes_referenced_writes(tmp_path):
                     "metadata": {
                         "toolCalls": [
                             {
-                                "tool": "pe-design-mcp.datasheet_curves",
+                                "tool": "power-electronics-mcp.datasheet_curves",
                                 "status": "completed",
                                 "input": {"svg_path": str(target)},
                             }
@@ -256,7 +256,7 @@ def test_minify_fixture_keeps_calls_text_and_feed_writes():
                     "metadata": {
                         "toolCalls": [
                             {
-                                "tool": "pe-design-mcp.datasheet_curves",
+                                "tool": "power-electronics-mcp.datasheet_curves",
                                 "status": "completed",
                                 "input": {"svg_path": svg},
                             },

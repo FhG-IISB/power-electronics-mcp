@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from pe_design_mcp.audit import AuditLog
-from pe_design_mcp.runner import RunnerError
-from pe_design_mcp.server import Tools
+from power_electronics_mcp.audit import AuditLog
+from power_electronics_mcp.runner import RunnerError
+from power_electronics_mcp.server import Tools
 
 KB = Path(os.environ.get("LEPY_KB", Path(__file__).resolve().parents[1] / "data"))
 

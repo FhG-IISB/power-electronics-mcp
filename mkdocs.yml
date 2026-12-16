@@ -1,10 +1,10 @@
-site_name: pe-design-mcp
-site_url: https://iisb-gitlab.iisb.fraunhofer.de/oe320/playground/pe-design-mcp
+site_name: power-electronics-mcp
+site_url: https://fhg-iisb.github.io/power-electronics-mcp/
 site_description: >-
   MCP server for power-electronics design: a local LLM drives typed tools over the
   verified lepy library to design and verify power converters.
-repo_url: https://iisb-gitlab.iisb.fraunhofer.de/oe320/playground/pe-design-mcp
-repo_name: pe-design-mcp
+repo_url: https://github.com/FhG-IISB/power-electronics-mcp
+repo_name: power-electronics-mcp
 docs_dir: docs
 site_dir: site
 use_directory_urls: true

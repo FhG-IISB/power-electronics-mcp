@@ -1,4 +1,4 @@
-# pe-design-mcp
+# power-electronics-mcp
 
 MCP server for power-electronics design: a local LLM drives 43 typed tools over the
 verified lepy library (no shell, no arbitrary code, honest degradation).

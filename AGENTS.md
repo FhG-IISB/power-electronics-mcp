@@ -1,4 +1,4 @@
-# AGENTS.md — pe-design-mcp
+# AGENTS.md — power-electronics-mcp
 
 Orientation for humans and AI agents working in this repo - tracked on purpose, so every
 clone gets the same map. The normative conventions live in the tracked docs:
@@ -12,9 +12,15 @@ An MCP server for power-electronics design: a local LLM drives **typed tools** (
 no arbitrary code) over the verified `lepy` library. `libs/lepy/` is the canonical lepy
 (no re-vendor script - whatever ships here is the true lepy); `data/` is the seed
 knowledge base (materials, cores, devices, the ngspice recipe). The wheel bundles both
-lepy and `data/`, so `pip install pe-design-mcp` works standalone; heavy solver binaries
+lepy and `data/`, so `pip install power-electronics-mcp` works standalone; heavy solver binaries
 (elmer, ngspice, kicad-cli) are external and tools degrade with a clear error when
 missing.
+
+The public home is `FhG-IISB/power-electronics-mcp` on GitHub (metadata, docs and
+citation point there). Development currently happens on the internal GitLab; when the
+project moves to GitHub, port `.gitlab-ci.yml` to the house GitHub workflows (ci,
+nightly, docs-pages, publish-pypi - see the project-template reference) in the same
+commit as the move.
 
 ## Environment
 
@@ -32,7 +38,7 @@ missing.
 Canonical map: `docs/development/layout.md` - repository AND package, one line per
 folder.
 
-- `src/pe_design_mcp/` = the package; `server.py` holds the `Tools` class (implementations)
+- `src/power_electronics_mcp/` = the package; `server.py` holds the `Tools` class (implementations)
   and `build_server()` (the MCP `@tool` wrappers). `runner.py`, `hardening.py`,
   `audit.py` support it.
 - `libs/lepy/` = the vendored library (its own `pyproject.toml`; imported as `lepy`).
@@ -53,7 +59,7 @@ folder.
 
 ## Release flow
 
-1. Bump `version` in `pyproject.toml` and `__version__` in `src/pe_design_mcp/__init__.py`.
+1. Bump `version` in `pyproject.toml` and `__version__` in `src/power_electronics_mcp/__init__.py`.
 2. CHANGELOG: move `[Unreleased]` under `## [x.y.z] - YYYY-MM-DD`.
 3. `git tag vx.y.z && git push && git push --tags` -> the tag pipeline verifies
    tag == version, builds, and publishes via PyPI trusted publishing (see

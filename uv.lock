@@ -2238,103 +2238,6 @@ wheels = [
 ]
 
 [[package]]
-name = "pe-design-mcp"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "matplotlib" },
-    { name = "mcp" },
-    { name = "mpmath" },
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-    { name = "pandas" },
-    { name = "pyyaml" },
-    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-]
-
-[package.optional-dependencies]
-datasheet = [
-    { name = "pdfplumber" },
-    { name = "tables" },
-]
-field = [
-    { name = "gmsh" },
-    { name = "meshio" },
-]
-full = [
-    { name = "gmsh" },
-    { name = "kiutils" },
-    { name = "meshio" },
-    { name = "pdfplumber" },
-    { name = "pyvista" },
-    { name = "tables" },
-]
-kicad = [
-    { name = "kiutils" },
-]
-render = [
-    { name = "pyvista" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "build" },
-    { name = "gmsh" },
-    { name = "kiutils" },
-    { name = "lepy" },
-    { name = "meshio" },
-    { name = "mkdocs" },
-    { name = "mkdocs-material" },
-    { name = "pre-commit" },
-    { name = "pymdown-extensions", version = "12.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11.5'" },
-    { name = "pymdown-extensions", version = "14.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11.5'" },
-    { name = "pytest" },
-    { name = "ruff" },
-    { name = "twine" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "gmsh", marker = "extra == 'field'", specifier = ">=4.15.2" },
-    { name = "gmsh", marker = "extra == 'full'", specifier = ">=4.15.2" },
-    { name = "kiutils", marker = "extra == 'full'", specifier = ">=1.4.8" },
-    { name = "kiutils", marker = "extra == 'kicad'", specifier = ">=1.4.8" },
-    { name = "matplotlib" },
-    { name = "mcp", specifier = ">=1.2" },
-    { name = "meshio", marker = "extra == 'field'", specifier = ">=5.3.5" },
-    { name = "meshio", marker = "extra == 'full'", specifier = ">=5.3.5" },
-    { name = "mpmath" },
-    { name = "numpy" },
-    { name = "pandas" },
-    { name = "pdfplumber", marker = "extra == 'datasheet'" },
-    { name = "pdfplumber", marker = "extra == 'full'" },
-    { name = "pyvista", marker = "extra == 'full'" },
-    { name = "pyvista", marker = "extra == 'render'" },
-    { name = "pyyaml" },
-    { name = "scipy" },
-    { name = "tables", marker = "extra == 'datasheet'" },
-    { name = "tables", marker = "extra == 'full'" },
-]
-provides-extras = ["field", "kicad", "render", "datasheet", "full"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "build", specifier = ">=1.0" },
-    { name = "gmsh", specifier = ">=4.15.2" },
-    { name = "kiutils", specifier = ">=1.4.8" },
-    { name = "lepy", editable = "libs/lepy" },
-    { name = "meshio", specifier = ">=5.3.5" },
-    { name = "mkdocs", specifier = ">=1.6" },
-    { name = "mkdocs-material", specifier = ">=9.0" },
-    { name = "pre-commit", specifier = ">=4.0" },
-    { name = "pymdown-extensions", specifier = ">=10.0" },
-    { name = "pytest", specifier = ">=9.2.0" },
-    { name = "ruff", specifier = ">=0.17.6" },
-    { name = "twine", specifier = ">=5.0" },
-]
-
-[[package]]
 name = "pillow"
 version = "13.0.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2454,6 +2357,103 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/83/43/85ef45e8b36c6a48546af7b266592dc32d7f67837a6514d111bced6d7d75/pooch-1.9.0.tar.gz", hash = "sha256:de46729579b9857ffd3e741987a2f6d5e0e03219892c167c6578c0091fb511ed", size = 61788, upload-time = "2026-01-30T19:15:09.649Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/2a/2d/d4bf65e47cea8ff2c794a600c4fd1273a7902f268757c531e0ee9f18aa58/pooch-1.9.0-py3-none-any.whl", hash = "sha256:f265597baa9f760d25ceb29d0beb8186c243d6607b0f60b83ecf14078dbc703b", size = 67175, upload-time = "2026-01-30T19:15:08.36Z" },
+]
+
+[[package]]
+name = "power-electronics-mcp"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "matplotlib" },
+    { name = "mcp" },
+    { name = "mpmath" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "pandas" },
+    { name = "pyyaml" },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+
+[package.optional-dependencies]
+datasheet = [
+    { name = "pdfplumber" },
+    { name = "tables" },
+]
+field = [
+    { name = "gmsh" },
+    { name = "meshio" },
+]
+full = [
+    { name = "gmsh" },
+    { name = "kiutils" },
+    { name = "meshio" },
+    { name = "pdfplumber" },
+    { name = "pyvista" },
+    { name = "tables" },
+]
+kicad = [
+    { name = "kiutils" },
+]
+render = [
+    { name = "pyvista" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "build" },
+    { name = "gmsh" },
+    { name = "kiutils" },
+    { name = "lepy" },
+    { name = "meshio" },
+    { name = "mkdocs" },
+    { name = "mkdocs-material" },
+    { name = "pre-commit" },
+    { name = "pymdown-extensions", version = "12.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11.5'" },
+    { name = "pymdown-extensions", version = "14.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11.5'" },
+    { name = "pytest" },
+    { name = "ruff" },
+    { name = "twine" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "gmsh", marker = "extra == 'field'", specifier = ">=4.15.2" },
+    { name = "gmsh", marker = "extra == 'full'", specifier = ">=4.15.2" },
+    { name = "kiutils", marker = "extra == 'full'", specifier = ">=1.4.8" },
+    { name = "kiutils", marker = "extra == 'kicad'", specifier = ">=1.4.8" },
+    { name = "matplotlib" },
+    { name = "mcp", specifier = ">=1.2" },
+    { name = "meshio", marker = "extra == 'field'", specifier = ">=5.3.5" },
+    { name = "meshio", marker = "extra == 'full'", specifier = ">=5.3.5" },
+    { name = "mpmath" },
+    { name = "numpy" },
+    { name = "pandas" },
+    { name = "pdfplumber", marker = "extra == 'datasheet'" },
+    { name = "pdfplumber", marker = "extra == 'full'" },
+    { name = "pyvista", marker = "extra == 'full'" },
+    { name = "pyvista", marker = "extra == 'render'" },
+    { name = "pyyaml" },
+    { name = "scipy" },
+    { name = "tables", marker = "extra == 'datasheet'" },
+    { name = "tables", marker = "extra == 'full'" },
+]
+provides-extras = ["field", "kicad", "render", "datasheet", "full"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "build", specifier = ">=1.0" },
+    { name = "gmsh", specifier = ">=4.15.2" },
+    { name = "kiutils", specifier = ">=1.4.8" },
+    { name = "lepy", editable = "libs/lepy" },
+    { name = "meshio", specifier = ">=5.3.5" },
+    { name = "mkdocs", specifier = ">=1.6" },
+    { name = "mkdocs-material", specifier = ">=9.0" },
+    { name = "pre-commit", specifier = ">=4.0" },
+    { name = "pymdown-extensions", specifier = ">=10.0" },
+    { name = "pytest", specifier = ">=9.2.0" },
+    { name = "ruff", specifier = ">=0.17.6" },
+    { name = "twine", specifier = ">=5.0" },
 ]
 
 [[package]]

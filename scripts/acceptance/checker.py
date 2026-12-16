@@ -1,5 +1,5 @@
 """Acceptance checker: run the v2 scenario headless, parse the opencode NDJSON stream,
-and verify the LLM called every expected pe-design-mcp tool with in-bounds args, that
+and verify the LLM called every expected power-electronics-mcp tool with in-bounds args, that
 the tools' actual results match the known answers, and that the model reported those
 values in its final answer.
 
@@ -36,7 +36,7 @@ _POW_TOKEN_RE = re.compile(
 # Derive from the Tools methods (the @tool wrappers call t.<name>) so the
 # list can never drift again - it silently dropped new tools, hiding real
 # acceptance failures (2026-12: elmer_magnetics was called but filtered out).
-from pe_design_mcp.server import Tools as _Tools
+from power_electronics_mcp.server import Tools as _Tools
 
 TOOL_NAMES = {
     n
@@ -156,7 +156,7 @@ def _prep_fixture_files(raw: str, kb: Path) -> None:
 
     The live agent creates prep files (curve.svg, report.md, ...) with its own
     write tool; the fixture records those writes with their content. Replay
-    re-runs the pe-design-mcp tools, which need those files - so re-create any
+    re-runs the power-electronics-mcp tools, which need those files - so re-create any
     recorded write whose path a recorded tool call references, and that is not
     inside the KB. Writes only when missing; never touches the KB."""
     referenced = set()
@@ -173,7 +173,7 @@ def _prep_fixture_files(raw: str, kb: Path) -> None:
             "toolCalls", []
         ) or []
         for tc in calls:
-            if not str(tc.get("tool", "")).startswith("pe-design-mcp."):
+            if not str(tc.get("tool", "")).startswith("power-electronics-mcp."):
                 continue
             referenced.update(_walk_paths(tc.get("input", {})))
     if not referenced:
@@ -211,7 +211,7 @@ def _prep_fixture_files(raw: str, kb: Path) -> None:
 
 def _minify_fixture(raw: str) -> str:
     """Strip everything replay does not need: keep the assistant text, the
-    pe-design-mcp tool calls, and the file writes that feed a tool call (the
+    power-electronics-mcp tool calls, and the file writes that feed a tool call (the
     prep step materialises those). Drops shell commands, KB reads, embedded
     tool-catalog dumps and any other session noise, so a committed fixture
     carries no internal content."""
@@ -228,7 +228,7 @@ def _minify_fixture(raw: str) -> str:
             "toolCalls", []
         ) or []
         for tc in calls:
-            if str(tc.get("tool", "")).startswith("pe-design-mcp."):
+            if str(tc.get("tool", "")).startswith("power-electronics-mcp."):
                 referenced.update(_walk_paths(tc.get("input", {})))
     out: list[str] = []
     for line in raw.splitlines():
@@ -274,7 +274,7 @@ def _minify_fixture(raw: str) -> str:
         keep = [
             tc
             for tc in calls
-            if str(tc.get("tool", "")).startswith("pe-design-mcp.")
+            if str(tc.get("tool", "")).startswith("power-electronics-mcp.")
             and tc.get("status") == "completed"
         ]
         if keep:
@@ -294,7 +294,7 @@ def _minify_fixture(raw: str) -> str:
 def parse_stream(ndjson: str, kb: Path):
     """Return (replays, final_text). replays = list of executed call dicts with
     'result' replayed from Tools for each recorded toolCalls entry."""
-    from pe_design_mcp.server import Tools
+    from power_electronics_mcp.server import Tools
 
     tools = Tools(kb)
     calls: list[dict] = []
@@ -315,7 +315,7 @@ def parse_stream(ndjson: str, kb: Path):
         md = state.get("metadata") or {}
         for tc in md.get("metadata", {}).get("toolCalls", []):
             tool = tc.get("tool", "")
-            if not tool.startswith("pe-design-mcp."):
+            if not tool.startswith("power-electronics-mcp."):
                 continue
             name = tool.split(".", 1)[1]
             if name not in TOOL_NAMES or tc.get("status") != "completed":
@@ -499,7 +499,7 @@ def main(argv: list[str] | None = None) -> int:
 
     calls, text = parse_stream(ndjson, args.kb)
     if not calls:
-        print("FAIL: no pe-design-mcp tool calls found in the stream")
+        print("FAIL: no power-electronics-mcp tool calls found in the stream")
         return 1
     report, code = run_check(exp, calls, text)
     print("\n".join(report))

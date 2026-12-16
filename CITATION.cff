@@ -1,12 +1,12 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it."
-title: "pe-design-mcp"
+title: "power-electronics-mcp"
 # Keep in sync with pyproject.toml at release time.
 version: "0.1.0"
 date-released: # TODO: set at the first release
 license: EPL-2.0
-repository-code: "https://iisb-gitlab.iisb.fraunhofer.de/oe320/playground/pe-design-mcp"
-url: "https://iisb-gitlab.iisb.fraunhofer.de/oe320/playground/pe-design-mcp"
+repository-code: "https://github.com/FhG-IISB/power-electronics-mcp"
+url: "https://github.com/FhG-IISB/power-electronics-mcp"
 
 abstract: >
   MCP server for power-electronics design: a local LLM drives typed tools over the

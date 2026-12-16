@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from pe_design_mcp.hardening import apply_mem_limit, install_ngspice_sandbox
-from pe_design_mcp.runner import RunnerError
+from power_electronics_mcp.hardening import apply_mem_limit, install_ngspice_sandbox
+from power_electronics_mcp.runner import RunnerError
 
 
 def test_apply_mem_limit_sets_soft_limit():
@@ -39,8 +39,8 @@ def test_apply_mem_limit_preserves_finite_hard():
 
     code = (
         "import resource\n"
-        "from pe_design_mcp.hardening import apply_mem_limit\n"
-        "from pe_design_mcp.runner import RunnerError\n"
+        "from power_electronics_mcp.hardening import apply_mem_limit\n"
+        "from power_electronics_mcp.runner import RunnerError\n"
         "resource.setrlimit(resource.RLIMIT_AS, (int(4e9), int(16e9)))\n"
         "applied = apply_mem_limit(8.0)\n"
         "after = resource.getrlimit(resource.RLIMIT_AS)\n"
@@ -100,7 +100,7 @@ def test_gmsh_tools_work_in_worker_thread():
     # Regression: this failed through MCP while direct calls passed.
     import threading
 
-    from pe_design_mcp.server import Tools
+    from power_electronics_mcp.server import Tools
 
     t = Tools(
         os.environ.get("LEPY_KB", str(Path(__file__).resolve().parents[1] / "data"))

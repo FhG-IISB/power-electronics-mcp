@@ -1,6 +1,6 @@
 
 """Promote a raw live-run NDJSON stream to a committed fixture: minify (keep only
-assistant text + pe-design-mcp calls + feeding writes), redact the user home
+assistant text + power-electronics-mcp calls + feeding writes), redact the user home
 path, write to the fixture path. Usage: promote_fixture.py <raw.ndjson> <out.ndjson>
 """
 import re

@@ -1,4 +1,4 @@
-"""pe-design-mcp MCP server CLI: pe-design-mcp --kb <dir> (stdio transport)."""
+"""power-electronics-mcp MCP server CLI: power-electronics-mcp --kb <dir> (stdio transport)."""
 
 from __future__ import annotations
 
@@ -6,9 +6,9 @@ import argparse
 import os
 from pathlib import Path
 
-from pe_design_mcp.audit import AuditLog
-from pe_design_mcp.hardening import apply_mem_limit
-from pe_design_mcp.server import serve
+from power_electronics_mcp.audit import AuditLog
+from power_electronics_mcp.hardening import apply_mem_limit
+from power_electronics_mcp.server import serve
 
 
 def _bundled_data() -> Path:
@@ -20,7 +20,7 @@ def _bundled_data() -> Path:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        prog="pe-design-mcp",
+        prog="power-electronics-mcp",
         description="MCP server for power-electronics design: typed tools over the verified lepy library (no shell, no arbitrary code)",
     )
     ap.add_argument(

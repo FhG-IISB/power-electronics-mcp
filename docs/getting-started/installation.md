@@ -3,18 +3,18 @@
 ## From PyPI
 
 ```bash
-pip install pe-design-mcp
+pip install power-electronics-mcp
 ```
 
 The core install brings the MCP server, the lepy library and the seed knowledge base
 (materials, cores, devices). Optional capability lives in extras - install what you need:
 
 ```bash
-pip install pe-design-mcp[full]      # everything Python-side
-pip install pe-design-mcp[field]     # elmer FEM meshing (gmsh, meshio)
-pip install pe-design-mcp[kicad]     # KiCad board generation (kiutils)
-pip install pe-design-mcp[render]    # 3D field renders in demo.html (pyvista)
-pip install pe-design-mcp[datasheet] # PDF datasheet digitising (pdfplumber, tables)
+pip install power-electronics-mcp[full]      # everything Python-side
+pip install power-electronics-mcp[field]     # elmer FEM meshing (gmsh, meshio)
+pip install power-electronics-mcp[kicad]     # KiCad board generation (kiutils)
+pip install power-electronics-mcp[render]    # 3D field renders in demo.html (pyvista)
+pip install power-electronics-mcp[datasheet] # PDF datasheet digitising (pdfplumber, tables)
 ```
 
 A tool that needs a missing extra returns `ok: false` with a message naming the extra -
@@ -37,7 +37,7 @@ degrades with a clear error.
 ## Development checkout
 
 ```bash
-git clone <this repo> && cd pe-design-mcp
+git clone <this repo> && cd power-electronics-mcp
 uv sync                     # or: python -m venv .venv && .venv/bin/pip install -e ".[dev]"
 source .venv/bin/activate
 .venv/bin/python scripts/check_env.py

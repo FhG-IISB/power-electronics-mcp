@@ -8,6 +8,6 @@ site/
 *.egg-info/
 scripts/acceptance/runs/latest.ndjson
 scripts/demo/runs/latest.ndjson
-src/pe_design_mcp/sandbox/
+src/power_electronics_mcp/sandbox/
 .elmer.lock
 opencode.json

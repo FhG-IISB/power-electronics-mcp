@@ -1,12 +1,12 @@
-# pe-design-mcp demo — VERIFY scenario (3 kW DAB)
+# power-electronics-mcp demo — VERIFY scenario (3 kW DAB)
 
 Verify the 3 kW DAB converter design (400/400 V, n = 1, L_sigma = 30 uH,
 100 kHz, SiC IMT65R020M2H, PQ40/40 N97) with field solvers, SPICE, layout
-checks and the delivery tools. Use the pe-design-mcp tools for every value.
+checks and the delivery tools. Use the power-electronics-mcp tools for every value.
 Never invent numbers; if a tool fails, say so. Report each answer with units.
 Write any output files under a scratch dir (e.g. $HOME/tmp; kept only while
 the run lasts). Use the shell ONLY for a step that explicitly says so; every
-other value and file comes from a pe-design-mcp tool.
+other value and file comes from a power-electronics-mcp tool.
 
 ## Phase A — field solvers and parasitics
 1. `elmer_magnetics` axisym for core "pq40_40_tdk", mu_r 1500, the DESIGNED
@@ -62,7 +62,7 @@ other value and file comes from a pe-design-mcp tool.
 11. `datasheet_curves` on the COMMITTED demo asset at
     <repo>/scripts/demo/assets/curve.svg (a small stroke plot: a path element
     `<path d="M10,200 L100,110 L190,20" fill="none" stroke="black"
-    stroke-width="2"/>` in a 200x220 viewBox; <repo> = the pe-design-mcp
+    stroke-width="2"/>` in a 200x220 viewBox; <repo> = the power-electronics-mcp
     checkout root, resolve its absolute path from your cwd). Do NOT create
     your own SVG and do NOT use the shell for this step. Report the digitised
     stroke points (expect three points).

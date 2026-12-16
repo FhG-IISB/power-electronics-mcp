@@ -1,13 +1,13 @@
-# pe-design-mcp demo — DESIGN scenario (3 kW DAB)
+# power-electronics-mcp demo — DESIGN scenario (3 kW DAB)
 
 Design the power stage and thermal system of a 3 kW isolated DAB converter:
 primary/secondary 400/400 V, n = 1, L_sigma = 30 uH, f = 100 kHz, SiC devices
-IMT65R020M2H, core PQ40/40 in N97. Use the pe-design-mcp tools for every value.
+IMT65R020M2H, core PQ40/40 in N97. Use the power-electronics-mcp tools for every value.
 Never invent numbers; if a tool fails, say so. Report each answer with units.
 
 RULES: every reported number must carry its unit INLINE with the value (e.g.
 "42.3 kW/m3" or "42312 W/m3") - a unit only in a table header does not count.
-Work through the phases in order. Use `execute` with the pe-design-mcp MCP
+Work through the phases in order. Use `execute` with the power-electronics-mcp MCP
 tools. Write any output files under a scratch dir (e.g. $HOME/tmp; kept only
 while the run lasts).
 

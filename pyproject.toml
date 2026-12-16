@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "pe-design-mcp"
+name = "power-electronics-mcp"
 version = "0.1.0"
 description = "MCP server for power-electronics design: typed tools over the verified lepy library (no shell, no arbitrary code)"
 readme = "README.md"
@@ -28,7 +28,7 @@ classifiers = [
 ]
 # Lean core: everything import-time needs. Heavy/optional capability goes into an
 # extra below and is imported lazily, inside try/except, with an error that names the
-# extra (`pip install pe-design-mcp[extra]`) - the house pattern.
+# extra (`pip install power-electronics-mcp[extra]`) - the house pattern.
 dependencies = [
     "mcp>=1.2",
     "numpy",
@@ -54,21 +54,22 @@ full = [
 ]
 
 [project.scripts]
-pe-design-mcp = "pe_design_mcp.cli:main"
+power-electronics-mcp = "power_electronics_mcp.cli:main"
 
 [project.urls]
-Homepage = "https://iisb-gitlab.iisb.fraunhofer.de/oe320/playground/pe-design-mcp"
-Source = "https://iisb-gitlab.iisb.fraunhofer.de/oe320/playground/pe-design-mcp"
-Issues = "https://iisb-gitlab.iisb.fraunhofer.de/oe320/playground/pe-design-mcp/-/issues"
+Homepage = "https://github.com/FhG-IISB/power-electronics-mcp"
+Source = "https://github.com/FhG-IISB/power-electronics-mcp"
+Issues = "https://github.com/FhG-IISB/power-electronics-mcp/issues"
+Changelog = "https://github.com/FhG-IISB/power-electronics-mcp/blob/main/CHANGELOG.md"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/pe_design_mcp", "libs/lepy/src/lepy"]
+packages = ["src/power_electronics_mcp", "libs/lepy/src/lepy"]
 
 [tool.uv.sources]
 lepy = { path = "libs/lepy", editable = true }
 
 [tool.hatch.build.targets.wheel.force-include]
-"data" = "pe_design_mcp/data"
+"data" = "power_electronics_mcp/data"
 
 [dependency-groups]
 dev = [

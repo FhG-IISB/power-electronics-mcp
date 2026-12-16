@@ -1,4 +1,4 @@
-"""Known-answer tests for the pe-design-mcp tools against verified archive values.
+"""Known-answer tests for the power-electronics-mcp tools against verified archive values.
 
 References: 2026-12_pilot-le-mcp (core loss N97/3C97), 2026-11_pilot-le-check + dab-modulation
 (cycle_vec), the plate-fin heatsink model, the ngspice DAB reference.
@@ -16,8 +16,8 @@ import numpy as np
 import pytest
 from scipy import stats
 
-from pe_design_mcp.runner import RunnerError
-from pe_design_mcp.server import Tools
+from power_electronics_mcp.runner import RunnerError
+from power_electronics_mcp.server import Tools
 
 KB = Path(os.environ.get("LEPY_KB", Path(__file__).resolve().parents[1] / "data"))
 T = Tools(KB)
@@ -1473,7 +1473,7 @@ def test_mcp_transport_registers_and_calls_new_tools():
     # the direct Tools calls the other tests exercise.
     import asyncio
 
-    from pe_design_mcp.server import build_server
+    from power_electronics_mcp.server import build_server
 
     async def run():
         srv = build_server(KB)
@@ -4121,7 +4121,7 @@ def test_gatedrive_design_mcp_schema_exposes_flat_params():
     import json
     import subprocess
 
-    cmd = [sys.executable, "-m", "pe_design_mcp.cli", "--kb", str(KB)]
+    cmd = [sys.executable, "-m", "power_electronics_mcp.cli", "--kb", str(KB)]
     p = subprocess.Popen(
         cmd,
         stdin=subprocess.PIPE,
@@ -4626,7 +4626,7 @@ def _run_blocked(code: str, tmp_path) -> subprocess.CompletedProcess:
 
 def test_core_install_surface_import_blocked(tmp_path):
     code = (
-        "from pe_design_mcp.server import Tools\n"
+        "from power_electronics_mcp.server import Tools\n"
         "T = Tools('data')\n"
         "assert T.material_lookup('n97')['material'] == 'N97'\n"
         "r = T.transformer_design('pq40_40_tdk', 400.0, 100e3, 0.1, l_sigma_uh=30.0)\n"
@@ -4643,8 +4643,8 @@ def test_core_install_surface_import_blocked(tmp_path):
 def test_tool_missing_extra_names_the_extra(tmp_path):
     code = (
         "import tempfile\n"
-        "from pe_design_mcp.server import Tools\n"
-        "from pe_design_mcp.runner import RunnerError\n"
+        "from power_electronics_mcp.server import Tools\n"
+        "from power_electronics_mcp.runner import RunnerError\n"
         "T = Tools('data')\n"
         "try:\n"
         "    T.kicad_planar_winding(tempfile.mkdtemp(), 4, 1.0, 0.5, 5.0, 20.0)\n"

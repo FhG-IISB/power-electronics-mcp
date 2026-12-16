@@ -1,6 +1,6 @@
 NOTICE
 
-pe-design-mcp bundles two kinds of third-party content:
+power-electronics-mcp bundles two kinds of third-party content:
 
 1. libs/lepy
    The lepy library in this repository is the canonical source (derived from

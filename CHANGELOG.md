@@ -9,7 +9,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- MCP server (`pe-design-mcp`) with typed tools over the verified lepy library: core
+- MCP server (`power-electronics-mcp`) with typed tools over the verified lepy library: core
   loss (sine / trapezoid / DC-bias / iGSE), transformer design (turns, L_m, MLT),
   winding loss (litz / foil / partial-L), DAB power stage (phase solve, operating
   point, modulation), efficiency closure + heat-sink sizing, ZVS and switch loss,

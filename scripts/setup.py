@@ -47,9 +47,9 @@ def main(argv: list[str] | None = None) -> int:
         "$schema": "https://opencode.ai/config.json",
         "mcp": {
             "servers": {
-                "pe-design-mcp": {
+                "power-electronics-mcp": {
                     "type": "local",
-                    "command": [python, "-m", "pe_design_mcp.cli", "--kb", kb],
+                    "command": [python, "-m", "power_electronics_mcp.cli", "--kb", kb],
                     "environment": {},
                 }
             }
@@ -65,7 +65,7 @@ def main(argv: list[str] | None = None) -> int:
             cfg["model"] = model
     elmer = _elmer_prefix()
     if elmer:
-        cfg["mcp"]["servers"]["pe-design-mcp"]["environment"]["LEPY_ELMER_PREFIX"] = (
+        cfg["mcp"]["servers"]["power-electronics-mcp"]["environment"]["LEPY_ELMER_PREFIX"] = (
             elmer
         )
     else:

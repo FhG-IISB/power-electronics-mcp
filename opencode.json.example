@@ -2,12 +2,12 @@
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
     "servers": {
-      "pe-design-mcp": {
+      "power-electronics-mcp": {
         "type": "local",
         "command": [
           "<repo>/.venv/bin/python",
           "-m",
-          "pe_design_mcp.cli",
+          "power_electronics_mcp.cli",
           "--kb",
           "<repo>/data"
         ],

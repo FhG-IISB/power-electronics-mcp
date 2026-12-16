@@ -1,11 +1,11 @@
-# pe-design-mcp
+# power-electronics-mcp
 
 MCP server for power-electronics design with a local LLM: **typed tools over the
 [lepy](libs/lepy/) library**. No shell, no arbitrary code — the trust boundary is the
 tool definitions.
 
 ```bash
-pip install pe-design-mcp          # core; heavy capability in extras: pe-design-mcp[full]
+pip install power-electronics-mcp          # core; heavy capability in extras: power-electronics-mcp[full]
 ```
 
 The wheel bundles the lepy library and the seed knowledge base, so a plain install is
@@ -32,7 +32,7 @@ tools degrade with a clear error when missing.
 uv sync --dev                # or: python scripts/setup.py (syncs + writes opencode.json)
 python scripts/setup.py --no-sync
 python scripts/check_env.py  # probes elmer/ngspice/kicad-cli/fasthenry/fastcap/gmsh
-opencode                     # the pe-design-mcp server is wired up in opencode.json
+opencode                     # the power-electronics-mcp server is wired up in opencode.json
 ```
 
 `setup.py` writes `opencode.json` (gitignored; template in `opencode.json.example`) with
@@ -42,7 +42,7 @@ Elmer prefix if an install is found.
 Start the server standalone with:
 
 ```bash
-.venv/bin/python -m pe_design_mcp.cli --kb data      # stdio MCP server
+.venv/bin/python -m power_electronics_mcp.cli --kb data      # stdio MCP server
 ```
 
 The knowledge base resolves from `--kb`, else `$LEPY_KB`, else the bundled `data/`.
@@ -50,7 +50,7 @@ The knowledge base resolves from `--kb`, else `$LEPY_KB`, else the bundled `data
 ## Layout
 
 ```
-src/pe_design_mcp/     the MCP server (tools, runner, audit, hardening)
+src/power_electronics_mcp/     the MCP server (tools, runner, audit, hardening)
 libs/lepy/             the lepy library (canonical source in this repository)
 data/                  seed knowledge base (rebuild with scripts/package_data.py)
 scripts/setup.py       venv sync + opencode.json generation

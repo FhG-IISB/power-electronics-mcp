@@ -1,6 +1,6 @@
-# pe-design-mcp demo — run the full toolset end to end
+# power-electronics-mcp demo — run the full toolset end to end
 
-One demo scenario (**`demo.md`**) exercises the 43 pe-design-mcp tools in a
+One demo scenario (**`demo.md`**) exercises the 43 power-electronics-mcp tools in a
 coherent 3 kW DAB converter design (400/400 V, n=1, L_sigma 30 uH, 100 kHz,
 SiC IMT65R020M2H, PQ40/40 N97), in two parts:
 
@@ -21,13 +21,13 @@ SiC IMT65R020M2H, PQ40/40 N97), in two parts:
 The two halves also exist separately as **`design.md`** and **`verify.md`** —
 they are the source of the recorded fixtures (see Replayable below).
 
-The demo runs through **opencode with only the typed pe-design-mcp MCP tools**
+The demo runs through **opencode with only the typed power-electronics-mcp MCP tools**
 (no arbitrary shell).
 
 ## Interactive (recommended for a first look)
 
 ```bash
-cd ~/projects/active/pe-design-mcp
+cd ~/projects/active/power-electronics-mcp
 opencode
 ```
 
