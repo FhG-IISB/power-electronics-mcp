@@ -15,8 +15,7 @@ REPO = Path(__file__).resolve().parents[1]
 def _elmer_prefix() -> str | None:
     candidates = [
         os.environ.get("LEPY_ELMER_PREFIX"),
-        str(Path.home() / "opt/elmer-mumps"),
-        "/opt/elmer-mumps",
+        str(Path.home() / "opt" / "elmer-mumps"),
     ]
     for c in candidates:
         if c and (Path(c) / "bin" / "ElmerSolver").is_file():
@@ -61,11 +60,23 @@ def main(argv: list[str] | None = None) -> int:
                 "permissions": [
                     {"action": "shell", "resource": "*", "effect": "deny"},
                     {"action": "*", "resource": "*", "effect": "deny"},
-                    {"action": "power-electronics-mcp_*", "resource": "*", "effect": "allow"},
-                    {"action": "read", "resource": "scripts/demo/**", "effect": "allow"},
+                    {
+                        "action": "power-electronics-mcp_*",
+                        "resource": "*",
+                        "effect": "allow",
+                    },
+                    {
+                        "action": "read",
+                        "resource": "scripts/demo/**",
+                        "effect": "allow",
+                    },
                     {"action": "read", "resource": "docs/**", "effect": "allow"},
                     {"action": "read", "resource": "data/**", "effect": "allow"},
-                    {"action": "glob", "resource": "scripts/demo/**", "effect": "allow"},
+                    {
+                        "action": "glob",
+                        "resource": "scripts/demo/**",
+                        "effect": "allow",
+                    },
                     {"action": "glob", "resource": "docs/**", "effect": "allow"},
                     {"action": "glob", "resource": "data/**", "effect": "allow"},
                     {"action": "external_directory", "resource": "*", "effect": "deny"},

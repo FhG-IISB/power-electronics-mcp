@@ -4,11 +4,24 @@ from __future__ import annotations
 
 import os
 import shlex
+import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
 MAX_OUTPUT = 200_000
+
+
+def _resolve_bin(name: str, prefix_env: str | None) -> str | None:
+    """Locate an external solver binary: $<prefix_env>/bin/<name> then $<prefix_env>/<name>
+    when the env var is set, otherwise search PATH. Returns the path or None."""
+    base = os.environ.get(prefix_env) if prefix_env else None
+    if base:
+        base_p = Path(base)
+        for cand in (base_p / "bin" / name, base_p / name):
+            if cand.is_file():
+                return str(cand)
+    return shutil.which(name)
 
 
 class RunnerError(RuntimeError):

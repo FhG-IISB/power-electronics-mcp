@@ -7,10 +7,9 @@ import shutil
 import warnings
 from pathlib import Path
 
-from power_electronics_mcp.runner import RunnerError
+from power_electronics_mcp.runner import RunnerError, _resolve_bin
 
 SANDBOX_ENV = "PE_DESIGN_MCP_SANDBOX"
-NGSPICE = "/opt/ngspice47/bin/ngspice"
 
 
 def apply_mem_limit(gb: float | None) -> float | None:
@@ -55,13 +54,21 @@ def install_ngspice_sandbox(prefix: Path) -> bool:
             stacklevel=2,
         )
         return False
+    ngspice = _resolve_bin("ngspice", "LEPY_NGSPICE_PREFIX")
+    if ngspice is None:
+        warnings.warn(
+            "PE_DESIGN_MCP_SANDBOX=1 but ngspice is not installed (set LEPY_NGSPICE_PREFIX "
+            "or put ngspice on PATH) - running ngspice unsandboxed",
+            stacklevel=2,
+        )
+        return False
     prefix.mkdir(parents=True, exist_ok=True)
     shim = prefix / "ngspice"
     shim.write_text(
         "#!/bin/sh\n"
         "d=$(pwd)\n"
         f'exec bwrap --ro-bind / / --tmpfs /tmp --bind "$d" "$d" '
-        f'--dev /dev --proc /proc --chdir "$d" {NGSPICE} "$@"\n',
+        f'--dev /dev --proc /proc --chdir "$d" {ngspice} "$@"\n',
         encoding="utf-8",
     )
     shim.chmod(0o755)

@@ -16,7 +16,7 @@ import numpy as np
 
 from power_electronics_mcp.audit import AuditLog
 from power_electronics_mcp.hardening import install_ngspice_sandbox
-from power_electronics_mcp.runner import RunnerError
+from power_electronics_mcp.runner import RunnerError, _resolve_bin
 
 
 def _require_out_dir(out_dir: str, kb: Path) -> Path:
@@ -54,20 +54,6 @@ def _safe_dest(out_dir: Path, name: str) -> Path:
 
 def _np(v):
     return None if v is None else float(np.ravel(v)[0])
-
-
-def _resolve_bin(name: str, prefix_env: str | None) -> str | None:
-    """Locate an external solver binary: $<prefix_env>/bin/<name> then $<prefix_env>/<name>
-    when the env var is set, otherwise search PATH. Returns the path or None."""
-    import shutil as _shutil
-
-    base = os.environ.get(prefix_env) if prefix_env else None
-    if base:
-        base_p = Path(base)
-        for cand in (base_p / "bin" / name, base_p / name):
-            if cand.is_file():
-                return str(cand)
-    return _shutil.which(name)
 
 
 _EXTRA_FOR_MODULE = {
@@ -3125,14 +3111,15 @@ class Tools:
                 _num(d.get("eps_other"), "eps_other"),
                 tuple(float(x) for x in ref),
             )
-        if _resolve_bin("fastcap", "LEPY_FASTCAP_PREFIX") is None:
+        fastcap = _resolve_bin("fastcap", "LEPY_FASTCAP_PREFIX")
+        if fastcap is None:
             return {
                 "ok": False,
                 "error": "fastcap binary not found (set LEPY_FASTCAP_PREFIX or put fastcap on PATH; build per kb/tools/fastcap/build.sh)",
             }
         with _tempfile.TemporaryDirectory() as td:
             try:
-                C = p.run(Path(td), exe="fastcap", order=order, tol=tol, timeout=300)
+                C = p.run(Path(td), exe=fastcap, order=order, tol=tol, timeout=300)
             except (RuntimeError, OSError) as e:
                 return {"ok": False, "error": f"fastcap failed: {e}"}
         return {
@@ -3226,14 +3213,15 @@ class Tools:
                 if n not in seen_nodes:
                     raise RunnerError(f"port {p!r}: node {n!r} not defined in nodes")
             m.port(a, b)
-        if _resolve_bin("fasthenry", "LEPY_FASTHENRY_PREFIX") is None:
+        fasthenry = _resolve_bin("fasthenry", "LEPY_FASTHENRY_PREFIX")
+        if fasthenry is None:
             return {
                 "ok": False,
                 "error": "fasthenry binary not found (set LEPY_FASTHENRY_PREFIX or put fasthenry on PATH; build per kb/tools/fasthenry/card.md)",
             }
         with _tempfile.TemporaryDirectory() as td:
             try:
-                fz, Z = m.run(Path(td), fs.tolist(), exe="fasthenry", timeout=timeout_s)
+                fz, Z = m.run(Path(td), fs.tolist(), exe=fasthenry, timeout=timeout_s)
             except (RuntimeError, OSError) as e:
                 return {"ok": False, "error": f"fasthenry failed: {e}"}
         from lepy.layout.fasthenry import rl

@@ -4710,3 +4710,41 @@ def test_resolve_bin_prefix_override(tmp_path, monkeypatch):
     assert _resolve_bin("fastcap", "LEPY_FASTCAP_PREFIX") == (
         shutil.which("fastcap") or None
     )
+
+
+def test_install_ngspice_sandbox_resolves_ngspice(tmp_path, monkeypatch):
+    from power_electronics_mcp.hardening import install_ngspice_sandbox
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake = bin_dir / "ngspice"
+    fake.write_text("#!/bin/sh\n")
+    fake.chmod(0o755)
+    monkeypatch.setenv("PE_DESIGN_MCP_SANDBOX", "1")
+    monkeypatch.setenv("LEPY_NGSPICE_PREFIX", str(tmp_path))
+    monkeypatch.setenv("PATH", str(bin_dir))
+    monkeypatch.setattr(
+        shutil,
+        "which",
+        lambda name: str(bin_dir / "bwrap") if name == "bwrap" else None,
+    )
+    shim_dir = tmp_path / "shims"
+    assert install_ngspice_sandbox(shim_dir) is True
+    shim = (shim_dir / "ngspice").read_text()
+    assert str(fake) in shim
+    assert "/opt/ngspice47" not in shim
+    assert str(shim_dir) in os.environ["PATH"]
+
+
+def test_install_ngspice_sandbox_warns_without_ngspice(tmp_path, monkeypatch):
+    from power_electronics_mcp.hardening import install_ngspice_sandbox
+
+    monkeypatch.setenv("PE_DESIGN_MCP_SANDBOX", "1")
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setattr(
+        shutil,
+        "which",
+        lambda name: str(tmp_path / "bwrap") if name == "bwrap" else None,
+    )
+    with pytest.warns(UserWarning, match="ngspice"):
+        assert install_ngspice_sandbox(tmp_path / "shims") is False
