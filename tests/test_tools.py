@@ -3263,6 +3263,10 @@ def test_heatsink_sizing_free_convection_higher():
     assert r_n["T_base_C"] > r_f["T_base_C"]
 
 
+@pytest.mark.skipif(
+    shutil.which("ngspice") is None,
+    reason="ngspice not on PATH",
+)
 def test_ngspice_dab_sps():
     r = T.ngspice_dab_sps(400.0, 400.0, 2000.0, 100e3, 30.0)
     assert r.get("ok") == 1.0
@@ -3369,6 +3373,10 @@ def test_rac_ladder_rejects_degenerate():
         )
 
 
+@pytest.mark.skipif(
+    shutil.which("ngspice") is None,
+    reason="ngspice not on PATH",
+)
 def test_ngspice_dab_sps_default_still_ideal():
     r = T.ngspice_dab_sps(400.0, 400.0, 2000.0, 100e3, 30.0)
     assert r.get("ok") == 1.0
@@ -3377,6 +3385,10 @@ def test_ngspice_dab_sps_default_still_ideal():
     assert r["P_wdg"] < 1.0  # ideal secondary + ideal primary: no winding loss
 
 
+@pytest.mark.skipif(
+    shutil.which("ngspice") is None,
+    reason="ngspice not on PATH",
+)
 def test_ngspice_dab_sps_with_rac_ladder():
     f = np.logspace(3, 6, 13)
     r_ref = 1e-3 * (1 + 10.6 * (f / 150e3) ** 2)  # litz: R_ac/R_DC = 11.6 at 150 kHz
@@ -3815,6 +3827,10 @@ def test_fastcap_capacitance_degrades_without_binary():
     shutil.which("fasthenry") is None,
     reason="fasthenry binary not built (see kb/tools/fasthenry/card.md)",
 )
+@pytest.mark.skipif(
+    shutil.which("fasthenry") is None,
+    reason="fasthenry binary not on PATH",
+)
 def test_fasthenry_parasitics_straight_bar(tmp_path):
     # 10 mm copper bar, 1x1 mm cross-section: R must track the DC resistance
     # (L/(sigma*A)); L ~ 5-8 nH for the thin bar (independent: Grover-class estimate).
@@ -3866,14 +3882,26 @@ def test_fasthenry_parasitics_degrades_without_binary():
         5.8e7,
         [1e3],
         [{"n1": "a", "n2": "b", "w_m": 1e-3, "h_m": 1e-3}],
-        [{"n1": "a", "n2": "b"}],
+        [
+            {"name": "a", "x": 0.0, "y": 0.0, "z": 0.0},
+            {"name": "b", "x": 1e-3, "y": 0.0, "z": 0.0},
+        ],
     )
     assert r["ok"] is False
     assert "fasthenry" in r["error"].lower()
 
+
+@pytest.mark.skipif(
+    shutil.which("ElmerSolver") is None and not os.environ.get("LEPY_ELMER_PREFIX"),
+    reason="ElmerFEM not available (set LEPY_ELMER_PREFIX or put ElmerSolver on PATH)",
+)
+@pytest.mark.skipif(
+    not os.environ.get("PE_MCP_SLOW"),
+    reason="3D solve takes ~3 min; set PE_MCP_SLOW=1 to run",
+)
+def test_elmer_revolve_8turn_matches_potcore_chain():
     # 3D PQ40/40 revolve at the recipe's verified settings (fine 3, nphi 30):
     # the 8-turn winding energy must match the potcore chain magnitude (L ~ 4 uH).
-    # Slow (~150 s) - the axisym linearity test is the fast default gate.
     conductors = [
         {"winding": "p", "shape": "disk", "r": r, "z": 0.0, "radius": 0.2e-3}
         for r in (10e-3, 11e-3, 12e-3, 13e-3, 14e-3, 15e-3, 16e-3, 17e-3)
@@ -4370,6 +4398,10 @@ def test_design_html_writes_self_contained(tmp_path):
     assert len(list(out.glob("*.html"))) == 1
 
 
+@pytest.mark.skipif(
+    shutil.which("kicad-cli") is None,
+    reason="kicad-cli not on PATH",
+)
 def test_design_html_pcb_render(tmp_path):
     from kiutils.board import Board
 

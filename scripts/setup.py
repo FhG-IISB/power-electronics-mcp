@@ -65,9 +65,9 @@ def main(argv: list[str] | None = None) -> int:
             cfg["model"] = model
     elmer = _elmer_prefix()
     if elmer:
-        cfg["mcp"]["servers"]["power-electronics-mcp"]["environment"]["LEPY_ELMER_PREFIX"] = (
-            elmer
-        )
+        cfg["mcp"]["servers"]["power-electronics-mcp"]["environment"][
+            "LEPY_ELMER_PREFIX"
+        ] = elmer
     else:
         print("warning: Elmer not found - elmer_* tools will report a clear error")
     (REPO / "opencode.json").write_text(

@@ -1,7 +1,6 @@
 stages:
   - quality
   - test
-  - release
 
 .install:
   before_script:
@@ -18,28 +17,10 @@ quality:
 
 tests:
   stage: test
-  image: python:3.12
+  image: python:${PYTHON_VERSION}
   extends: .install
-  script:
-    - pytest tests/ -q
   parallel:
     matrix:
-      - PY: ["3.11", "3.12", "3.13"]
-
-release:
-  stage: release
-  image: python:3.12
-  rules:
-    - if: $CI_COMMIT_TAG =~ /^v.*$/
-  id_tokens:
-    PYPI_ID_TOKEN:
-      aud: pypi
+      - PYTHON_VERSION: ["3.11", "3.12", "3.13"]
   script:
-    - pip install build twine
-    - python -c "import tomllib; v = tomllib.load(open('pyproject.toml', 'rb'))['project']['version']; tag = '$CI_COMMIT_TAG'.lstrip('v'); assert v == tag, f'tag {tag} != version {v}'"
-    - python -m build
-    - twine check dist/*
-    - twine upload --non-interactive dist/*
-  variables:
-    TWINE_USERNAME: __token__
-    TWINE_PASSWORD: $PYPI_ID_TOKEN
+    - pytest tests/ -q

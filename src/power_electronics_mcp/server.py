@@ -3054,11 +3054,6 @@ class Tools:
             raise RunnerError("order must be >= 1")
         if tol <= 0:
             raise RunnerError("tol must be > 0")
-        if _shutil.which("fastcap") is None:
-            return {
-                "ok": False,
-                "error": "fastcap binary not on PATH (build per kb/tools/fastcap/build.sh)",
-            }
         names = []
         p = Problem()
         for c in conductors:
@@ -3119,6 +3114,11 @@ class Tools:
                 _num(d.get("eps_other"), "eps_other"),
                 tuple(float(x) for x in ref),
             )
+        if _shutil.which("fastcap") is None:
+            return {
+                "ok": False,
+                "error": "fastcap binary not on PATH (build per kb/tools/fastcap/build.sh)",
+            }
         with _tempfile.TemporaryDirectory() as td:
             try:
                 C = p.run(Path(td), exe="fastcap", order=order, tol=tol, timeout=300)
@@ -3175,11 +3175,6 @@ class Tools:
         fs = np.array([_num(f, "freq_hz") for f in freqs_hz], float)
         if np.any(fs <= 0):
             raise RunnerError("freqs_hz must all be > 0")
-        if _shutil.which("fasthenry") is None:
-            return {
-                "ok": False,
-                "error": "fasthenry binary not on PATH (build per kb/tools/fasthenry/card.md)",
-            }
         m = Model(sigma=float(sigma))
         seen_nodes: set[str] = set()
         if nodes:
@@ -3221,6 +3216,11 @@ class Tools:
                 if n not in seen_nodes:
                     raise RunnerError(f"port {p!r}: node {n!r} not defined in nodes")
             m.port(a, b)
+        if _shutil.which("fasthenry") is None:
+            return {
+                "ok": False,
+                "error": "fasthenry binary not on PATH (build per kb/tools/fasthenry/card.md)",
+            }
         with _tempfile.TemporaryDirectory() as td:
             try:
                 fz, Z = m.run(Path(td), fs.tolist(), exe="fasthenry", timeout=timeout_s)

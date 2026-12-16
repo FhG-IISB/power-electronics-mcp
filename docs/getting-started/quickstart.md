@@ -39,7 +39,9 @@ Every tool is a typed MCP tool, but the underlying `Tools` class is importable t
 ```python
 from power_electronics_mcp.server import Tools
 
-t = Tools("data")   # or the bundled data path from power_electronics_mcp.cli._bundled_data()
+t = Tools(
+    "data"
+)  # or the bundled data path from power_electronics_mcp.cli._bundled_data()
 print(t.magnetics_cores("pq40_40_tdk", 100e3, 0.1))
 print(t.transformer_design("pq40_40_tdk", 400.0, 100e3, 0.1, l_sigma_uh=30.0))
 ```

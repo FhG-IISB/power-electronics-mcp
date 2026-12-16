@@ -29,9 +29,7 @@ _SCI_RE = re.compile(
     r"(-?\d[\d,]*(?:\.\d+)?)\s*[×x·]\s*10\s*(?:[eE]\s*)?([+-]?[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+|[+-]?\d+)"
 )
 _SUP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺", "0123456789-+")
-_POW_TOKEN_RE = re.compile(
-    r"[×x·]\s*10\s*([⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+|[+-]?\d+)"
-)
+_POW_TOKEN_RE = re.compile(r"[×x·]\s*10\s*([⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+|[+-]?\d+)")
 
 # Derive from the Tools methods (the @tool wrappers call t.<name>) so the
 # list can never drift again - it silently dropped new tools, hiding real
