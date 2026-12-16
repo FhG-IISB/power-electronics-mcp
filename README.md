@@ -65,13 +65,14 @@ scripts/demo/          the demo scenario (demo.md) + expectations + fixtures
 
 - Every tool is a **fixed lepy entry point** with validated data parameters only. There
   is no script-path, command-string or freeform-code parameter anywhere.
-- The agent cannot execute arbitrary Python and has no shell access; the only subprocess
-  (ngspice, via `ngspice_dab_sps`) runs a verified recipe with a fixed argv list in a
-  private temp dir with a timeout.
-- **Write boundary:** five tools (`kicad_planar_winding`, `viz_report`, `design_report`,
-  `viz_publish`, `elmer_magnetics`) write files, but ONLY into a caller-supplied
-  `out_dir` that is absolute and outside the knowledge base (refused otherwise). Nothing
-  else writes anywhere.
+- The agent cannot execute arbitrary Python and has no shell access. External solvers
+  run via subprocess with fixed argv lists, timeouts and write-gated temp dirs: ngspice
+  (a verified recipe), kicad-cli (DRC + PCB render), elmer (ElmerSolver), fasthenry and
+  fastcap.
+- **Write boundary:** seven tools (`kicad_planar_winding`, `viz_report`, `design_report`,
+  `design_html`, `dab_l1_table`, `viz_publish`, `elmer_magnetics`) write files, but ONLY
+  into a caller-supplied `out_dir` that is absolute and outside the knowledge base
+  (refused otherwise). Nothing else writes anywhere.
 - **Hardening knobs (all off by default):** `--audit-log` / `PE_DESIGN_MCP_AUDIT`
   (one JSON line per tool call), `--mem-limit` / `PE_DESIGN_MCP_MEM_LIMIT` (soft
   `RLIMIT_AS`, inherited by the ngspice child), `PE_DESIGN_MCP_SANDBOX=1` (ngspice under
@@ -82,13 +83,14 @@ scripts/demo/          the demo scenario (demo.md) + expectations + fixtures
 
 The tools degrade honestly (clear `ok: false` + reason) when a solver is missing:
 
-| Solver | Used by | Install hint |
+| Solver | Used by | How the tool finds it |
 |---|---|---|
-| Elmer FEM | `elmer_magnetics`, `elmer_thermal`, `viz_publish` | set `LEPY_ELMER_PREFIX` to an elmer-mumps install |
-| ngspice | `ngspice_dab_sps` | on `PATH` (or `/opt/ngspice47/bin`) |
-| kicad-cli | `kicad_planar_winding` | on `PATH` (or `~/bin/kicad-cli`) |
-| fasthenry2 / fastcap2 | parasitics tools | on `PATH` |
-| gmsh | elmer mesh | pip dependency |
+| Elmer FEM (ElmerSolver) | `elmer_magnetics`, `elmer_thermal`, `viz_publish`, field render | `LEPY_ELMER_PREFIX` or `PATH` |
+| ngspice | `ngspice_dab_sps` | `LEPY_NGSPICE_PREFIX` or `PATH` |
+| kicad-cli | `kicad_planar_winding` DRC + PCB render | `LEPY_KICAD_CLI_PREFIX` or `PATH` |
+| fasthenry | `fasthenry_parasitics` | `LEPY_FASTHENRY_PREFIX` or `PATH` |
+| fastcap | `fastcap_capacitance` | `LEPY_FASTCAP_PREFIX` or `PATH` |
+| gmsh, meshio | elmer mesh | pip (the `[field]` extra) |
 
 `python scripts/check_env.py` probes all of them and prints a table.
 
@@ -120,5 +122,5 @@ blobs.
 ## Status
 
 43 tools with known-answer tests, write-gated outputs, hardening knobs, and two
-self-checking demo scenarios (design 22/22, verify 14/14). Open-sourced from the
+self-checking demo scenarios (design 27/27, verify 15/15). Open-sourced from the
 internal le-kb workbench; the full knowledge base stays internal.
