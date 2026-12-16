@@ -17,10 +17,9 @@ lepy and `data/`, so `pip install power-electronics-mcp` works standalone; heavy
 missing.
 
 The public home is `FhG-IISB/power-electronics-mcp` on GitHub (metadata, docs and
-citation point there). Development currently happens on the internal GitLab; when the
-project moves to GitHub, port `.gitlab-ci.yml` to the house GitHub workflows (ci,
-nightly, docs-pages, publish-pypi - see the project-template reference) in the same
-commit as the move.
+citation point there). Development currently happens on the internal GitLab; CI lives
+on GitHub - add the house GitHub workflows (ci, nightly, docs-pages, publish-pypi -
+see the project-template reference) in the same commit as the move.
 
 ## Environment
 
@@ -61,11 +60,11 @@ folder.
 
 1. Bump `version` in `pyproject.toml` and `__version__` in `src/power_electronics_mcp/__init__.py`.
 2. CHANGELOG: move `[Unreleased]` under `## [x.y.z] - YYYY-MM-DD`.
-3. `git tag vx.y.z && git push && git push --tags` -> the tag pipeline verifies
-   tag == version, builds, and publishes via PyPI trusted publishing (see
-   `.gitlab-ci.yml`).
-4. The PyPI trusted publisher must match owner/repo + job + environment; renaming any of
-   them means changing the PyPI side in the same breath.
+3. `git tag vx.y.z && git push && git push --tags` - on GitHub the tag triggers the
+   publish-pypi workflow, which verifies tag == version, builds, and publishes via
+   PyPI trusted publishing.
+4. The PyPI trusted publisher must match owner/repo + workflow + environment; renaming
+   any of them means changing the PyPI side in the same breath.
 
 ## License - REVISIT BEFORE THE FIRST PUBLIC RELEASE
 

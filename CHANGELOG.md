@@ -24,10 +24,16 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (field / kicad / render / datasheet), lepy and the seed knowledge base bundled in
   the wheel.
 
+### Removed
+
+- GitLab CI (`.gitlab-ci.yml`) - the repo's CI lives on GitHub (house workflows) after
+  the move; until then the local gates (ruff + pytest + the fixture checker) are the
+  gate.
+
 <!--
 Release procedure:
 1. Move the entries above under a new "## [x.y.z] - YYYY-MM-DD" header.
 2. Bump `version` in pyproject.toml (and `__version__` in the package's __init__.py).
-3. Commit, tag `vx.y.z`, push the tag - .gitlab-ci.yml verifies tag == version,
-   builds, and publishes to PyPI via trusted publishing.
+3. Commit, tag `vx.y.z`, push the tag - on GitHub the publish-pypi workflow verifies
+   tag == version, builds, and publishes to PyPI via trusted publishing.
 -->

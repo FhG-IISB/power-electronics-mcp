@@ -61,10 +61,12 @@ LEPY_ELMER_PREFIX=$HOME/opt/elmer-mumps .venv/bin/python scripts/acceptance/chec
 3. **Run the checks** above; all must pass.
 4. **Commit** with a `type(scope): subject` message (e.g. `feat(fem): ...`,
    `docs(tutorial): ...`).
-5. **Open an MR**; CI (`.gitlab-ci.yml`) re-runs the same gates.
+5. **Open an MR**; run the checks in the Pre-PR checklist before pushing - CI runs on
+   GitHub after the repo moves (the house workflows), until then the local gates are
+   the gate.
 6. Every behavior change gets a test; the suite runs on CPU.
 
 ## Release
 
-Follow the release procedure in `CHANGELOG.md`; the tag-push pipeline builds the wheel
-and publishes to PyPI via trusted publishing (see `.gitlab-ci.yml`).
+Follow the release procedure in `CHANGELOG.md`; on GitHub the tag-push workflow builds
+the wheel and publishes to PyPI via trusted publishing.
