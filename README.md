@@ -1,8 +1,7 @@
 # power-electronics-mcp
 
-MCP server for power-electronics design with a local LLM: **typed tools over the
-[lepy](libs/lepy/) library**. No shell, no arbitrary code — the trust boundary is the
-tool definitions.
+MCP server for power-electronics design with a (local) LLM: **typed tools over the
+[lepy](libs/lepy/) library**. No shell, no arbitrary code.
 
 ```bash
 pip install power-electronics-mcp          # core; heavy capability in extras: power-electronics-mcp[full]
@@ -77,7 +76,6 @@ scripts/demo/          the demo scenario (demo.md) + expectations + fixtures
   (one JSON line per tool call), `--mem-limit` / `PE_DESIGN_MCP_MEM_LIMIT` (soft
   `RLIMIT_AS`, inherited by the ngspice child), `PE_DESIGN_MCP_SANDBOX=1` (ngspice under
   `bwrap` when available).
-- **Threat model:** the LLM is treated as a remote, possibly malicious caller.
 
 ## External solvers
 

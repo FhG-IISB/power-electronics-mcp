@@ -3,9 +3,7 @@ NOTICE
 power-electronics-mcp bundles two kinds of third-party content:
 
 1. libs/lepy
-   The lepy library in this repository is the canonical source (derived from
-   earlier internal work at Fraunhofer IISB). It is developed here under this
-   project's license.
+   The lepy library in this repository is the canonical source (derived at Fraunhofer IISB under this project's license.)
 
 2. data/ (seed knowledge base)
    Manufacturer specifications reproduced as facts from public datasheets;
@@ -19,7 +17,3 @@ power-electronics-mcp bundles two kinds of third-party content:
      model (lepy.devices.swloss).
    - The verified ngspice DAB recipe (recipes/ngspice/dab_sps_power_control.py).
    Trade names and trademarks belong to their respective owners.
-
-Vendor datasheet documents (le-kb-blobs) are intentionally NOT redistributed;
-tools that read them degrade with a clear error until a KB containing the
-blobs is provided via LEPY_KB.

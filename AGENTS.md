@@ -8,7 +8,7 @@ not docs material.
 
 ## What this repo is
 
-An MCP server for power-electronics design: a local LLM drives **typed tools** (no shell,
+An MCP server for power-electronics design: a (possibly local) LLM drives **typed tools** (no shell,
 no arbitrary code) over the verified `lepy` library. `libs/lepy/` is the canonical lepy
 (no re-vendor script - whatever ships here is the true lepy); `data/` is the seed
 knowledge base (materials, cores, devices, the ngspice recipe). The wheel bundles both
@@ -17,9 +17,7 @@ lepy and `data/`, so `pip install power-electronics-mcp` works standalone; heavy
 missing.
 
 The public home is `FhG-IISB/power-electronics-mcp` on GitHub (metadata, docs and
-citation point there). Development currently happens on the internal GitLab; CI lives
-on GitHub - add the house GitHub workflows (ci, nightly, docs-pages, publish-pypi -
-see the project-template reference) in the same commit as the move.
+citation point there).
 
 ## Environment
 
