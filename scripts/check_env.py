@@ -8,22 +8,22 @@ import shutil
 from pathlib import Path
 
 CHECKS = [
-    ("ngspice", ["ngspice", "/opt/ngspice47/bin/ngspice"]),
-    ("kicad-cli", ["kicad-cli", str(Path.home() / "bin" / "kicad-cli")]),
-    ("fasthenry", ["fasthenry"]),
-    ("fastcap", ["fastcap"]),
+    ("ngspice", "LEPY_NGSPICE_PREFIX"),
+    ("kicad-cli", "LEPY_KICAD_CLI_PREFIX"),
+    ("fasthenry", "LEPY_FASTHENRY_PREFIX"),
+    ("fastcap", "LEPY_FASTCAP_PREFIX"),
 ]
 
 PY_MODULES = ["gmsh", "meshio", "pyvista", "kiutils", "pdfplumber", "tables"]
 
 
-def _find(cands: list[str]) -> str | None:
-    for c in cands:
-        if shutil.which(c):
-            return shutil.which(c)
-        if "/" in c and Path(c).is_file():
-            return c
-    return None
+def _find(name: str, prefix_env: str) -> str | None:
+    base = os.environ.get(prefix_env, "")
+    if base:
+        for cand in (Path(base) / "bin" / name, Path(base) / name):
+            if cand.is_file():
+                return str(cand)
+    return shutil.which(name)
 
 
 def _py_module(name: str) -> str | None:
@@ -42,8 +42,8 @@ def main(argv: list[str] | None = None) -> int:
     elmer_bin = Path(prefix) / "bin" / "ElmerSolver"
     elmer = str(elmer_bin) if elmer_bin.is_file() else shutil.which("ElmerSolver")
     rows = [("elmer (LEPY_ELMER_PREFIX / PATH)", elmer)]
-    for name, cands in CHECKS:
-        rows.append((name, _find(cands)))
+    for name, env in CHECKS:
+        rows.append((f"{name} ({env} / PATH)", _find(name, env)))
     for name in PY_MODULES:
         rows.append((f"{name} (python module)", _py_module(name)))
     if a.json:

@@ -24,12 +24,24 @@ class zvs/partial/hard, capacitive turn-on loss estimate; guard 0 for vendor mod
 from __future__ import annotations
 
 import math
+import os
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 from lepy import paths
+
+
+def _ngspice() -> str:
+    base = os.environ.get("LEPY_NGSPICE_PREFIX", "")
+    if base:
+        for cand in (Path(base) / "bin" / "ngspice", Path(base) / "ngspice"):
+            if cand.is_file():
+                return str(cand)
+    return "ngspice"
+
+
 from lepy.magnetics.rac_ladder import Ladder
 
 LIB = (
@@ -250,7 +262,7 @@ def run(c: Case, workdir: Path, tag: str, timeout=3600) -> dict:
         dat.unlink()
     try:
         r = subprocess.run(
-            ["ngspice", "-b", f"{tag}.cir"],
+            [_ngspice(), "-b", f"{tag}.cir"],
             cwd=workdir,
             capture_output=True,
             text=True,

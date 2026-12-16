@@ -56,6 +56,20 @@ def _np(v):
     return None if v is None else float(np.ravel(v)[0])
 
 
+def _resolve_bin(name: str, prefix_env: str | None) -> str | None:
+    """Locate an external solver binary: $<prefix_env>/bin/<name> then $<prefix_env>/<name>
+    when the env var is set, otherwise search PATH. Returns the path or None."""
+    import shutil as _shutil
+
+    base = os.environ.get(prefix_env) if prefix_env else None
+    if base:
+        base_p = Path(base)
+        for cand in (base_p / "bin" / name, base_p / name):
+            if cand.is_file():
+                return str(cand)
+    return _shutil.which(name)
+
+
 _EXTRA_FOR_MODULE = {
     "gmsh": "field",
     "meshio": "field",
@@ -138,8 +152,6 @@ class Tools:
         os.environ["LEPY_KB"] = str(self.kb)
         if self.audit is None:
             self.audit = AuditLog(None)
-        if os.environ.get("PATH", "").find("/opt/ngspice47/bin") < 0:
-            os.environ["PATH"] = "/opt/ngspice47/bin:" + os.environ.get("PATH", "")
         install_ngspice_sandbox(Path(__file__).resolve().parent / "sandbox")
         _patch_signal_for_worker_threads()
 
@@ -3032,7 +3044,6 @@ class Tools:
         (rows/cols = conductor names); the two-terminal C of an isolated pair is
         (C11*C22 - C12^2)/(C11 + C22 + 2*C12)."""
         import re as _re
-        import shutil as _shutil
         import tempfile as _tempfile
 
         from lepy.layout.fastcap import Problem, box, disk, icosphere
@@ -3114,10 +3125,10 @@ class Tools:
                 _num(d.get("eps_other"), "eps_other"),
                 tuple(float(x) for x in ref),
             )
-        if _shutil.which("fastcap") is None:
+        if _resolve_bin("fastcap", "LEPY_FASTCAP_PREFIX") is None:
             return {
                 "ok": False,
-                "error": "fastcap binary not on PATH (build per kb/tools/fastcap/build.sh)",
+                "error": "fastcap binary not found (set LEPY_FASTCAP_PREFIX or put fastcap on PATH; build per kb/tools/fastcap/build.sh)",
             }
         with _tempfile.TemporaryDirectory() as td:
             try:
@@ -3150,7 +3161,6 @@ class Tools:
         [{name, x, y, z}] in METRES (defaults are the segment endpoints); ports: [{n1, n2}] define
         the measured terminals. Returns per-frequency R_ohm and L_H for the first port."""
         import re as _re
-        import shutil as _shutil
         import tempfile as _tempfile
 
         from lepy.layout.fasthenry import Model
@@ -3216,10 +3226,10 @@ class Tools:
                 if n not in seen_nodes:
                     raise RunnerError(f"port {p!r}: node {n!r} not defined in nodes")
             m.port(a, b)
-        if _shutil.which("fasthenry") is None:
+        if _resolve_bin("fasthenry", "LEPY_FASTHENRY_PREFIX") is None:
             return {
                 "ok": False,
-                "error": "fasthenry binary not on PATH (build per kb/tools/fasthenry/card.md)",
+                "error": "fasthenry binary not found (set LEPY_FASTHENRY_PREFIX or put fasthenry on PATH; build per kb/tools/fasthenry/card.md)",
             }
         with _tempfile.TemporaryDirectory() as td:
             try:
@@ -3720,7 +3730,6 @@ class Tools:
         """Planar winding PCB via kiutils ; writes only into out_dir."""
         import json as _json
         import math as _math
-        import shutil
         import subprocess
         import tempfile
         import uuid
@@ -3823,17 +3832,18 @@ class Tools:
             tmp_pcb = Path(td) / "planar_winding.kicad_pcb"
             b.to_file(str(tmp_pcb))
             os.replace(tmp_pcb, pcb)
+        kicad = _resolve_bin("kicad-cli", "LEPY_KICAD_CLI_PREFIX")
         drc = {
             "ok": None,
             "violations": 0,
-            "detail": "kicad-cli not on PATH - DRC skipped (generation only)",
+            "detail": "kicad-cli not found (set LEPY_KICAD_CLI_PREFIX or put kicad-cli on PATH) - DRC skipped (generation only)",
         }
-        if shutil.which("kicad-cli") is not None:
+        if kicad is not None:
             rep = _safe_dest(out, "drc.json")
             try:
                 r = subprocess.run(
                     [
-                        "kicad-cli",
+                        kicad,
                         "pcb",
                         "drc",
                         "--format",
@@ -4044,19 +4054,21 @@ class Tools:
 
     def _design_html_pcb_png(self, pcb: str) -> str:
         import base64
-        import shutil
         import subprocess
         import tempfile
 
-        if shutil.which("kicad-cli") is None:
-            raise RunnerError("kicad-cli not on PATH")
+        kicad = _resolve_bin("kicad-cli", "LEPY_KICAD_CLI_PREFIX")
+        if kicad is None:
+            raise RunnerError(
+                "kicad-cli not found (set LEPY_KICAD_CLI_PREFIX or put kicad-cli on PATH)"
+            )
         if not Path(pcb).is_file():
             raise RunnerError(f"pcb file not found: {pcb}")
         with tempfile.TemporaryDirectory() as td:
             out = Path(td) / "pcb.png"
             r = subprocess.run(
                 [
-                    "kicad-cli",
+                    kicad,
                     "pcb",
                     "render",
                     "--side",

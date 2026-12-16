@@ -17,7 +17,7 @@ import pytest
 from scipy import stats
 
 from power_electronics_mcp.runner import RunnerError
-from power_electronics_mcp.server import Tools
+from power_electronics_mcp.server import Tools, _resolve_bin
 
 KB = Path(os.environ.get("LEPY_KB", Path(__file__).resolve().parents[1] / "data"))
 T = Tools(KB)
@@ -3264,7 +3264,7 @@ def test_heatsink_sizing_free_convection_higher():
 
 
 @pytest.mark.skipif(
-    shutil.which("ngspice") is None,
+    _resolve_bin("ngspice", "LEPY_NGSPICE_PREFIX") is None,
     reason="ngspice not on PATH",
 )
 def test_ngspice_dab_sps():
@@ -3374,7 +3374,7 @@ def test_rac_ladder_rejects_degenerate():
 
 
 @pytest.mark.skipif(
-    shutil.which("ngspice") is None,
+    _resolve_bin("ngspice", "LEPY_NGSPICE_PREFIX") is None,
     reason="ngspice not on PATH",
 )
 def test_ngspice_dab_sps_default_still_ideal():
@@ -3386,7 +3386,7 @@ def test_ngspice_dab_sps_default_still_ideal():
 
 
 @pytest.mark.skipif(
-    shutil.which("ngspice") is None,
+    _resolve_bin("ngspice", "LEPY_NGSPICE_PREFIX") is None,
     reason="ngspice not on PATH",
 )
 def test_ngspice_dab_sps_with_rac_ladder():
@@ -3759,7 +3759,7 @@ def test_elmer_magnetics_3d_solves_known_answer(tmp_path):
 
 
 @pytest.mark.skipif(
-    shutil.which("fastcap") is None,
+    _resolve_bin("fastcap", "LEPY_FASTCAP_PREFIX") is None,
     reason="fastcap binary not built (see kb/tools/fastcap/build.sh)",
 )
 def test_fastcap_capacitance_isolated_sphere(tmp_path):
@@ -3776,7 +3776,7 @@ def test_fastcap_capacitance_isolated_sphere(tmp_path):
 
 
 @pytest.mark.skipif(
-    shutil.which("fastcap") is None,
+    _resolve_bin("fastcap", "LEPY_FASTCAP_PREFIX") is None,
     reason="fastcap binary not built (see kb/tools/fastcap/build.sh)",
 )
 def test_fastcap_capacitance_two_disk_pair(tmp_path):
@@ -3824,11 +3824,11 @@ def test_fastcap_capacitance_degrades_without_binary():
 
 
 @pytest.mark.skipif(
-    shutil.which("fasthenry") is None,
+    _resolve_bin("fasthenry", "LEPY_FASTHENRY_PREFIX") is None,
     reason="fasthenry binary not built (see kb/tools/fasthenry/card.md)",
 )
 @pytest.mark.skipif(
-    shutil.which("fasthenry") is None,
+    _resolve_bin("fasthenry", "LEPY_FASTHENRY_PREFIX") is None,
     reason="fasthenry binary not on PATH",
 )
 def test_fasthenry_parasitics_straight_bar(tmp_path):
@@ -3876,7 +3876,7 @@ def test_fasthenry_parasitics_rejects_bad_inputs():
 
 
 def test_fasthenry_parasitics_degrades_without_binary():
-    if shutil.which("fasthenry") is not None:
+    if _resolve_bin("fasthenry", "LEPY_FASTHENRY_PREFIX") is not None:
         pytest.skip("fasthenry present on this machine")
     r = T.fasthenry_parasitics(
         5.8e7,
@@ -4399,7 +4399,7 @@ def test_design_html_writes_self_contained(tmp_path):
 
 
 @pytest.mark.skipif(
-    shutil.which("kicad-cli") is None,
+    _resolve_bin("kicad-cli", "LEPY_KICAD_CLI_PREFIX") is None,
     reason="kicad-cli not on PATH",
 )
 def test_design_html_pcb_render(tmp_path):
@@ -4688,3 +4688,25 @@ def test_tool_missing_extra_names_the_extra(tmp_path):
     out = _run_blocked(code, tmp_path)
     assert out.returncode == 0, out.stderr
     assert "DEGRADE_OK" in out.stdout
+
+
+def test_resolve_bin_prefix_override(tmp_path, monkeypatch):
+    from power_electronics_mcp.server import _resolve_bin
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake = bin_dir / "fastcap"
+    fake.write_text("#!/bin/sh\n")
+    fake.chmod(0o755)
+    monkeypatch.setenv("LEPY_FASTCAP_PREFIX", str(tmp_path))
+    assert _resolve_bin("fastcap", "LEPY_FASTCAP_PREFIX") == str(fake)
+    (tmp_path / "kicad-cli").write_text("#!/bin/sh\n")
+    (tmp_path / "kicad-cli").chmod(0o755)
+    monkeypatch.setenv("LEPY_KICAD_CLI_PREFIX", str(tmp_path))
+    assert _resolve_bin("kicad-cli", "LEPY_KICAD_CLI_PREFIX") == str(
+        tmp_path / "kicad-cli"
+    )
+    monkeypatch.delenv("LEPY_FASTCAP_PREFIX")
+    assert _resolve_bin("fastcap", "LEPY_FASTCAP_PREFIX") == (
+        shutil.which("fastcap") or None
+    )

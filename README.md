@@ -16,7 +16,9 @@ tools degrade with a clear error when missing.
 
 - **43 typed MCP tools** (magnetics, core loss, transformer design, DAB power stage, gate drive, thermal,
   field solvers via Elmer, SPICE via ngspice, layout DRC/creepage, KiCad, PEEC/FastHenry/
-  FastCap parasitics, datasheet digitising, reports).
+  FastCap parasitics, datasheet digitising, reports). External solver binaries are found
+  via a `LEPY_<NAME>_PREFIX` variable or `PATH`, and are optional - a missing one degrades
+  that step with a clear error (see [Installation](docs/getting-started/installation.md)).
 - **lepy** at `libs/lepy/` — the power-electronics library, canonical in this
   repository.
 - **`data/`** — a redistributable seed knowledge base (ferrite materials, PQ cores, the
