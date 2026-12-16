@@ -4,11 +4,13 @@
 
 Every tool is a typed MCP tool. Adding one is a fixed four-step pattern:
 
-1. A `Tools.<name>` method in `src/power_electronics_mcp/server.py` that wraps a lepy entry
-   point: validate the inputs (raise `RunnerError` with a clear message), document the
-   caveats in the docstring, and return plain values.
-2. A `@tool` wrapper in `build_server()` that delegates to the method and converts
-   `RunnerError` into `{"ok": false, "error": ...}`.
+1. A `Tools.<name>` method in `src/power_electronics_mcp/tools/<domain>.py` — the mixin
+   class for that domain (e.g. `MagneticsTools` in `magnetics.py`) — that wraps a lepy
+   entry point: validate the inputs (raise `RunnerError` with a clear message), document
+   the caveats in the docstring, and return plain values.
+2. A wrapper in the same module (first parameter `t`, delegates to `t.<name>`, converts
+   `RunnerError` into `{"ok": false, "error": ...}`), added to the module's `TOOLS`
+   registry; `build_server()` registers every domain's `TOOLS` automatically.
 3. A known-answer test in `tests/test_tools.py` pinned to a verified value.
 4. Heavy or optional dependencies are imported lazily inside the method and declared as
    an [extra](../getting-started/installation.md); a missing one surfaces as a

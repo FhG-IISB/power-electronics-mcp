@@ -24,6 +24,16 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (field / kicad / render / datasheet), lepy and the seed knowledge base bundled in
   the wheel.
 
+### Changed
+
+- Tools modularized: the 43 MCP tools moved out of the monolithic `server.py` into a
+  per-domain `tools/` package (`magnetics`, `circuit`, `thermal`, `fields`, `layout`,
+  `delivery`). Each module keeps its implementations (a `Tools` mixin) and MCP wrappers
+  (a `TOOLS` registry) together, so adding/removing a tool touches one file; `server.py`
+  is now a thin composition (`class Tools(<mixins>)` + `build_server()` registering all
+  `TOOLS`). Tool names, signatures, defaults and descriptions are unchanged, and the
+  acceptance fixtures still replay bit-identically.
+
 <!--
 Release procedure:
 1. Move the entries above under a new "## [x.y.z] - YYYY-MM-DD" header.

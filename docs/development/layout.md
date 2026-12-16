@@ -31,7 +31,15 @@ inside it, and a folder's name says what it holds. One line per entry below.
 ```
 src/power_electronics_mcp/
   __init__.py   __version__ + one-line summary
-  server.py     the Tools class (implementations) + build_server() (@tool wrappers)
+  server.py     composed Tools class + build_server()/serve()
+  tools/        per-domain modules: mixin implementations + MCP wrappers + TOOLS registry
+    _base.py      shared helpers (_logged, _np, _require_out_dir, ...)
+    magnetics.py  material/cores/core-loss/winding/transformer (MagneticsTools)
+    circuit.py    DAB power stage + gate drive (CircuitTools)
+    thermal.py    thermal (ThermalTools)
+    fields.py     elmer/fasthenry/fastcap/ngspice + viz (FieldsTools)
+    layout.py     DRC/creepage/planar winding (LayoutTools)
+    delivery.py   reports/dashboard/datasheet (DeliveryTools)
   runner.py     RunnerError + subprocess runner helpers
   hardening.py  RLIMIT / bwrap sandbox knobs
   audit.py      per-call audit log
@@ -41,9 +49,10 @@ src/power_electronics_mcp/
 
 ### Rules
 
-- The MCP tool list is the public API: every `Tools.<name>` method has a matching
-  `@tool` wrapper in `build_server()` (both derived from the same `Tools` class, so the
-  list cannot drift - the acceptance checker enumerates it).
+- The MCP tool list is the public API: every `Tools.<name>` method has a matching wrapper
+  in the same domain module's `TOOLS` registry; `build_server()` registers all of them
+  from the composed `Tools` class, so the list cannot drift - the acceptance checker
+  enumerates it.
 - Heavy optional imports stay inside methods (lazy), never at module top - a lean core
   install must import cleanly (enforced by a blocked-import test).
 - `libs/lepy/` is canonical: it is edited in place here, never re-vendored from
