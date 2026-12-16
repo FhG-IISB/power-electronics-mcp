@@ -54,6 +54,24 @@ def main(argv: list[str] | None = None) -> int:
                 }
             }
         },
+        "agents": {
+            "demo": {
+                "description": "Run the pe-design-mcp demo: MCP tools only, shell hard-denied, read/glob scoped to the repo.",
+                "mode": "primary",
+                "permissions": [
+                    {"action": "shell", "resource": "*", "effect": "deny"},
+                    {"action": "*", "resource": "*", "effect": "deny"},
+                    {"action": "power-electronics-mcp_*", "resource": "*", "effect": "allow"},
+                    {"action": "read", "resource": "scripts/demo/**", "effect": "allow"},
+                    {"action": "read", "resource": "docs/**", "effect": "allow"},
+                    {"action": "read", "resource": "data/**", "effect": "allow"},
+                    {"action": "glob", "resource": "scripts/demo/**", "effect": "allow"},
+                    {"action": "glob", "resource": "docs/**", "effect": "allow"},
+                    {"action": "glob", "resource": "data/**", "effect": "allow"},
+                    {"action": "external_directory", "resource": "*", "effect": "deny"},
+                ],
+            }
+        },
     }
     prev = REPO / "opencode.json"
     if prev.is_file():

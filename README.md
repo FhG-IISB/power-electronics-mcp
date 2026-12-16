@@ -24,8 +24,9 @@ tools degrade with a clear error when missing.
   IMT65R020M2H switch data, the ngspice DAB recipe): everything the demo and the test
   suite touch. Point `LEPY_KB` at your own KB to use a bigger dataset.
 - **One self-checking demo scenario** (`scripts/demo/demo.md`, design +
-  verification in a single run) — run the full toolset end to end through
-  opencode, or replay the recorded fixtures (see `scripts/demo/README.md`).
+  verification in a single run) — run it with the `demo` agent (shell hard-denied,
+  MCP tools only) through opencode, or replay the recorded fixtures (see
+  `scripts/demo/README.md`).
 
 ## Quickstart
 
@@ -33,7 +34,7 @@ tools degrade with a clear error when missing.
 uv sync --dev                # or: python scripts/setup.py (syncs + writes opencode.json)
 python scripts/setup.py --no-sync
 python scripts/check_env.py  # probes elmer/ngspice/kicad-cli/fasthenry/fastcap/gmsh
-opencode                     # the power-electronics-mcp server is wired up in opencode.json
+opencode                     # pick the `demo` agent, then paste scripts/demo/demo.md
 ```
 
 `setup.py` writes `opencode.json` (gitignored; template in `opencode.json.example`) with
@@ -64,9 +65,12 @@ scripts/demo/          the demo scenario (demo.md) + expectations + fixtures
 
 - Every tool is a **fixed lepy entry point** with validated data parameters only. There
   is no script-path, command-string or freeform-code parameter anywhere.
-- The agent cannot execute arbitrary Python and has no shell access. External solvers
-  run via subprocess with fixed argv lists, timeouts and write-gated temp dirs: ngspice
-  (a verified recipe), kicad-cli (DRC + PCB render), elmer (ElmerSolver), fasthenry and
+- The demo runs under a dedicated `demo` agent whose permissions **hard-deny the shell**
+  and scope `read`/`glob` to the repo's demo paths (nothing outside the repo is
+  accessible) - opencode permission enforcement, not a prompt instruction. The MCP
+  tools themselves accept validated data parameters only, and external solvers run via
+  subprocess with fixed argv lists, timeouts and write-gated temp dirs: ngspice (a
+  verified recipe), kicad-cli (DRC + PCB render), elmer (ElmerSolver), fasthenry and
   fastcap.
 - **Write boundary:** seven tools (`kicad_planar_winding`, `viz_report`, `design_report`,
   `design_html`, `dab_l1_table`, `viz_publish`, `elmer_magnetics`) write files, but ONLY

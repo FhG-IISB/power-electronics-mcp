@@ -5,12 +5,16 @@ primary/secondary 400/400 V, n = 1, L_sigma = 30 uH, f = 100 kHz, SiC devices
 IMT65R020M2H, core PQ40/40 in N97. Use the power-electronics-mcp tools for every value.
 Never invent numbers; if a tool fails, say so. Report each answer with units.
 
+Run this scenario with the **`demo` agent** (select it in opencode, or use
+`opencode run --agent demo`). The demo agent hard-denies the shell and scopes
+read/search to the repo, so every value and file must come from a
+power-electronics-mcp tool - that is enforced, not just requested.
+
 RULES: every reported number must carry its unit INLINE with the value (e.g.
 "42.3 kW/m3" or "42312 W/m3") - a unit only in a table header does not count.
-Work through the steps in order. Use `execute` with the power-electronics-mcp MCP
-tools. Write any output files under a scratch dir (e.g. $HOME/tmp; kept only
-while the run lasts). Use the shell ONLY for a step that explicitly says so;
-every other value and file comes from a power-electronics-mcp tool.
+Work through the steps in order. Use the power-electronics-mcp MCP tools for
+every value. Write any output files under a scratch dir (e.g. $HOME/tmp; kept
+only while the run lasts).
 
 Part 1 is the DESIGN (core, transformer, losses, power stage, gate drive,
 thermal, efficiency); Part 2 is the VERIFICATION (field solvers, SPICE, layout,
