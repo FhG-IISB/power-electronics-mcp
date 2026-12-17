@@ -19,8 +19,8 @@ issue**. Public disclosure before a fix is available puts other users at risk.
 
 Report privately by one of:
 
-- Email the project maintainer (TODO: set the contact address here and in
-  `pyproject.toml`'s `authors`) with `[power-electronics-mcp security]` in the subject line.
+- Email the maintainer (Georg Kruse, georg.kruse@iisb.fraunhofer.de) with
+  `[power-electronics-mcp security]` in the subject line.
 - GitHub's private vulnerability reporting on this repository (Security →
   Report a vulnerability).
 

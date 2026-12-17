@@ -8,9 +8,7 @@ version = "0.1.0"
 description = "MCP server for power-electronics design: typed tools over the verified lepy library (no shell, no arbitrary code)"
 readme = "README.md"
 requires-python = ">=3.11"
-# TODO(authors): set the maintainer(s) before the first release - the skeleton ships
-# without a default identity:
-# authors = [{ name = "Your Name", email = "you@example.com" }]
+authors = [{ name = "Georg Kruse", email = "georg.kruse@iisb.fraunhofer.de" }]
 # SPDX license expression (PEP 639); do not duplicate it as a classifier - modern
 # setuptools/hatchling reject that. EPL-2.0 is the house default - revisit before the
 # first public release (LICENSE, this field and CITATION.cff change together).
