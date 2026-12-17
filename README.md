@@ -1,7 +1,7 @@
 # power-electronics-mcp
 
 MCP server for power-electronics design with a (local) LLM: **typed tools over the
-[lepy](libs/lepy/) library**. No shell, no arbitrary code.
+engine physics library** (formerly `lepy`). No shell, no arbitrary code.
 
 ```bash
 pip install power-electronics-mcp          # core; heavy capability in extras: power-electronics-mcp[full]
@@ -18,15 +18,16 @@ tools degrade with a clear error when missing.
   FastCap parasitics, datasheet digitising, reports). External solver binaries are found
   via a `LEPY_<NAME>_PREFIX` variable or `PATH`, and are optional - a missing one degrades
   that step with a clear error (see [Installation](docs/getting-started/installation.md)).
-- **lepy** at `libs/lepy/` — the power-electronics library, canonical in this
-  repository.
+- **engine** at `power_electronics_mcp/engine/` — the physics library, vendored
+  inside the package (canonical source in this repository; formerly `lepy`). The
+  analytical magnetics/layout/thermal modules live under the domain backends.
 - **`data/`** — a redistributable seed knowledge base (ferrite materials, PQ cores, the
   IMT65R020M2H switch data, the ngspice DAB recipe): everything the demo and the test
   suite touch. Point `LEPY_KB` at your own KB to use a bigger dataset.
-- **One self-checking demo scenario** (`scripts/demo/demo.md`, design +
-  verification in a single run) — run it with the `demo` agent (shell hard-denied,
+- **One self-checking demo scenario** (`knowledge/demo_dab/demo.md`, design +
+  verification in a single run) - run it with the `demo` agent (shell hard-denied,
   MCP tools only) through opencode, or replay the recorded fixtures (see
-  `scripts/demo/README.md`).
+  `knowledge/demo_dab/README.md`).
 
 ## Quickstart
 
@@ -34,7 +35,7 @@ tools degrade with a clear error when missing.
 uv sync --dev                # or: python scripts/setup.py (syncs + writes opencode.json)
 python scripts/setup.py --no-sync
 python scripts/check_env.py  # probes elmer/ngspice/kicad-cli/fasthenry/fastcap/gmsh
-opencode                     # pick the `demo` agent, then paste scripts/demo/demo.md
+opencode                     # pick the `demo` agent, then paste knowledge/demo_dab/demo.md
 ```
 
 `setup.py` writes `opencode.json` (gitignored; template in `opencode.json.example`) with
@@ -52,13 +53,19 @@ The knowledge base resolves from `--kb`, else `$LEPY_KB`, else the bundled `data
 ## Layout
 
 ```
-src/power_electronics_mcp/     the MCP server (tools, runner, audit, hardening)
-libs/lepy/             the lepy library (canonical source in this repository)
-data/                  seed knowledge base (rebuild with scripts/package_data.py)
+power_electronics_mcp/    the package (repo root, no src/ layer)
+  core/          generic infra: backend registry/availability, results schema,
+                 jobs, guarded process runner, hardening, audit
+  engine/        the tool layer the agent calls: one folder per domain,
+                 <domain>/tools.py (MCP tool surface + TOOLS registry) +
+                 <domain>/backends/ (solver adapters & analytical routes)
+  modules/       the in-house physics/knowledge library (formerly lepy)
+  tool_descriptions.py  all MCP tool descriptions in one place
+knowledge/       the demo/skills orchestration (scenario + fixtures + recipes)
+data/            seed knowledge base (rebuild with scripts/package_data.py)
 scripts/setup.py       venv sync + opencode.json generation
 scripts/check_env.py   external-solver probe
 scripts/acceptance/    fixture replay + live-scenario checker
-scripts/demo/          the demo scenario (demo.md) + expectations + fixtures
 ```
 
 ## Safety model
@@ -99,7 +106,7 @@ The tools degrade honestly (clear `ok: false` + reason) when a solver is missing
 ## Verification
 
 ```bash
-ruff check src/ tests/ scripts/
+ruff check .
 pytest tests/ -k 'not slow'          # fast suite (no LEPY_KB needed; uses data/)
 LEPY_ELMER_PREFIX=... PE_MCP_SLOW=1 pytest tests/   # + slow field-solver tests
 ```
@@ -108,12 +115,12 @@ The demo scenarios replay green against the bundled seed:
 
 ```bash
 LEPY_ELMER_PREFIX=... python scripts/acceptance/checker.py \
-  --scenario scripts/demo/design.md \
-  --expectations scripts/demo/design_expectations.json \
-  --fixture scripts/demo/runs/design_fixture.ndjson --check-fixture
+  --scenario knowledge/demo_dab/design.md \
+  --expectations knowledge/demo_dab/design_expectations.json \
+  --fixture knowledge/demo_dab/runs/design_fixture.ndjson --check-fixture
 ```
 
-## Data and licensing
+## Knowledge and licensing
 
 `data/` holds manufacturer facts (ferrite material curves, core geometries, the
 IMT65R020M2H switch data and its DPT switching-loss table, the verified ngspice DAB

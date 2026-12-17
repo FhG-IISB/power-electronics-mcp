@@ -1,7 +1,7 @@
 # power-electronics-mcp
 
 MCP server for power-electronics design: a local LLM drives 43 typed tools over the
-verified lepy library (no shell, no arbitrary code, honest degradation).
+verified engine physics library (no shell, no arbitrary code, honest degradation).
 
 - Getting started: [Installation](getting-started/installation.md), [Quickstart](getting-started/quickstart.md)
 - Guide: [How to extend the toolset](guide/index.md)

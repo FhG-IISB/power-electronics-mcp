@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 from scipy import stats
 
-from power_electronics_mcp.runner import RunnerError
+from power_electronics_mcp.core.runner import RunnerError
 from power_electronics_mcp.server import Tools, _resolve_bin
 
 KB = Path(os.environ.get("LEPY_KB", Path(__file__).resolve().parents[1] / "data"))
@@ -121,7 +121,7 @@ def test_dab_design_space_sps_fallback(tmp_path):
 
 
 def test_dab_l1_table_writes_npz(tmp_path):
-    from lepy.dab.design import L1Table
+    from power_electronics_mcp.modules.circuit.dab.design import L1Table
 
     r = T.dab_l1_table(
         _sic_dab_design(),
@@ -1465,6 +1465,44 @@ def test_thermal_uncertainty_rejects_invalid_inputs(label, kwargs):
     base.update(kwargs)
     with pytest.raises(RunnerError):
         T.thermal_uncertainty(**base)
+
+
+def test_tool_descriptions_registry_never_drifts():
+    # THE canonical place for tool descriptions is power_electronics_mcp/tool_descriptions.py.
+    # It must cover ALL_TOOLS exactly (same names both ways), and every entry must be a
+    # non-empty human sentence - adding/removing a tool without touching the registry fails.
+    from power_electronics_mcp.server import ALL_TOOLS
+    from power_electronics_mcp.tool_descriptions import TOOL_DESCRIPTIONS
+
+    registered = {w.__name__ for w in ALL_TOOLS}
+    described = set(TOOL_DESCRIPTIONS)
+    assert described == registered, {
+        "missing": sorted(registered - described),
+        "stale": sorted(described - registered),
+    }
+    empties = [n for n, d in TOOL_DESCRIPTIONS.items() if not d.strip()]
+    assert not empties
+
+
+def test_tool_descriptions_reach_the_mcp_schema():
+    # the schema the agent sees (tools/list) must carry the canonical description,
+    # not just the wrapper docstring
+    import asyncio
+
+    from power_electronics_mcp.server import build_server
+    from power_electronics_mcp.tool_descriptions import TOOL_DESCRIPTIONS
+
+    async def run():
+        srv = build_server(KB)
+        for tool in await srv.list_tools():
+            if tool.name in TOOL_DESCRIPTIONS:
+                assert (
+                    tool.description
+                    and tool.description
+                    == TOOL_DESCRIPTIONS[tool.name][: len(TOOL_DESCRIPTIONS[tool.name])]
+                )
+
+    asyncio.run(run())
 
 
 def test_mcp_transport_registers_and_calls_new_tools():
@@ -3158,7 +3196,11 @@ def test_viz_publish_from_elmer_run(tmp_path):
     T_ = 1.0 / f
     # the export checks ∫v dt = L·i against ITS inductance matrix (fields at the case
     # excitation). Build the op from that exact L so the check passes by construction.
-    from lepy.viz.rev3d_export import _read, body_names, inductance_matrix
+    from power_electronics_mcp.modules.delivery.viz.rev3d_export import (
+        _read,
+        body_names,
+        inductance_matrix,
+    )
 
     g, b = _read(run_dir, "res_p")
     nm = body_names(run_dir)
@@ -3345,7 +3387,7 @@ def test_rac_ladder_roundtrip(n_sec):
     out = T.rac_ladder(
         list(f), list(r_ref), 30e-6, n_sec=n_sec
     )  # L_target 30 uH (fitted SigmaL_k ~ 15 uH)
-    from lepy.magnetics.rac_ladder import Ladder
+    from power_electronics_mcp.engine.magnetics.backends.rac_ladder import Ladder
 
     lad = Ladder(
         out["R0_ohm"],
@@ -3424,7 +3466,7 @@ def test_thermal_zth_cauer_equivalence(n_max):
     t = np.logspace(-3, 2, 60)
     z_ref = 0.8 * (1 - np.exp(-t / 1.0)) + 0.2 * (1 - np.exp(-t / 50.0))  # two-RC curve
     r = T.thermal_zth(list(t), list(z_ref), n_max=n_max)
-    from lepy.thermal.zth import cauer_step, foster_z
+    from power_electronics_mcp.engine.thermal.backends.zth import cauer_step, foster_z
 
     z_foster = foster_z(t, np.asarray(r["R_KperW"]), np.asarray(r["tau_s"]))
     z_cauer = cauer_step(t, np.asarray(r["Rc_KperW"]), np.asarray(r["Cc_JperK"]))
@@ -3474,9 +3516,9 @@ def test_peec_parasitics_straight_bar():
     assert r["mem_est_gb"] > 0
     assert r["R_ohm"] > 0 and r["L_H"] > 0
     # GMRES must match the dense solve (the solver's own reference, stage0 K3: <= 1e-8 rel)
-    from lepy.layout.peec import PEEC, voxelize
-    from lepy.layout.peec.voxel import Box as PBox
-    from lepy.layout.peec.voxel import PortSpec
+    from power_electronics_mcp.engine.layout.backends.peec import PEEC, voxelize
+    from power_electronics_mcp.engine.layout.backends.peec.voxel import Box as PBox
+    from power_electronics_mcp.engine.layout.backends.peec.voxel import PortSpec
 
     v = voxelize(
         [
@@ -3982,7 +4024,7 @@ def test_elmer_thermal_rejects_invalid_inputs(label, overrides):
 def test_elmer_sif_builds_pure_python():
     # F6: the HeatCase SIF must build (and validate) purely in Python with a minimal mesh-info,
     # independent of Elmer/gmsh availability - this is what a real solve would feed to ElmerSolver
-    from lepy.thermal.elmerheat import BC, HeatCase
+    from power_electronics_mcp.modules.thermal.elmerheat import BC, HeatCase
 
     info = {"bodies": {"cu": 1}, "boundaries": {"zmax:cu": 1, "zmin:cu": 2}}
     hc = HeatCase(
@@ -4645,7 +4687,7 @@ def _run_blocked(code: str, tmp_path) -> subprocess.CompletedProcess:
         "        return None\n"
         "sys.meta_path.insert(0, B())\n"
     )
-    env = {**os.environ, "PYTHONPATH": str(root / "src")}
+    env = {**os.environ, "PYTHONPATH": str(root)}
     return _sp.run(
         [sys.executable, "-c", prologue + code],
         cwd=root,
@@ -4676,7 +4718,7 @@ def test_tool_missing_extra_names_the_extra(tmp_path):
     code = (
         "import tempfile\n"
         "from power_electronics_mcp.server import Tools\n"
-        "from power_electronics_mcp.runner import RunnerError\n"
+        "from power_electronics_mcp.core.runner import RunnerError\n"
         "T = Tools('data')\n"
         "try:\n"
         "    T.kicad_planar_winding(tempfile.mkdtemp(), 4, 1.0, 0.5, 5.0, 20.0)\n"
@@ -4713,7 +4755,7 @@ def test_resolve_bin_prefix_override(tmp_path, monkeypatch):
 
 
 def test_install_ngspice_sandbox_resolves_ngspice(tmp_path, monkeypatch):
-    from power_electronics_mcp.hardening import install_ngspice_sandbox
+    from power_electronics_mcp.core.hardening import install_ngspice_sandbox
 
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -4737,7 +4779,7 @@ def test_install_ngspice_sandbox_resolves_ngspice(tmp_path, monkeypatch):
 
 
 def test_install_ngspice_sandbox_warns_without_ngspice(tmp_path, monkeypatch):
-    from power_electronics_mcp.hardening import install_ngspice_sandbox
+    from power_electronics_mcp.core.hardening import install_ngspice_sandbox
 
     monkeypatch.setenv("PE_DESIGN_MCP_SANDBOX", "1")
     monkeypatch.setenv("PATH", str(tmp_path))

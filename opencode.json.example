@@ -25,10 +25,10 @@
         { "action": "shell", "resource": "*", "effect": "deny" },
         { "action": "*", "resource": "*", "effect": "deny" },
         { "action": "power-electronics-mcp_*", "resource": "*", "effect": "allow" },
-        { "action": "read", "resource": "scripts/demo/**", "effect": "allow" },
+        { "action": "read", "resource": "knowledge/**", "effect": "allow" },
         { "action": "read", "resource": "docs/**", "effect": "allow" },
         { "action": "read", "resource": "data/**", "effect": "allow" },
-        { "action": "glob", "resource": "scripts/demo/**", "effect": "allow" },
+        { "action": "glob", "resource": "knowledge/**", "effect": "allow" },
         { "action": "glob", "resource": "docs/**", "effect": "allow" },
         { "action": "glob", "resource": "data/**", "effect": "allow" },
         { "action": "external_directory", "resource": "*", "effect": "deny" }

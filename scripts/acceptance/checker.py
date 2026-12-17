@@ -197,7 +197,7 @@ def _prep_fixture_files(raw: str, kb: Path) -> None:
         if not dst.exists():
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_text(content, encoding="utf-8")
-    assets = Path(__file__).resolve().parents[1] / "demo" / "assets"
+    assets = Path(__file__).resolve().parents[2] / "knowledge" / "demo_dab" / "assets"
     for p in sorted(referenced):
         if p.startswith(str(kb_res)):
             continue
@@ -448,6 +448,22 @@ def _live_run(scenario: Path, timeout: int = 1800):
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Where live runs and fixtures land: $PE_MCP_RUNS_DIR overrides the default
+    # knowledge/demo_dab/runs/ directory (e.g. set it in .env for the demo).
+    runs_dir = (
+        Path(os.environ["PE_MCP_RUNS_DIR"]).expanduser()
+        if os.environ.get("PE_MCP_RUNS_DIR")
+        else None
+    )
+    default_fixture = (
+        runs_dir / "design_fixture.ndjson"
+        if runs_dir is not None
+        else Path(__file__).resolve().parents[2]
+        / "knowledge"
+        / "demo_dab"
+        / "runs"
+        / "design_fixture.ndjson"
+    )
     ap = argparse.ArgumentParser(prog="checker", description=__doc__)
     ap.add_argument(
         "--kb",
@@ -459,14 +475,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--expectations",
         type=Path,
-        default=Path(__file__).resolve().parents[1]
-        / "demo"
+        default=Path(__file__).resolve().parents[2]
+        / "knowledge"
+        / "demo_dab"
         / "design_expectations.json",
     )
     ap.add_argument(
         "--scenario",
         type=Path,
-        default=Path(__file__).resolve().parents[1] / "demo" / "design.md",
+        default=Path(__file__).resolve().parents[2]
+        / "knowledge"
+        / "demo_dab"
+        / "design.md",
     )
     ap.add_argument(
         "--check-fixture",
@@ -476,10 +496,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--fixture",
         type=Path,
-        default=Path(__file__).resolve().parents[1]
-        / "demo"
-        / "runs"
-        / "design_fixture.ndjson",
+        default=default_fixture,
+        help=(
+            "recorded fixture (default: $PE_MCP_RUNS_DIR/design_fixture.ndjson "
+            "when set, else knowledge/demo_dab/runs/design_fixture.ndjson)"
+        ),
     )
     args = ap.parse_args(argv)
 
@@ -493,6 +514,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"FAIL: opencode run exited {r.returncode}:\n{r.stderr[-800:]}")
             return 1
         ndjson = r.stdout
+        args.fixture.parent.mkdir(parents=True, exist_ok=True)
         (args.fixture.parent / "latest.ndjson").write_text(ndjson, encoding="utf-8")
 
     calls, text = parse_stream(ndjson, args.kb)

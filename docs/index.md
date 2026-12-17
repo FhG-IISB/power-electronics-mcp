@@ -1,8 +1,8 @@
 # power-electronics-mcp
 
 An MCP server for power-electronics design. A local LLM drives **43 typed tools** over
-the verified [`lepy`](https://pypi.org/project/lepy/) library - no shell, no arbitrary
-code, honest degradation when a solver is missing.
+the package's engine library (the verified physics core, formerly `lepy`) - no shell, no
+arbitrary code, honest degradation when a solver is missing.
 
 The headline capability is a **self-checking demo**: one scenario designs and verifies a
 3 kW isolated DAB converter (core selection, transformer design, core and winding loss,

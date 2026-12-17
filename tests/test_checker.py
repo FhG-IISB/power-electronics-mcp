@@ -1,7 +1,7 @@
 """Unit tests for the acceptance NDJSON parser and arg/text matchers.
 
-Fixture: scripts/demo/runs/design_fixture.ndjson (a real headless opencode run of
-scripts/demo/design.md against the local power-electronics-mcp server, committed).
+Fixture: knowledge/demo_dab/runs/design_fixture.ndjson (a real headless opencode run of
+knowledge/demo_dab/design.md against the local power-electronics-mcp server, committed).
 """
 
 import json
@@ -16,8 +16,8 @@ import checker
 
 FIXTURE = (
     Path(__file__).resolve().parents[1]
-    / "scripts"
-    / "demo"
+    / "knowledge"
+    / "demo_dab"
     / "runs"
     / "design_fixture.ndjson"
 )
@@ -166,8 +166,8 @@ def test_check_passes_on_known_answers():
     exp = json.loads(
         (
             Path(__file__).resolve().parents[1]
-            / "scripts"
-            / "demo"
+            / "knowledge"
+            / "demo_dab"
             / "design_expectations.json"
         ).read_text()
     )
@@ -232,8 +232,8 @@ def test_prep_fixture_files_materializes_referenced_writes(tmp_path):
 def test_minify_fixture_keeps_calls_text_and_feed_writes():
     svg = str(
         Path(__file__).resolve().parents[1]
-        / "scripts"
-        / "demo"
+        / "knowledge"
+        / "demo_dab"
         / "assets"
         / "curve.svg"
     )

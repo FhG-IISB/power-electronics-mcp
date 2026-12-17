@@ -7,7 +7,11 @@ build/
 site/
 *.egg-info/
 scripts/acceptance/runs/latest.ndjson
-scripts/demo/runs/latest.ndjson
-src/power_electronics_mcp/sandbox/
+knowledge/demo_dab/runs/latest.ndjson
+# project-root demo runs (PE_MCP_RUNS_DIR in .env)
+runs/
+power_electronics_mcp/sandbox/
 .elmer.lock
 opencode.json
+# local configuration (copy .env.example -> .env)
+.env

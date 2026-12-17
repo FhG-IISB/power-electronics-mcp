@@ -8,19 +8,18 @@ import shutil
 from pathlib import Path
 
 FILES = [
-    "components/magnetics/cores/pq/card.md",
-    "components/magnetics/cores/pq/pq40_40_tdk.yaml",
-    "components/magnetics/cores/pq/pq50_50_tdk.yaml",
-    "components/semis/IMT65R020M2H/card.md",
-    "components/semis/IMT65R020M2H/data.yaml",
-    "components/semis/IMT65R020M2H/models/own.lib",
-    "components/semis/IMT65R020M2H/switching.yaml",
-    "components/semis/IMT65R020M2H/swloss_lut.json",
-    "recipes/ngspice/dab_sps_power_control.py",
+    "magnetics/cores/pq/card.md",
+    "magnetics/cores/pq/pq40_40_tdk.yaml",
+    "magnetics/cores/pq/pq50_50_tdk.yaml",
+    "semiconductors/mosfets/IMT65R020M2H/card.md",
+    "semiconductors/mosfets/IMT65R020M2H/data.yaml",
+    "semiconductors/mosfets/IMT65R020M2H/models/own.lib",
+    "semiconductors/mosfets/IMT65R020M2H/switching.yaml",
+    "semiconductors/mosfets/IMT65R020M2H/swloss_lut.json",
 ]
 
 DIRS = [
-    "components/magnetics/materials",
+    "magnetics/materials",
 ]
 
 
@@ -36,8 +35,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.src is None:
         raise SystemExit("set LEPY_SRC_KB or pass --src (path to a le-kb checkout)")
     src = a.src.resolve()
-    if not (src / "components").is_dir():
-        raise SystemExit(f"source KB has no components/ dir: {src}")
+    if not any((src / d).is_dir() for d in ("magnetics", "semiconductors")):
+        raise SystemExit(f"source KB has no magnetics/semiconductors dirs: {src}")
     dst = a.dst.resolve()
     for rel in FILES:
         s, d = src / rel, dst / rel

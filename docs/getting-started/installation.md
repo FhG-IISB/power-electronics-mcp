@@ -7,7 +7,7 @@ pip install power-electronics-mcp        # once published to PyPI
 # or from a checkout:  pip install -e ".[full]"   (see §4)
 ```
 
-The core install brings the MCP server, the lepy library and the seed knowledge base
+The core install brings the MCP server, the engine physics library and the seed knowledge base
 (materials, cores, devices). Optional Python capability lives in extras:
 
 ```bash
@@ -78,7 +78,7 @@ FastHenry in `~/opt/...`).
 
 1. **The package + Python deps** (§1) - the engine.
 2. **An LLM + an MCP client** (e.g. opencode) - the driver; the demo is an agent
-   session that follows `scripts/demo/demo.md`.
+   session that follows `knowledge/demo_dab/demo.md`.
 3. **The solvers above** - only for the complete verification half; everything else
    degrades honestly without them.
 

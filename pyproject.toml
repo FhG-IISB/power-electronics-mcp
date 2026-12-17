@@ -63,17 +63,13 @@ Issues = "https://github.com/FhG-IISB/power-electronics-mcp/issues"
 Changelog = "https://github.com/FhG-IISB/power-electronics-mcp/blob/main/CHANGELOG.md"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/power_electronics_mcp", "libs/lepy/src/lepy"]
-
-[tool.uv.sources]
-lepy = { path = "libs/lepy", editable = true }
+packages = ["power_electronics_mcp"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "data" = "power_electronics_mcp/data"
 
 [dependency-groups]
 dev = [
-    "lepy",
     "gmsh>=4.15.2",
     "meshio>=5.3.5",
     "kiutils>=1.4.8",
@@ -88,7 +84,23 @@ dev = [
 ]
 
 [tool.ruff]
-extend-exclude = ["libs/"]
+# Vendored physics is verified-with-tests code, not style-enforced: the whole
+# modules/ library (formerly lepy/engine/domains) and the analytical modules that
+# physically live in the engine backends (moved out of the physics library).
+extend-exclude = [
+    "power_electronics_mcp/modules/",
+    "power_electronics_mcp/engine/magnetics/backends/axi2d.py",
+    "power_electronics_mcp/engine/magnetics/backends/coreloss.py",
+    "power_electronics_mcp/engine/magnetics/backends/litz.py",
+    "power_electronics_mcp/engine/magnetics/backends/rac_ladder.py",
+    "power_electronics_mcp/engine/magnetics/backends/openmagnetics.py",
+    "power_electronics_mcp/engine/layout/backends/fasthenry.py",
+    "power_electronics_mcp/engine/layout/backends/fastcap.py",
+    "power_electronics_mcp/engine/layout/backends/hoer_love.py",
+    "power_electronics_mcp/engine/layout/backends/peec/",
+    "power_electronics_mcp/engine/thermal/backends/spreading.py",
+    "power_electronics_mcp/engine/thermal/backends/zth.py",
+]
 
 [tool.pytest.ini_options]
 markers = [

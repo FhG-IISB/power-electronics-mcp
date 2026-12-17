@@ -32,4 +32,4 @@ split-cell scientific notation).
 Regenerating a fixture after a scenario/expectation change: run the live opencode
 scenario (writes `latest.ndjson`), then promote it with
 `scripts/acceptance/promote_fixture.py` (minify + redact) - see
-`scripts/demo/README.md`.
+`knowledge/demo_dab/README.md`.

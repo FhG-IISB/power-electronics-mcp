@@ -4,10 +4,15 @@
 
 Every tool is a typed MCP tool. Adding one is a fixed four-step pattern:
 
-1. A `Tools.<name>` method in `src/power_electronics_mcp/tools/<domain>.py` — the mixin
-   class for that domain (e.g. `MagneticsTools` in `magnetics.py`) — that wraps a lepy
-   entry point: validate the inputs (raise `RunnerError` with a clear message), document
-   the caveats in the docstring, and return plain values.
+1. A `Tools.<name>` method in `power_electronics_mcp/engine/<domain>/tools.py` — the
+   mixin class for that domain (e.g. `MagneticsTools` in `engine/magnetics/tools.py`) —
+   that wraps an engine entry point: validate the inputs (raise `RunnerError` with a clear
+   message), document the caveats in the docstring, and return plain values. The MCP
+   description the agent sees comes from `power_electronics_mcp/tool_descriptions.py`
+   (one place for all descriptions). Tools that shell out or pick a computation route
+   keep the route code in `engine/<domain>/backends/` (analytical facades and solver
+   adapters); `core/backend.py` declares every external tool as a `ToolSpec`;
+   `core/results.py` maps failures to the dict convention.
 2. A wrapper in the same module (first parameter `t`, delegates to `t.<name>`, converts
    `RunnerError` into `{"ok": false, "error": ...}`), added to the module's `TOOLS`
    registry; `build_server()` registers every domain's `TOOLS` automatically.
@@ -18,10 +23,10 @@ Every tool is a typed MCP tool. Adding one is a fixed four-step pattern:
 
 ## Extending the knowledge base
 
-`data/` is the seed KB: `components/magnetics/cores/pq/*.yaml` (core geometry),
-`components/magnetics/materials/*` (ferrite data), `components/semis/*` (device data +
-switching-loss LUTs), `recipes/` (the verified ngspice DAB recipe). Tools resolve the KB
-via `$LEPY_KB` or the bundled `data/` inside the wheel. Add a component by adding its
+`data/` is the seed KB: `magnetics/cores/pq/*.yaml` (core geometry),
+`magnetics/materials/*` (ferrite data), `semiconductors/*` (device data +
+switching-loss LUTs). Tools resolve the KB via `$LEPY_KB` or the bundled `data/` inside
+the wheel. Add a component by adding its
 YAML and a known-answer test.
 
 ## Honest degradation

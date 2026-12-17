@@ -67,14 +67,14 @@ def main(argv: list[str] | None = None) -> int:
                     },
                     {
                         "action": "read",
-                        "resource": "scripts/demo/**",
+                        "resource": "knowledge/**",
                         "effect": "allow",
                     },
                     {"action": "read", "resource": "docs/**", "effect": "allow"},
                     {"action": "read", "resource": "data/**", "effect": "allow"},
                     {
                         "action": "glob",
-                        "resource": "scripts/demo/**",
+                        "resource": "knowledge/**",
                         "effect": "allow",
                     },
                     {"action": "glob", "resource": "docs/**", "effect": "allow"},

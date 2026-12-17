@@ -6,8 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from power_electronics_mcp.hardening import apply_mem_limit, install_ngspice_sandbox
-from power_electronics_mcp.runner import RunnerError
+from power_electronics_mcp.core.hardening import (
+    apply_mem_limit,
+    install_ngspice_sandbox,
+)
+from power_electronics_mcp.core.runner import RunnerError
 
 
 def test_apply_mem_limit_sets_soft_limit():
@@ -39,8 +42,8 @@ def test_apply_mem_limit_preserves_finite_hard():
 
     code = (
         "import resource\n"
-        "from power_electronics_mcp.hardening import apply_mem_limit\n"
-        "from power_electronics_mcp.runner import RunnerError\n"
+        "from power_electronics_mcp.core.hardening import apply_mem_limit\n"
+        "from power_electronics_mcp.core.runner import RunnerError\n"
         "resource.setrlimit(resource.RLIMIT_AS, (int(4e9), int(16e9)))\n"
         "applied = apply_mem_limit(8.0)\n"
         "after = resource.getrlimit(resource.RLIMIT_AS)\n"

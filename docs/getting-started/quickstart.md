@@ -10,13 +10,13 @@ cd power-electronics-mcp
 opencode
 ```
 
-then paste the content of `scripts/demo/demo.md` as the first message. Watch the agent
+then paste the content of `knowledge/demo_dab/demo.md` as the first message. Watch the agent
 call the tools phase by phase. The run ends with a single `demo.html` dashboard showing
 both the design and verification halves - every table, the charts, the KiCad PCB render
 and the elmer |B| field render.
 
-The scenario is split into two fixture sources, `scripts/demo/design.md` (design) and
-`scripts/demo/verify.md` (verification); the combined `demo.md` runs both and ends with
+The scenario is split into two fixture sources, `knowledge/demo_dab/design.md` (design) and
+`knowledge/demo_dab/verify.md` (verification); the combined `demo.md` runs both and ends with
 one dashboard.
 
 ## Prove it passes (fixture + checker)
@@ -25,8 +25,8 @@ The repo records a live run's tool calls as fixtures and replays them determinis
 
 ```bash
 LEPY_ELMER_PREFIX=$HOME/opt/elmer-mumps .venv/bin/python scripts/acceptance/checker.py \
-  --scenario scripts/demo/design.md --expectations scripts/demo/design_expectations.json \
-  --fixture scripts/demo/runs/design_fixture.ndjson --check-fixture
+  --scenario knowledge/demo_dab/design.md --expectations knowledge/demo_dab/design_expectations.json \
+  --fixture knowledge/demo_dab/runs/design_fixture.ndjson --check-fixture
 ```
 
 Exit 0 = every expected tool was called with in-bounds arguments, its replayed result
