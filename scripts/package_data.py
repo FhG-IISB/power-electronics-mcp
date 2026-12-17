@@ -1,4 +1,4 @@
-"""Rebuild the bundled data/ seed KB from a le-kb checkout (LEPY_SRC_KB)."""
+"""Rebuild the bundled data/ seed KB from a knowledge-base checkout (LEPY_SRC_KB)."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     a = ap.parse_args(argv)
     if a.src is None:
-        raise SystemExit("set LEPY_SRC_KB or pass --src (path to a le-kb checkout)")
+        raise SystemExit("set LEPY_SRC_KB or pass --src (path to a knowledge-base checkout)")
     src = a.src.resolve()
     if not any((src / d).is_dir() for d in ("magnetics", "semiconductors")):
         raise SystemExit(f"source KB has no magnetics/semiconductors dirs: {src}")

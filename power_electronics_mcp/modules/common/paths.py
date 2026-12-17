@@ -54,7 +54,7 @@ def demo_dab() -> Path:
 def blob(sha_prefix: str) -> Path:
     """Path of a blob in the blob store (sibling of the knowledge base) by sha256 prefix."""
     base = (
-        Path(os.environ.get("LEPY_BLOBS", kb_root().parent / "le-kb-blobs")) / "sha256"
+        Path(os.environ.get("LEPY_BLOBS", kb_root().parent / "power-electronics-mcp-blobs")) / "sha256"
     )
     hits = list(base.glob(f"{sha_prefix[:2]}/{sha_prefix}*"))
     if len(hits) != 1:

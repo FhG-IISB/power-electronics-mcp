@@ -4093,9 +4093,7 @@ def test_elmer_thermal_rejects_sif_injection():
 def test_magnetics_cores_rejects_traversal():
     # an absolute core name must not escape the bundled PQ data directory
     with pytest.raises(RunnerError):
-        T.magnetics_cores(
-            "/user_data/coelho/LE-Workbench/archive/2026-11_potcore-loss/data/cores/pq50_50_tdk"
-        )
+        T.magnetics_cores("/data/magnetics/cores/pq/pq50_50_tdk")
     with pytest.raises(RunnerError):
         T.magnetics_cores("../pq50_50_tdk")
 

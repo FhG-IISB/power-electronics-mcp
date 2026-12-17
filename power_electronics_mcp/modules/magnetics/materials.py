@@ -29,7 +29,7 @@ MAGNET_MATERIALS = [
 
 def magnet_blob(name: str) -> str | None:
     man = (
-        Path(os.environ.get("LEPY_BLOBS", paths.kb_root().parent / "le-kb-blobs"))
+        Path(os.environ.get("LEPY_BLOBS", paths.kb_root().parent / "power-electronics-mcp-blobs"))
         / "MANIFEST.tsv"
     )
     if man.exists():

@@ -131,5 +131,6 @@ blobs.
 ## Status
 
 43 tools with known-answer tests, write-gated outputs, hardening knobs, and two
-self-checking demo scenarios (design 27/27, verify 15/15). Open-sourced from the
-internal le-kb workbench; the full knowledge base stays internal.
+self-checking demo scenarios (design 27/27, verify 15/15). The public wheel
+ships with the seed knowledge base; a fuller knowledge base (datasheets,
+additional cores/materials) can be provided via `--kb` / `$LEPY_KB`.

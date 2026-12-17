@@ -13,10 +13,8 @@ from acceptance.checker import _minify_fixture
 raw, out = sys.argv[1], sys.argv[2]
 text = Path(raw).read_text(encoding="utf-8")
 minified = _minify_fixture(text)
-minified = minified.replace("/user_data/coelho", "/tmp/scratch").replace(
-    "/home/users/coelho", "/tmp/scratch"
-)
-# normalise any other absolute home forms to /tmp/scratch
+# redact any absolute home/workbench path forms to /tmp/scratch
 minified = re.sub(r"/home/users/[A-Za-z0-9_.-]+", "/tmp/scratch", minified)
+minified = re.sub(r"/user_data/[A-Za-z0-9_.-]+", "/tmp/scratch", minified)
 Path(out).write_text(minified, encoding="utf-8")
 print(f"wrote {out} ({len(minified.splitlines())} lines)")

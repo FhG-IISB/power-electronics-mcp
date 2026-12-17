@@ -55,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
         },
         "agents": {
             "demo": {
-                "description": "Run the pe-design-mcp demo: MCP tools only, shell hard-denied, read/glob scoped to the repo.",
+                "description": "Run the power-electronics-mcp demo: MCP tools only, shell hard-denied, read/glob scoped to the repo.",
                 "mode": "primary",
                 "permissions": [
                     {"action": "shell", "resource": "*", "effect": "deny"},

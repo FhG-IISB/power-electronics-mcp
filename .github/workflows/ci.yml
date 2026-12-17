@@ -16,6 +16,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  public-scan:
+    # Public-repo guard: nothing internal may ever be committed here. Scans the
+    # tree for internal hosts, workbench paths and home-dir names, and fails the
+    # build if it finds any.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan tracked files for internal references
+        run: |
+          set +e
+          # Excludes this workflow file itself so the scan pattern does not
+          # match its own definition inside it.
+          HITS=$(git grep -nIE 'iisb-gitlab|gitlab\.iisb|/user_data/[A-Za-z0-9_.-]+|/home/users/(coelho|kruse|weitz)|LE-Workbench|le-kb|ki-[0-9]+\.iisb|@iisb\.fraunhofer\.de' -- ':!uv.lock' ':!.github/workflows/ci.yml')
+          if [ -n "$HITS" ]; then
+            echo "::error::internal references found in public repo:"
+            echo "$HITS"
+            exit 1
+          fi
+          echo "public-scan OK"
+
   quality:
     runs-on: ubuntu-latest
     steps:
