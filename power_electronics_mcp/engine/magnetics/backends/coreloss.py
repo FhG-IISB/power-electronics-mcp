@@ -135,7 +135,7 @@ class BandSteinmetz:
 
             warnings.warn(
                 f"BandSteinmetz {self.material}: f outside data {self.fj[0] / 1e3:.0f}…{self.fj[-1] / 1e3:.0f} kHz — coefficients are HELD "
-                f"(not extrapolated); use lepy.magnetics.materials.sources('{self.material}') for better data",
+                f"(not extrapolated); use power_electronics_mcp.modules.magnetics.materials.sources('{self.material}') for better data",
                 stacklevel=2,
             )
         lf = np.log(np.clip(f, self.fj[0], self.fj[-1]))

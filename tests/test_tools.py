@@ -19,7 +19,7 @@ from scipy import stats
 from power_electronics_mcp.core.runner import RunnerError
 from power_electronics_mcp.server import Tools, _resolve_bin
 
-KB = Path(os.environ.get("LEPY_KB", Path(__file__).resolve().parents[1] / "data"))
+KB = Path(os.environ.get("PEM_DATA", Path(__file__).resolve().parents[1] / "data"))
 T = Tools(KB)
 
 
@@ -297,7 +297,7 @@ def test_vischeck_rejects_invalid_inputs(label, kwargs):
 
 def test_gatedrive_victim_rc_divider():
     # slow dV/dt with R_off huge: v_gs settles to the capacitive divider
-    # V*C_gd/(C_gs+C_gd) (lepy closed form, gate-drive). C_gs 2026.5 pF,
+    # V*C_gd/(C_gs+C_gd) (power-electronics-mcp closed form, gate-drive). C_gs 2026.5 pF,
     # C_gd 11.5 pF, 400 V edge -> 2.26 V victim peak.
     r = T.gatedrive_victim(
         c_gs_f=2026.5e-12,
@@ -460,7 +460,7 @@ def test_thermal_electrothermal_rejects_invalid_inputs(label, kwargs):
 
 def test_magnetics_planar_from_row():
     # planar transformer from a sweep row: layer sequence + core geometry
-    # (lepy.magnetics.planar.from_row; G=2Lp-1 -> fully interleaved P,S,P,S)
+    # (power_electronics_mcp.modules.magnetics.planar.from_row; G=2Lp-1 -> fully interleaved P,S,P,S)
     row = {
         "Lp": 2,
         "G": 3,
@@ -529,7 +529,7 @@ def test_magnetics_planar_rejects_bad_row(label, row):
 
 def test_datasheet_curves_strokes(tmp_path):
     # a tiny SVG path (fill none, stroke-width) is digitised; log axis maps
-    # page coords to values (lepy.datasheet.svgcurves).
+    # page coords to values (power_electronics_mcp.modules.datasheet.svgcurves).
     svg = tmp_path / "a.svg"
     svg.write_text(
         '<svg xmlns="http://www.w3.org/2000/svg"><g transform="matrix(1,0,0,-1,0,100)">'
@@ -805,7 +805,7 @@ def test_magnetics_bias_loss_rejects_bad_rows_and_biases():
             bad, "tri0.5", t_c=90.0, f0_hz=150e3, f_hz=150e3, b_pk_t=[0.04], h_am=[0.0]
         )
     with pytest.raises(RunnerError):
-        # non-ascending bias levels break lepy's searchsorted interpolation
+        # non-ascending bias levels break power-electronics-mcp's searchsorted interpolation
         T.magnetics_bias_loss(
             rows,
             "tri0.5",
@@ -1840,7 +1840,7 @@ def test_layout_creepage_rejects_invalid_inputs(label, kwargs):
 
 
 def test_magnetics_partial_l_filament_and_grover():
-    # Hoer-Love/Grover known answers (lepy test_layout.py, independent):
+    # Hoer-Love/Grover known answers (power-electronics-mcp test_layout.py, independent):
     # - mutual of two very thin bars tends to the coaxial-filament value
     # - the exact self inductance of a long thin bar matches Grover's formula
     for d in (1e-3, 5e-3):
@@ -1862,7 +1862,7 @@ def test_magnetics_partial_l_filament_and_grover():
 
 def test_magnetics_partial_l_loop_pair_below_plate():
     # finite-strip go/return loop stays below the fringing-free parallel-plate
-    # value mu0*l*(gap + 2t/3)/w (lepy test_layout.py)
+    # value mu0*l*(gap + 2t/3)/w (power-electronics-mcp test_layout.py)
     r = T.magnetics_partial_l(kind="loop", l_m=0.02, w_m=5e-3, t_m=35e-6, gap_m=0.2e-3)
     assert r["ok"] is True
     assert 0.85 * 1.1226e-9 < r["L_h"] < 1.1226e-9
@@ -2009,7 +2009,7 @@ def test_dab_modulation_full_waveforms_physical_units():
 
 def test_dab_modulation_optimise_tps_beats_sps():
     # d = 1.6, p = 0.1 base: TPS optimised for min Irms must meet the power and
-    # beat SPS by >= 50 % Irms (lepy test_dab_modulation V3)
+    # beat SPS by >= 50 % Irms (power-electronics-mcp test_dab_modulation V3)
     v1, v2, n, l, f = 400.0, 640.0, 1.0, 30.0, 100e3
     p_b = v1**2 / (8 * f * l * 1e-6)
     p_t = 0.1 * p_b
@@ -2231,7 +2231,7 @@ def test_dab_modulation_rejects_invalid_inputs(label, kwargs):
 
 
 def test_capacitance_reference_known_answers():
-    # lepy's own independent references (test_layout.py):
+    # power-electronics-mcp's own independent references (test_layout.py):
     # - two coaxial disks far apart -> 4*eps0*R; small-gap -> Kirchhoff asymptote
     # - coated sphere degenerates to the bare sphere and to eps_r*sphere
     r = T.capacitance_reference(kind="love_disks", r_m=10e-3, d_m=1e3 * 10e-3, n=200)
@@ -2455,7 +2455,7 @@ def test_thermal_grid_1d_exact_plate():
 
 def test_thermal_grid_fin_closed_form():
     # rectangular fin 50x10x2 mm, base at 100 C, h = 50 elsewhere at 40 C:
-    # the convected heat must match the fin closed form (lepy test, rel 0.01)
+    # the convected heat must match the fin closed form (power-electronics-mcp test, rel 0.01)
     L, w, t, k, h = 50.0, 10.0, 2.0, 200.0, 50.0
     r = T.thermal_grid(
         boxes=[
@@ -2650,7 +2650,7 @@ def test_thermal_grid_converged_flag_is_honest():
 def test_thermal_grid_combinations():
     # same-name copper boxes (one body, two regions), orthotropic k, volumetric
     # source, wildcard-body robin with a hole side and a temperature table,
-    # nz sub-layers: every lepy surface exercised together
+    # nz sub-layers: every power-electronics-mcp surface exercised together
     r = T.thermal_grid(
         boxes=[
             {
@@ -3167,8 +3167,8 @@ def test_viz_publish_rejects_bad_inputs(tmp_path):
 
 
 @pytest.mark.skipif(
-    shutil.which("ElmerSolver") is None and not os.environ.get("LEPY_ELMER_PREFIX"),
-    reason="ElmerFEM not available (set LEPY_ELMER_PREFIX or put ElmerSolver on PATH)",
+    shutil.which("ElmerSolver") is None and not os.environ.get("PEM_ELMER_PREFIX"),
+    reason="ElmerFEM not available (set PEM_ELMER_PREFIX or put ElmerSolver on PATH)",
 )
 @pytest.mark.skipif(
     not os.environ.get("PE_MCP_SLOW"),
@@ -3306,7 +3306,7 @@ def test_heatsink_sizing_free_convection_higher():
 
 
 @pytest.mark.skipif(
-    _resolve_bin("ngspice", "LEPY_NGSPICE_PREFIX") is None,
+    _resolve_bin("ngspice", "PEM_NGSPICE_PREFIX") is None,
     reason="ngspice not on PATH",
 )
 def test_ngspice_dab_sps():
@@ -3416,7 +3416,7 @@ def test_rac_ladder_rejects_degenerate():
 
 
 @pytest.mark.skipif(
-    _resolve_bin("ngspice", "LEPY_NGSPICE_PREFIX") is None,
+    _resolve_bin("ngspice", "PEM_NGSPICE_PREFIX") is None,
     reason="ngspice not on PATH",
 )
 def test_ngspice_dab_sps_default_still_ideal():
@@ -3428,7 +3428,7 @@ def test_ngspice_dab_sps_default_still_ideal():
 
 
 @pytest.mark.skipif(
-    _resolve_bin("ngspice", "LEPY_NGSPICE_PREFIX") is None,
+    _resolve_bin("ngspice", "PEM_NGSPICE_PREFIX") is None,
     reason="ngspice not on PATH",
 )
 def test_ngspice_dab_sps_with_rac_ladder():
@@ -3638,7 +3638,7 @@ def test_elmer_thermal_degrades_cleanly_without_elmer(tmp_path):
         ],
         probes_mm=[[10.0, 10.0, 0.5]],
     )
-    if shutil.which("ElmerSolver") is None and not os.environ.get("LEPY_ELMER_PREFIX"):
+    if shutil.which("ElmerSolver") is None and not os.environ.get("PEM_ELMER_PREFIX"):
         assert r["ok"] is False
         assert "Elmer" in r["error"]  # honest degrade
     else:
@@ -3646,8 +3646,8 @@ def test_elmer_thermal_degrades_cleanly_without_elmer(tmp_path):
 
 
 @pytest.mark.skipif(
-    shutil.which("ElmerSolver") is None and not os.environ.get("LEPY_ELMER_PREFIX"),
-    reason="ElmerFEM not available (set LEPY_ELMER_PREFIX or put ElmerSolver on PATH)",
+    shutil.which("ElmerSolver") is None and not os.environ.get("PEM_ELMER_PREFIX"),
+    reason="ElmerFEM not available (set PEM_ELMER_PREFIX or put ElmerSolver on PATH)",
 )
 def test_elmer_thermal_solves_known_answer(tmp_path):
     # 20x20x1 mm copper, 2500 W/m2 top flux, h = 50 W/m2K at bottom, T_ext = 0:
@@ -3681,8 +3681,8 @@ def test_elmer_thermal_solves_known_answer(tmp_path):
 
 
 @pytest.mark.skipif(
-    shutil.which("ElmerSolver") is None and not os.environ.get("LEPY_ELMER_PREFIX"),
-    reason="ElmerFEM not available (set LEPY_ELMER_PREFIX or put ElmerSolver on PATH)",
+    shutil.which("ElmerSolver") is None and not os.environ.get("PEM_ELMER_PREFIX"),
+    reason="ElmerFEM not available (set PEM_ELMER_PREFIX or put ElmerSolver on PATH)",
 )
 def test_elmer_magnetics_degrades_cleanly_without_elmer(tmp_path):
     # Elmer absent: honest degrade dict, never a fake L or a silent skip
@@ -3695,7 +3695,7 @@ def test_elmer_magnetics_degrades_cleanly_without_elmer(tmp_path):
         cases={"sc": {"p": 1.0}},
         axisym=True,  # fast path when Elmer IS present (3D is ~3 min, tested separately)
     )
-    if shutil.which("ElmerSolver") is None and not os.environ.get("LEPY_ELMER_PREFIX"):
+    if shutil.which("ElmerSolver") is None and not os.environ.get("PEM_ELMER_PREFIX"):
         assert r["ok"] is False
         assert "Elmer" in r["error"]
     else:
@@ -3753,8 +3753,8 @@ def test_elmer_magnetics_rejects_invalid_inputs(label, overrides):
 
 
 @pytest.mark.skipif(
-    shutil.which("ElmerSolver") is None and not os.environ.get("LEPY_ELMER_PREFIX"),
-    reason="ElmerFEM not available (set LEPY_ELMER_PREFIX or put ElmerSolver on PATH)",
+    shutil.which("ElmerSolver") is None and not os.environ.get("PEM_ELMER_PREFIX"),
+    reason="ElmerFEM not available (set PEM_ELMER_PREFIX or put ElmerSolver on PATH)",
 )
 def test_elmer_magnetics_axisym_linearity(tmp_path):
     # 2D axisymmetric PQ40/40 (mu_r 1500, one 5-turn winding): magnetostatics is LINEAR,
@@ -3777,8 +3777,8 @@ def test_elmer_magnetics_axisym_linearity(tmp_path):
 
 
 @pytest.mark.skipif(
-    shutil.which("ElmerSolver") is None and not os.environ.get("LEPY_ELMER_PREFIX"),
-    reason="ElmerFEM not available (set LEPY_ELMER_PREFIX or put ElmerSolver on PATH)",
+    shutil.which("ElmerSolver") is None and not os.environ.get("PEM_ELMER_PREFIX"),
+    reason="ElmerFEM not available (set PEM_ELMER_PREFIX or put ElmerSolver on PATH)",
 )
 @pytest.mark.skipif(
     not os.environ.get("PE_MCP_SLOW"),
@@ -3801,7 +3801,7 @@ def test_elmer_magnetics_3d_solves_known_answer(tmp_path):
 
 
 @pytest.mark.skipif(
-    _resolve_bin("fastcap", "LEPY_FASTCAP_PREFIX") is None,
+    _resolve_bin("fastcap", "PEM_FASTCAP_PREFIX") is None,
     reason="fastcap binary not built (see kb/tools/fastcap/build.sh)",
 )
 def test_fastcap_capacitance_isolated_sphere(tmp_path):
@@ -3818,7 +3818,7 @@ def test_fastcap_capacitance_isolated_sphere(tmp_path):
 
 
 @pytest.mark.skipif(
-    _resolve_bin("fastcap", "LEPY_FASTCAP_PREFIX") is None,
+    _resolve_bin("fastcap", "PEM_FASTCAP_PREFIX") is None,
     reason="fastcap binary not built (see kb/tools/fastcap/build.sh)",
 )
 def test_fastcap_capacitance_two_disk_pair(tmp_path):
@@ -3866,11 +3866,11 @@ def test_fastcap_capacitance_degrades_without_binary():
 
 
 @pytest.mark.skipif(
-    _resolve_bin("fasthenry", "LEPY_FASTHENRY_PREFIX") is None,
+    _resolve_bin("fasthenry", "PEM_FASTHENRY_PREFIX") is None,
     reason="fasthenry binary not built (see kb/tools/fasthenry/card.md)",
 )
 @pytest.mark.skipif(
-    _resolve_bin("fasthenry", "LEPY_FASTHENRY_PREFIX") is None,
+    _resolve_bin("fasthenry", "PEM_FASTHENRY_PREFIX") is None,
     reason="fasthenry binary not on PATH",
 )
 def test_fasthenry_parasitics_straight_bar(tmp_path):
@@ -3918,7 +3918,7 @@ def test_fasthenry_parasitics_rejects_bad_inputs():
 
 
 def test_fasthenry_parasitics_degrades_without_binary():
-    if _resolve_bin("fasthenry", "LEPY_FASTHENRY_PREFIX") is not None:
+    if _resolve_bin("fasthenry", "PEM_FASTHENRY_PREFIX") is not None:
         pytest.skip("fasthenry present on this machine")
     r = T.fasthenry_parasitics(
         5.8e7,
@@ -3934,8 +3934,8 @@ def test_fasthenry_parasitics_degrades_without_binary():
 
 
 @pytest.mark.skipif(
-    shutil.which("ElmerSolver") is None and not os.environ.get("LEPY_ELMER_PREFIX"),
-    reason="ElmerFEM not available (set LEPY_ELMER_PREFIX or put ElmerSolver on PATH)",
+    shutil.which("ElmerSolver") is None and not os.environ.get("PEM_ELMER_PREFIX"),
+    reason="ElmerFEM not available (set PEM_ELMER_PREFIX or put ElmerSolver on PATH)",
 )
 @pytest.mark.skipif(
     not os.environ.get("PE_MCP_SLOW"),
@@ -4439,7 +4439,7 @@ def test_design_html_writes_self_contained(tmp_path):
 
 
 @pytest.mark.skipif(
-    _resolve_bin("kicad-cli", "LEPY_KICAD_CLI_PREFIX") is None,
+    _resolve_bin("kicad-cli", "PEM_KICAD_CLI_PREFIX") is None,
     reason="kicad-cli not on PATH",
 )
 def test_design_html_pcb_render(tmp_path):
@@ -4738,16 +4738,16 @@ def test_resolve_bin_prefix_override(tmp_path, monkeypatch):
     fake = bin_dir / "fastcap"
     fake.write_text("#!/bin/sh\n")
     fake.chmod(0o755)
-    monkeypatch.setenv("LEPY_FASTCAP_PREFIX", str(tmp_path))
-    assert _resolve_bin("fastcap", "LEPY_FASTCAP_PREFIX") == str(fake)
+    monkeypatch.setenv("PEM_FASTCAP_PREFIX", str(tmp_path))
+    assert _resolve_bin("fastcap", "PEM_FASTCAP_PREFIX") == str(fake)
     (tmp_path / "kicad-cli").write_text("#!/bin/sh\n")
     (tmp_path / "kicad-cli").chmod(0o755)
-    monkeypatch.setenv("LEPY_KICAD_CLI_PREFIX", str(tmp_path))
-    assert _resolve_bin("kicad-cli", "LEPY_KICAD_CLI_PREFIX") == str(
+    monkeypatch.setenv("PEM_KICAD_CLI_PREFIX", str(tmp_path))
+    assert _resolve_bin("kicad-cli", "PEM_KICAD_CLI_PREFIX") == str(
         tmp_path / "kicad-cli"
     )
-    monkeypatch.delenv("LEPY_FASTCAP_PREFIX")
-    assert _resolve_bin("fastcap", "LEPY_FASTCAP_PREFIX") == (
+    monkeypatch.delenv("PEM_FASTCAP_PREFIX")
+    assert _resolve_bin("fastcap", "PEM_FASTCAP_PREFIX") == (
         shutil.which("fastcap") or None
     )
 
@@ -4761,7 +4761,7 @@ def test_install_ngspice_sandbox_resolves_ngspice(tmp_path, monkeypatch):
     fake.write_text("#!/bin/sh\n")
     fake.chmod(0o755)
     monkeypatch.setenv("PE_DESIGN_MCP_SANDBOX", "1")
-    monkeypatch.setenv("LEPY_NGSPICE_PREFIX", str(tmp_path))
+    monkeypatch.setenv("PEM_NGSPICE_PREFIX", str(tmp_path))
     monkeypatch.setenv("PATH", str(bin_dir))
     monkeypatch.setattr(
         shutil,

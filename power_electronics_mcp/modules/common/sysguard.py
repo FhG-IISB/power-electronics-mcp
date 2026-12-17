@@ -21,8 +21,8 @@ Two ways to use it:
    checkpoints so that one step takes ≪ the reaction time you want (seconds).
 2. External program (FastHenry, ngspice, ElmerSolver, …): the child's process group is stopped (SIGSTOP) while the machine is over a limit
    and continued (SIGCONT) when there is room again:
-       python -m lepy.sysguard run [--cpu 90 --mem 90 --log guard.log] -- FastHenry cell.inp
-       python -m lepy.sysguard status                 # current CPU/RAM load, one line
+        python -m power_electronics_mcp.modules.common.sysguard run [--cpu 90 --mem 90 --log guard.log] -- FastHenry cell.inp
+        python -m power_electronics_mcp.modules.common.sysguard status                 # current CPU/RAM load, one line
    or `run_guarded([...])` from Python. Thread counts of an external program cannot be changed — set them at its start (env vars).
 
 OOM protection (a kernel OOM with an UNguarded Elmer next to a guarded job):
@@ -30,7 +30,7 @@ OOM protection (a kernel OOM with an UNguarded Elmer next to a guarded job):
   → if the RAM runs out anyway, the kernel kills a guarded job, not the desktop/IDE.
 - `run_guarded` terminates its child group itself at `mem_kill` (default 95 %) — a paused job keeps its RAM, so pausing alone cannot
   stop a foreign process from filling the machine. The caller sees a non-zero exit code; scripts must be resumable.
-- A guard protects only jobs that run under it: EVERY long job of every project runs guarded (lepy.elmer.solve does it by default).
+- A guard protects only jobs that run under it: EVERY long job of every project runs guarded (power_electronics_mcp.modules.solvers.elmer.solve does it by default).
 Limits of the method:
 - Pausing does not FREE memory; it only stops growth. If others fill the RAM while we hold memory, we wait (and log) — by design.
   For big allocations call check(need_bytes=…) BEFORE allocating, so the job waits instead of pushing the machine over the limit.
@@ -608,7 +608,7 @@ def main(argv=None):
     import argparse
 
     ap = argparse.ArgumentParser(
-        prog="python -m lepy.sysguard", description=__doc__.split("\n")[0]
+         prog="python -m power_electronics_mcp.modules.common.sysguard", description=__doc__.split("\n")[0]
     )
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status", help="print current CPU/RAM load")

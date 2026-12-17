@@ -106,7 +106,7 @@ def test_gmsh_tools_work_in_worker_thread():
     from power_electronics_mcp.server import Tools
 
     t = Tools(
-        os.environ.get("LEPY_KB", str(Path(__file__).resolve().parents[1] / "data"))
+        os.environ.get("PEM_DATA", str(Path(__file__).resolve().parents[1] / "data"))
     )
     out: dict = {}
 

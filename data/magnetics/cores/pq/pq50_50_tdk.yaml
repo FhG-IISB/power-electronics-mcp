@@ -4,7 +4,7 @@
 # drawing (scale ~16.9 px/mm top view, ~14.4 px/mm side view, approx. +-0.2 mm)
 # and are NOT dimensions printed by TDK.
 
-name: "PQ 50/50 TDK"   # read by lepy PQCore.from_yaml
+name: "PQ 50/50 TDK"   # read by power_electronics_mcp.modules.magnetics.cores.PQCore.from_yaml
 source:
   file: null
   title: "Ferrites and accessories - PQ 50/50 - Core and accessories"

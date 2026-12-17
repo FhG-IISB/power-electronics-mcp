@@ -13,7 +13,7 @@
 
 ```bash
 .venv/bin/python -m pytest tests/ -q -k "not slow"      # fast gate (CI)
-LEPY_ELMER_PREFIX=$HOME/opt/elmer-mumps PE_MCP_SLOW=1 \
+PEM_ELMER_PREFIX=$HOME/opt/elmer-mumps PE_MCP_SLOW=1 \
   .venv/bin/python -m pytest tests/ -q                   # + slow field-solver tests
 ```
 

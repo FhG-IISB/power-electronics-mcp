@@ -24,7 +24,7 @@ def run_peec_parasitics(
     port_axis: str = "z",
     timeout_s: int = 120,
 ):
-    """Layout parasitic R/L via lepy.layout.peec (magnetostatic PEEC."""
+    """Layout parasitic R/L via power_electronics_mcp.modules.layout.peec (magnetostatic PEEC."""
     import time as _time
 
 

@@ -291,7 +291,7 @@ class MagneticsTools:
         t_c: float,
         f_hz: float | None = None,
     ):
-        """iGSE core loss from an arbitrary piecewise-linear flux waveform via lepy.magnetics.coreloss .
+        """iGSE core loss from an arbitrary piecewise-linear flux waveform via power_electronics_mcp.modules.magnetics.coreloss .
 
         material: the KB material (fitted to a Steinmetz model - k, alpha, beta plus the quadratic
         temperature factor ct). t_s/b_s: one period of the flux waveform (s / T, strictly increasing
@@ -376,7 +376,7 @@ class MagneticsTools:
         f_band: float = 1.45,
         biases_am: list | None = None,
     ):
-        """Bias-aware ferrite core loss via lepy.magnetics.magnet_model .
+        """Bias-aware ferrite core loss via power_electronics_mcp.modules.magnetics.magnet_model .
 
         rows: the measured/simulated loss dataset, one dict per point with columns Frequency [Hz],
         Flux_Density [T] (AC peak), DC_Bias [A/m], Duty_P/Duty_N, Temperature [degC],
@@ -470,7 +470,7 @@ class MagneticsTools:
                 biases.append(b)
             if any(biases[i] >= biases[i + 1] for i in range(len(biases) - 1)):
                 raise RunnerError(
-                    "biases_am must be strictly ascending (lepy searchsorted)"
+                    "biases_am must be strictly ascending (power-electronics-mcp searchsorted)"
                 )
         else:
             biases = (0, 15, 30, 45)
@@ -557,7 +557,7 @@ class MagneticsTools:
         n_s: int = 6,
         mode: str = "free",
     ):
-        """Foil/parallel-layer AC resistance via lepy.magnetics.parallel_layers .
+        """Foil/parallel-layer AC resistance via power_electronics_mcp.modules.magnetics.parallel_layers .
 
         layers: [{winding ('P'/'S'), z (m, layer position), t (m, copper thickness)}] top-to-bottom;
         i_p_a: primary current (A, peak); f_hz; l_m/b_m: foil length/width (m); rho: resistivity
@@ -629,7 +629,7 @@ class MagneticsTools:
         gap_m: float | None = None,
         stacked: bool = True,
     ):
-        """Exact partial inductances of rectangular bars via lepy.layout.partial (Hoer & Love 1965).
+        """Exact partial inductances of rectangular bars via power_electronics_mcp.modules.layout.partial (Hoer & Love 1965).
 
         Bars are axis-aligned with current along +z: {x, y, z} = minimum corner, {wx, wy} cross-
         section, l length (m). kind: 'self' (bar -> L_self), 'mutual' (bar_a, bar_b -> L_mutual),
@@ -717,7 +717,7 @@ class MagneticsTools:
         l_target_h: float,
         n_sec: int = 20,
     ):
-        """Fit a passive Foster RL ladder to R_ac(f) (lepy.magnetics.rac_ladder, NNLS)."""
+        """Fit a passive Foster RL ladder to R_ac(f) (power_electronics_mcp.modules.magnetics.rac_ladder, NNLS)."""
         from power_electronics_mcp.engine.magnetics.backends.rac_ladder import (
             fit_ladder,
         )
@@ -753,7 +753,7 @@ class MagneticsTools:
 
     @_logged
     def magnetics_planar(self, row: dict):
-        """Planar transformer geometry from a sweep row via lepy.magnetics.planar .
+        """Planar transformer geometry from a sweep row via power_electronics_mcp.modules.magnetics.planar .
 
         row: {Lp (layer pairs), G (interleaving: 1 = separate, 2 = S-P-S, 2*Lp-1 = fully
         interleaved), Np (primary turns), tcu (copper thickness m), d_ins (insulation m, optional),
@@ -835,7 +835,7 @@ def magnetics_cores(
     material: str = "n97",
     t_c: float = 100.0,
 ) -> dict[str, Any]:
-    """Core geometry (PQ) from the bundled data (lepy.magnetics.cores.PQCore.from_yaml).
+    """Core geometry (PQ) from the bundled data (power_electronics_mcp.modules.magnetics.cores.PQCore.from_yaml).
 
     Returns the effective parameters (A_e, l_e, V_e, A_min, mass) straight from the KB YAMLs
     (pq40_40_tdk, pq50_50_tdk). When f_hz and b_pk_t are given, also returns core_loss_W =
@@ -912,7 +912,7 @@ def core_loss_pwl(
     t_c: float,
     f_hz: float | None = None,
 ) -> dict[str, Any]:
-    """iGSE core loss from an arbitrary piecewise-linear flux waveform via lepy.magnetics.coreloss .
+    """iGSE core loss from an arbitrary piecewise-linear flux waveform via power_electronics_mcp.modules.magnetics.coreloss .
 
     material: KB material fitted to a Steinmetz model; t_s/b_s: one period of the flux
     waveform (s / T, strictly increasing t, signed B - peak is max|B|); f_hz optional
@@ -938,7 +938,7 @@ def magnetics_bias_loss(
     f_band: float = 1.45,
     biases_am: list | None = None,
 ) -> dict[str, Any]:
-    """Bias-aware ferrite core loss via lepy.magnetics.magnet_model .
+    """Bias-aware ferrite core loss via power_electronics_mcp.modules.magnetics.magnet_model .
 
     rows: one dict per measured point - columns Frequency [Hz], Flux_Density [T] (AC peak),
     DC_Bias [A/m], Duty_P/Duty_N, Temperature [degC], Power_Loss [W/m3]. kind: 'sine' selects
@@ -997,7 +997,7 @@ def magnetics_foil_loss(
     n_s: int = 6,
     mode: str = "free",
 ) -> dict[str, Any]:
-    """Foil/parallel-layer AC resistance via lepy.magnetics.parallel_layers .
+    """Foil/parallel-layer AC resistance via power_electronics_mcp.modules.magnetics.parallel_layers .
 
     layers: [{winding ('P'/'S'), z (m), t (m copper thickness)}]; i_p_a primary current (A peak),
     f_hz, l_m/b_m foil length/width (m), rho (Ohm m). mode 'free': secondary layers share one
@@ -1025,7 +1025,7 @@ def magnetics_partial_l(
     gap_m: float | None = None,
     stacked: bool = True,
 ) -> dict[str, Any]:
-    """Exact partial inductances of rectangular bars via lepy.layout.partial (Hoer & Love 1965).
+    """Exact partial inductances of rectangular bars via power_electronics_mcp.modules.layout.partial (Hoer & Love 1965).
 
     Axis-aligned bars with current along +z: {x, y, z} minimum corner, {wx, wy} cross-section,
     l length (m). kind 'self' (bar), 'mutual' (bar_a, bar_b), 'filament' (l_m, d_m), 'grover'
@@ -1049,7 +1049,7 @@ def rac_ladder(
 ) -> dict[str, Any]:
     """Fit R_ac(f) to a passive Foster RL ladder .
 
-    Uses lepy.magnetics.rac_ladder.fit_ladder (NNLS, R_k >= 0, tau log-spaced 1 kHz-200 MHz, 20 sections
+    Uses power_electronics_mcp.modules.magnetics.rac_ladder.fit_ladder (NNLS, R_k >= 0, tau log-spaced 1 kHz-200 MHz, 20 sections
     default - the card's verified recipe). Give R_ac(f) points (R0 = DC resistance = first point), a target
     low-frequency inductance L_target, and the number of ladder sections. The ladder reproduces the winding
     AC resistance in the time domain (loss = sum v_R^2/R); winding loss from the ladder vs harmonic sum
@@ -1063,7 +1063,7 @@ def rac_ladder(
 
 
 def magnetics_planar(t, row: dict) -> dict[str, Any]:
-    """Planar transformer geometry from a sweep row via lepy.magnetics.planar .
+    """Planar transformer geometry from a sweep row via power_electronics_mcp.modules.magnetics.planar .
 
     row: {Lp (layer pairs), G (interleaving 1/2/2*Lp-1), Np (primary turns), tcu (m),
     d_ins (m, optional), weff, c, dd (m), N (total turns)}. Returns the layer sequence,
@@ -1085,7 +1085,7 @@ def elmer_magnetics(
     timeout_s: int = 3600,
     out_dir: str | None = None,
 ) -> dict[str, Any]:
-    """FEM magnetostatics of a bundled PQ core via lepy.elmer .
+    """FEM magnetostatics of a bundled PQ core via power_electronics_mcp.modules.solvers.elmer .
 
     core: bundled PQ core name (pq40_40_tdk, pq50_50_tdk); mu_r: relative permeability of the
     core (> 1). conductors: winding regions in the r-z meridian in METRES - each
@@ -1093,11 +1093,11 @@ def elmer_magnetics(
     (windings are homogeneous/litz regions, magnetoquasistatic, no eddy currents). cases:
     {case_name: {winding: amp_turns}} - one mesh with superposable per-winding fields. axisym=True
     runs the verified 2D axisymmetric surrogate (AxiModel), False the 3D revolve (for_core) which
-    additionally auto-runs the lepy magcheck physics gates (energy, core coherence, J-fix leakage)
+    additionally auto-runs the power-electronics-mcp magcheck physics gates (energy, core coherence, J-fix leakage)
     and fails loudly if a gate is violated. Returns per-case stored energy W and, for single-winding
     cases, L = 2W/I^2. out_dir (optional): a write-gated directory OUTSIDE the KB to persist the
     run (mesh m/, summaries, VTU) - the input for viz_publish kind 'rev3d'. Requires ElmerSolver
-    (LEPY_ELMER_PREFIX or PATH), the gmsh python module and meshio - otherwise a clear error,
+    (PEM_ELMER_PREFIX or PATH), the gmsh python module and meshio - otherwise a clear error,
     never a fake L."""
     try:
         return t.elmer_magnetics(

@@ -47,7 +47,7 @@ class ThermalTools:
         z_kw: list[float],
         n_max: int = 6,
     ):
-        """Transient thermal impedance: Foster fit + Cauer conversion (lepy.thermal.zth)."""
+        """Transient thermal impedance: Foster fit + Cauer conversion (power_electronics_mcp.modules.thermal.zth)."""
         from power_electronics_mcp.engine.thermal.backends.zth import (
             foster_fit,
             foster_to_cauer,
@@ -96,7 +96,7 @@ class ThermalTools:
         rtol: float = 1e-3,
         via_k: dict | None = None,
     ):
-        """Layered-plate spreading resistance via lepy.thermal.spreading .
+        """Layered-plate spreading resistance via power_electronics_mcp.modules.thermal.spreading .
 
         a_m/b_m: plate size (m); h_bottom: bottom film coefficient (W/(m2 K), > 0). stack: top ->
         bottom, each entry one of {kind: layer, t_m, k, k_xy?}, {kind: contact, r_m2k_w},
@@ -288,7 +288,7 @@ class ThermalTools:
         solve_tol: float = 1e-4,
         maxit: int = 60,
     ):
-        """2.5D finite-volume thermal network via lepy.thermal.grid .
+        """2.5D finite-volume thermal network via power_electronics_mcp.modules.thermal.grid .
 
         COORDINATES IN mm (stackmesh convention - unlike most other tools). boxes: [{name, x0, x1,
         y0, y1, z0, z1, nz?}] (nz: integer >= 1 sub-layers across the box's z range; several boxes
@@ -303,8 +303,8 @@ class ThermalTools:
         every flux face (half-cell corrected), the heat out per robin face (q_w), probe
         temperatures, node count, Picard iterations and the convergence flag - True only when the
         loop exited early on the tolerance; iterations == maxit means the loop used its full
-        budget (lepy does not expose the stopping condition, so a fixed point reached exactly on
-        the last allowed iteration is reported conservative False). face_means requests lepy's
+        budget (power-electronics-mcp does not expose the stopping condition, so a fixed point reached exactly on
+        the last allowed iteration is reported conservative False). face_means requests power-electronics-mcp's
         face_mean for other faces: surface temperature for flux faces, CELL-CENTER for robin
         faces."""
         from power_electronics_mcp.modules.layout.stackmesh import Box
@@ -550,7 +550,7 @@ class ThermalTools:
         relax: float = 1.0,
         t_abort_c: float = 400.0,
     ):
-        """Electro-thermal fixed point via lepy.thermal.electrothermal.loop (cell-thermal stage 5).
+        """Electro-thermal fixed point via power_electronics_mcp.modules.thermal.electrothermal.loop (cell-thermal stage 5).
 
         Node model: T = t_amb_c + r_th_kw*P and P = p_fixed_w + k_per_k*(T - t_ref_c) per node
         (the linear T-dependent loss is how SiC R_DS(on) rising with temperature is captured).
@@ -647,12 +647,12 @@ class ThermalTools:
         q: list | tuple = (5, 50, 95),
         output_name: str = "y",
     ):
-        """LHS uncertainty propagation via lepy.thermal.uncertainty .
+        """LHS uncertainty propagation via power_electronics_mcp.modules.thermal.uncertainty .
 
         params: [{name, nominal, dist ('fixed'/'normal'/'lognormal'/'uniform'/'triangular'), spread,
         lo?, hi?}] - 'spread' is the relative sigma for normal (nominal*(1+spread*N)) and the factor
         for lognormal; uniform/triangular use lo/hi. model: a LINEAR COMBINATION of the parameter
-        names, e.g. 'x + 10*y' (coefficients and +/- only - the lepy API needs a Python callable,
+        names, e.g. 'x + 10*y' (coefficients and +/- only - the power-electronics-mcp API needs a Python callable,
         which cannot cross MCP; a whitelisted grammar is a future extension). The model's single
         output is evaluated over n LHS samples at the given seed, returning the requested percentiles
         and a one-at-a-time tornado (q=(0.05, 0.95) points, others nominal, sorted by |swing|).
@@ -791,7 +791,7 @@ def thermal_spreading(
     rtol: float = 1e-3,
     via_k: dict | None = None,
 ) -> dict[str, Any]:
-    """Layered-plate spreading resistance via lepy.thermal.spreading .
+    """Layered-plate spreading resistance via power_electronics_mcp.modules.thermal.spreading .
 
     a_m/b_m plate size (m); h_bottom bottom film coefficient (W/(m2 K), > 0). stack top -> bottom:
     {kind: layer, t_m, k, k_xy?}, {kind: contact, r_m2k_w}, {kind: solder, t_m?, void?},
@@ -833,7 +833,7 @@ def thermal_grid(
     solve_tol: float = 1e-4,
     maxit: int = 60,
 ) -> dict[str, Any]:
-    """2.5D finite-volume thermal network via lepy.thermal.grid .
+    """2.5D finite-volume thermal network via power_electronics_mcp.modules.thermal.grid .
 
     COORDINATES IN mm (stackmesh convention - unlike most other tools). boxes [{name, x0..z1,
     nz?}] (several boxes may share a name; nz integer >= 1), domain [X0..Z1] mm, k {name:
@@ -843,8 +843,8 @@ def thermal_grid(
     (incl. 'hole'), h scalar or strictly-increasing [[t_c, h]], t_ext_c, name}]. Returns the
     mean surface temperature of every flux face, heat out per robin face (q_w), probe
     temperatures, node count, iterations and the convergence flag (True only on an early
-    tolerance exit; == maxit means the full budget was used - lepy does not expose the
-    stopping condition). face_means gives lepy's face_mean: surface for flux faces, cell-center
+    tolerance exit; == maxit means the full budget was used - power-electronics-mcp does not expose the
+    stopping condition). face_means gives power-electronics-mcp's face_mean: surface for flux faces, cell-center
     for robin faces."""
     try:
         return t.thermal_grid(
@@ -879,7 +879,7 @@ def thermal_electrothermal(
     relax: float = 1.0,
     t_abort_c: float = 400.0,
 ) -> dict[str, Any]:
-    """Electro-thermal fixed point via lepy.thermal.electrothermal.loop (cell-thermal stage 5).
+    """Electro-thermal fixed point via power_electronics_mcp.modules.thermal.electrothermal.loop (cell-thermal stage 5).
 
     Per-node model: T = t_amb_c + r_th_kw*P and P = p_fixed_w + k_per_k*(T - t_ref_c) - the
     linear T-dependent loss captures SiC R_DS(on) rising with temperature. t0_c: starting
@@ -912,10 +912,10 @@ def thermal_uncertainty(
     q: list | tuple = (5, 50, 95),
     output_name: str = "y",
 ) -> dict[str, Any]:
-    """LHS uncertainty propagation via lepy.thermal.uncertainty .
+    """LHS uncertainty propagation via power_electronics_mcp.modules.thermal.uncertainty .
 
     params: [{name, nominal, dist ('fixed'/'normal'/'lognormal'/'uniform'/'triangular'), spread,
-    lo?, hi?}]. model: a LINEAR COMBINATION of the parameter names, e.g. 'x + 10*y' (the lepy
+        lo?, hi?}]. model: a LINEAR COMBINATION of the parameter names, e.g. 'x + 10*y' (the power-electronics-mcp
     API needs a Python callable which cannot cross MCP; coefficients and +/- only). Evaluates the
     model over n LHS samples at the given seed and returns the requested percentiles plus a
     one-at-a-time tornado (q=0.05/0.95 points, others at nominal, sorted by |swing|); fixed
@@ -937,7 +937,7 @@ def elmer_thermal(
     h_max_mm: float = 2.0,
     dz_max_mm: float = 0.5,
 ) -> dict[str, Any]:
-    """Steady-state thermal FEM via lepy.elmer (Elmer HeatSolver on a stackmesh mesh).
+    """Steady-state thermal FEM via power_electronics_mcp.modules.solvers.elmer (Elmer HeatSolver on a stackmesh mesh).
 
     Bodies are [{name, x0, x1, y0, y1, z0, z1}] in MILLIMETRES (matching Elmer's Coordinate
     Scaling = 0.001); k_wmk = body name -> conductivity (W/mK); sources_w = body name -> volumetric

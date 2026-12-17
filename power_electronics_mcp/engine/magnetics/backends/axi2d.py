@@ -10,7 +10,7 @@ magnetising P only). Per case: field energy W (full model), ∫|B|²dV and ∫|H
     L_sc = 2 * res["sc"]["W"] / 1.0**2
 
 Mesh sizes: round turns h_cond ≈ d/6 (≤ 0.05 % vs d/16), core/air coarse is fine.
-Runs Elmer through lepy.elmer (SIF check, lock, log scan). MagnetoDynamics2D axisymmetric with high μ_r → Direct/Banded (CG+ILU1 fails).
+Runs Elmer through power_electronics_mcp.modules.solvers.elmer (SIF check, lock, log scan). MagnetoDynamics2D axisymmetric with high μ_r → Direct/Banded (CG+ILU1 fails).
 """
 
 from __future__ import annotations

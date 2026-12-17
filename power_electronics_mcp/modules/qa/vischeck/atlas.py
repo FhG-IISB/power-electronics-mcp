@@ -10,8 +10,8 @@ Use:
   from power_electronics_mcp.modules.qa.vischeck import atlas as va
   rep = va.check_atlas("view")                       # landing page + every catalog entry (#kind/id)
   rep = va.check_page("view/index.html", route="#switchcell/V1")
-  python -m lepy.vischeck atlas view [--route '#sweep/x']
-lepy.viz.viewer_data.publish() runs check_atlas after writing the bundle (stamp view/index.html.vischeck.json).
+  python -m power_electronics_mcp.modules.qa.vischeck atlas view [--route '#sweep/x']
+power_electronics_mcp.modules.delivery.viz.viewer_data.publish() runs check_atlas after writing the bundle (stamp view/index.html.vischeck.json).
 """
 
 import json
@@ -476,7 +476,7 @@ def check_atlas(view_dir, index="index.html", routes=None, name=None):
 
 
 def check_publish(view_dir, allow=()):
-    """For lepy.viz.viewer_data.publish(): check, stamp view/index.html, raise on errors (error mode)."""
+    """For power_electronics_mcp.modules.delivery.viz.viewer_data.publish(): check, stamp view/index.html, raise on errors (error mode)."""
     rep = check_atlas(view_dir)
     rep.apply_allow(allow)
     write_stamp(Path(view_dir) / "index.html", rep)

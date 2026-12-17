@@ -8,7 +8,7 @@ Use:
   rep = vg.check_mesh(grid, body_key="GeometryIds", expect_volume={1: 1234.5}, expect_genus=0, reference=ref_surface, contour_tol=0.1)
   rep = vg.check_boxes({"via3": (x0, y0, z0, x1, y1, z1), …}, container=stack_box)     # LE-Atlas scene dumps, layer stacks
   print(vg.summary(parts))                       # text table: bbox, size, volume, nearest neighbour — read this instead of a picture
-  python -m lepy.vischeck geom <file.step|file.vtu> [--envelope x0,y0,z0,x1,y1,z1] [--genus 0]
+  python -m power_electronics_mcp.modules.qa.vischeck geom <file.step|file.vtu> [--envelope x0,y0,z0,x1,y1,z1] [--genus 0]
 """
 
 import itertools

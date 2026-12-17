@@ -1,11 +1,11 @@
 """PEEC kernels — partial mutual inductance of parallel axis-aligned bars, vectorised.
 
-Near field: exact Hoer–Love (via lepy.layout.partial, mpmath). Far field: filament formula + Gauss–Legendre over the cross sections.
+Near field: exact Hoer–Love (via power_electronics_mcp.modules.layout.partial, mpmath). Far field: filament formula + Gauss–Legendre over the cross sections.
 Runtime: far formula ~µs per offset and quadrature point; exact ~0.1 s per pair (mpmath).
 Limits: parallel bars only (x–y coupling is zero); exact near zone radius 2 cells required.
 
 Partial mutual inductance between two parallel, axis-aligned bars (current along the bars' common axis), vectorised.
-Near field: exact Hoer–Love (lepy.layout.partial, mpmath). Far field: filament formula, Gauss–Legendre quadrature over both cross
+Near field: exact Hoer–Love (power_electronics_mcp.modules.layout.partial, mpmath). Far field: filament formula, Gauss–Legendre quadrature over both cross
 sections (uniform current). Coordinates in a frame where the current runs along u; the transverse axes are (a, b).
 Units SI. Accuracy of the far formula vs exact: see the kernel check tool (switch radius chosen from it)."""
 
@@ -63,7 +63,7 @@ def bar_exact(size1, size2, off):
     lu1, la1, lb1 = size1
     lu2, la2, lb2 = size2
     du, da, db = off
-    # lepy Bar: current along z; map (a, b, u) → (x, y, z)
+    # bar: current along z; map (a, b, u) → (x, y, z)
     return mutual(
         Bar(0.0, 0.0, 0.0, la1, lb1, lu1),
         Bar(float(da), float(db), float(du), la2, lb2, lu2),

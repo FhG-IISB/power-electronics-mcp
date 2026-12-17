@@ -2,7 +2,7 @@ site_name: power-electronics-mcp
 site_url: https://fhg-iisb.github.io/power-electronics-mcp/
 site_description: >-
   MCP server for power-electronics design: a local LLM drives typed tools over the
-  verified lepy library to design and verify power converters.
+  verified physics library to design and verify power converters.
 repo_url: https://github.com/FhG-IISB/power-electronics-mcp
 repo_name: power-electronics-mcp
 docs_dir: docs
@@ -49,6 +49,7 @@ nav:
   - Get started:
       - Installation: getting-started/installation.md
       - Quickstart: getting-started/quickstart.md
+      - Use with any MCP client: getting-started/mcp-clients.md
   - Guide: guide/index.md
   - Reference:
       - API: reference/api.md

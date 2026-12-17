@@ -5,7 +5,7 @@
     solve("case.sif", ranks=1, log="run.log")  # raises SifError / ElmerRunError / ElmerBusy
 
 Optional custom Elmer installation (e.g. MUMPS + Hypre + UMFPACK build): pass `elmer_prefix="~/opt/elmer-mumps"` or set
-`LEPY_ELMER_PREFIX`. Without either, the system Elmer (`/usr`) is used.
+`PEM_ELMER_PREFIX`. Without either, the system Elmer (`/usr`) is used.
 
 The lock file (<workspace>/.agents/state/elmer.lock, machine-wide for all projects/agents) works across the sandbox's separate process namespaces, where
 `ps` cannot see a background Elmer job; a second concurrent prterun fails (PMIx) and stopping one job killed the other.
@@ -67,9 +67,9 @@ def _elmer_env(base: dict[str, str], prefix: Path | None) -> dict[str, str]:
 
 def _lockfile() -> Path:
     """Machine-wide lock shared by ALL projects and agents (arcp-pcb-solenoid 2026-11-26: a per-project lock let a second agent start
-    Elmer beside a running job): $LEPY_ELMER_LOCK, else <workspace>/.agents/state/elmer.lock (first parent of $PRJ / cwd that has
+    Elmer beside a running job): $PEM_ELMER_LOCK, else <workspace>/.agents/state/elmer.lock (first parent of $PRJ / cwd that has
     .agents/state), else the old per-project file."""
-    env = os.environ.get("LEPY_ELMER_LOCK")
+    env = os.environ.get("PEM_ELMER_LOCK")
     if env:
         p = Path(env)
     else:
@@ -122,7 +122,7 @@ def partition(
     cwd: str | Path | None = None,
     elmer_prefix: str | Path | None = None,
 ) -> Path:
-    """METIS partitioning of an existing Elmer mesh dir (e.g. written directly by lepy.magnetics.rev3d)."""
+    """METIS partitioning of an existing Elmer mesh dir (e.g. written directly by power_electronics_mcp.modules.magnetics.rev3d)."""
     cwd = Path(cwd or ".")
     pref = resolve_prefix(elmer_prefix)
     env = _elmer_env(os.environ, pref)
@@ -199,12 +199,12 @@ def solve(
 ) -> Path:
     """Check the SIF, run ElmerSolver (ranks > 1: kb/tools/_setup/elmer_mpi), scan the log, and run automatic
     magnetics physics gates when applicable. Returns the log path.
-    guard=True (default, resources rule): run under lepy.sysguard — paused while the machine is > 90 % CPU/RAM, terminated at 95 % RAM,
+    guard=True (default, resources rule): run under power_electronics_mcp.modules.common.sysguard — paused while the machine is > 90 % CPU/RAM, terminated at 95 % RAM,
     preferred OOM victim (protects desktop/IDE); guard messages go to <log>.guard. Never switch it off for long runs.
-    elmer_prefix: optional prefix of a custom Elmer build (default: $LEPY_ELMER_PREFIX or system Elmer).
+    elmer_prefix: optional prefix of a custom Elmer build (default: $PEM_ELMER_PREFIX or system Elmer).
     check_convergence=True (default): also fail on 'did not converge' log lines (even if Abort Not Converged = False).
     mag_check: None/True (default: auto physics gates for high-μr WhitneyAV runs with VTU output), dict (kwargs passed to
-      lepy.elmer.magcheck.check_magnetics_run), or False (skip field physics gates — log check still runs)."""
+      power_electronics_mcp.modules.solvers.elmer.magcheck.check_magnetics_run), or False (skip field physics gates — log check still runs)."""
     cwd = Path(cwd or Path(sif).parent or ".").resolve()
     sif_p = (cwd / Path(sif).name) if not Path(sif).is_absolute() else Path(sif)
     pref = resolve_prefix(elmer_prefix)

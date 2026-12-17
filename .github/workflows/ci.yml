@@ -27,8 +27,10 @@ jobs:
         run: |
           set +e
           # Excludes this workflow file itself so the scan pattern does not
-          # match its own definition inside it.
-          HITS=$(git grep -nIE 'iisb-gitlab|gitlab\.iisb|/user_data/[A-Za-z0-9_.-]+|/home/users/(coelho|kruse|weitz)|LE-Workbench|le-kb|ki-[0-9]+\.iisb|@iisb\.fraunhofer\.de' -- ':!uv.lock' ':!.github/workflows/ci.yml')
+          # match its own definition inside it. Email domains are not scanned:
+          # the maintainer contact (georg.kruse@iisb.fraunhofer.de) is
+          # deliberately public (SECURITY.md, pyproject authors).
+          HITS=$(git grep -nIE 'iisb-gitlab|gitlab\.iisb|/user_data/[A-Za-z0-9_.-]+|/home/users/(coelho|kruse|weitz)|LE-Workbench|le-kb|ki-[0-9]+\.iisb' -- ':!uv.lock' ':!.github/workflows/ci.yml')
           if [ -n "$HITS" ]; then
             echo "::error::internal references found in public repo:"
             echo "$HITS"

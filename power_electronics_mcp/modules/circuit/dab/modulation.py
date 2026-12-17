@@ -1,6 +1,6 @@
 """Level-1 DAB modulation analysis — normalised, ideal, VECTORISED over any number of operating points (dab-modulation 2026-11).
 
-Same angle convention as lepy.dab.analytic (θ = ωt):
+Same angle convention as power_electronics_mcp.modules.circuit.dab.analytic (θ = ωt):
   primary  v1 = +V1 on [α1/2, π−α1/2], 0, −V1 on [π+α1/2, 2π−α1/2], 0      (α = inner phase shift = zero-voltage width)
   secondary v2 the same with α2, shifted by φ (φ > 0: power primary → secondary). Current i in L_σ, primary-referred.
 Normalisation: V1 = 1, n·V2 = d·V1, base power P_b = V1²/(8 f L) (= SPS maximum at d = 1), base current I_b = V1/(8 f L).

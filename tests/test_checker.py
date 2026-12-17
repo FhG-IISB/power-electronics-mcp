@@ -21,7 +21,7 @@ FIXTURE = (
     / "runs"
     / "design_fixture.ndjson"
 )
-KB = Path(os.environ.get("LEPY_KB", Path(__file__).resolve().parents[1] / "data"))
+KB = Path(os.environ.get("PEM_DATA", Path(__file__).resolve().parents[1] / "data"))
 
 _CACHE: tuple | None = None
 

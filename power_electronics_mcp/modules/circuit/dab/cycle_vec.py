@@ -1,6 +1,6 @@
 """Vectorised periodic DAB model with transitions (level 2 of dab-modulation 2026-11) — many operating points at once.
 
-Same physics and gate-window convention as lepy.dab.cycle (verified ±10 % vs SPICE), but
+Same physics and gate-window convention as power_electronics_mcp.modules.circuit.dab.cycle (verified ±10 % vs SPICE), but
   - event stepping: while every leg is clamped (switch on or diode) the current is linear → jump to the next gate event
     (or to a current zero crossing that releases a diode clamp); small steps only while a node floats;
   - node dynamics in the charge domain: q = k·(Q_oss(v) − Q_oss(V − v)) (exact for nonlinear C_oss, no C(v) stiffness);
@@ -8,9 +8,9 @@ Same physics and gate-window convention as lepy.dab.cycle (verified ±10 % vs SP
     so that i(t0 + T/2) = −i(t0)  (no DC-offset decay needed, exact for R = 0);
   - per gate event it records the current at turn-off commands (i_off, in the ZVS direction of the outgoing switch) and the
     residual voltage / current at turn-on commands (v_r relative to the side voltage) → switching losses by any loss law
-    afterwards (lepy.devices.swloss LUT or the intrinsic 2k·E_oss(v_r) + ½·v_r·|i|·t_ov).
-Gate windows (as lepy.dab.cycle): upper switch on [t_r + dead + t_on, t_f + t_off), lower switch on [t_f + dead + t_on, t_r + T + t_off),
-t_r, t_f from lepy.dab.analytic.bridge_events (ideal edges). t_off = turn-off delay (command → node moves), t_on = delay to conduction.
+    afterwards (power_electronics_mcp.modules.circuit.devices.swloss LUT or the intrinsic 2k·E_oss(v_r) + ½·v_r·|i|·t_ov).
+Gate windows (as power_electronics_mcp.modules.circuit.dab.cycle): upper switch on [t_r + dead + t_on, t_f + t_off), lower switch on [t_f + dead + t_on, t_r + T + t_off),
+t_r, t_f from power_electronics_mcp.modules.circuit.dab.analytic.bridge_events (ideal edges). t_off = turn-off delay (command → node moves), t_on = delay to conduction.
 Units SI. Node-current signs (current from the transformer into the node): A −i, B +i, C +n·i, D −n·i.
 """
 
@@ -365,7 +365,7 @@ def _run(
 
 
 def hard_loss_intrinsic(res, sides_info, f, t_ov=5e-9):
-    """Turn-on loss with the intrinsic law of lepy.dab.cycle: 2k·E_oss(v_r·V) + ½·v_r·V·|i|·t_ov per turn-on event → W.
+    """Turn-on loss with the intrinsic law of power_electronics_mcp.modules.circuit.dab.cycle: 2k·E_oss(v_r·V) + ½·v_r·V·|i|·t_ov per turn-on event → W.
     sides_info: [(dev_hv, kh, V1), (dev_lv, kl, V2)]."""
     P = np.zeros(res["v_r"].shape[0])
     for lg in range(4):

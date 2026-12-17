@@ -1,6 +1,6 @@
 """Layered prism mesh for PCB / busbar stacks → Elmer mesh directory (wedges 706), no ElmerGrid needed.
 
-Idea (same as lepy.magnetics.rev3d, which proved prisms ≫ free tets for thin conductors): a 2D triangle mesh of the
+Idea (same as power_electronics_mcp.modules.magnetics.rev3d, which proved prisms ≫ free tets for thin conductors): a 2D triangle mesh of the
 xy footprint (all box outlines embedded, refined at outlines) is extruded through z levels (every box face is a level,
 each interval split into graded sub-layers). Each prism gets the body of the LAST box (priority = list order)
 containing its centroid, else the background body ("air").

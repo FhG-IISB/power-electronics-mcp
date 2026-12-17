@@ -122,7 +122,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"no power-electronics-mcp tool calls in {fixture}")
         return 2
 
-    load_dotenv(Path.cwd())  # honor PE_MCP_RUNS_DIR from .env (and LEPY_*)
+    load_dotenv(Path.cwd())  # honor PE_MCP_RUNS_DIR from .env (and PEM_*)
     runs_dir = Path(os.environ.get("PE_MCP_RUNS_DIR") or "").expanduser()
     scratch = args.scratch or Path(
         runs_dir if runs_dir else Path(fixture).parents[1] / "runs"

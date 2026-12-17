@@ -24,7 +24,7 @@ one dashboard.
 The repo records a live run's tool calls as fixtures and replays them deterministically:
 
 ```bash
-LEPY_ELMER_PREFIX=$HOME/opt/elmer-mumps .venv/bin/python scripts/acceptance/checker.py \
+PEM_ELMER_PREFIX=$HOME/opt/elmer-mumps .venv/bin/python scripts/acceptance/checker.py \
   --scenario knowledge/demo_dab/design.md --expectations knowledge/demo_dab/design_expectations.json \
   --fixture knowledge/demo_dab/runs/design_fixture.ndjson --check-fixture
 ```
@@ -41,7 +41,7 @@ from power_electronics_mcp.server import Tools
 
 t = Tools(
     "data"
-)  # or the bundled data path from power_electronics_mcp.cli._bundled_data()
+)  # data root; knowledge defaults to <data>/../knowledge — pass knowledge=... to override
 print(t.magnetics_cores("pq40_40_tdk", 100e3, 0.1))
 print(t.transformer_design("pq40_40_tdk", 400.0, 100e3, 0.1, l_sigma_uh=30.0))
 ```

@@ -1,6 +1,6 @@
 """Body-fitted 3D revolved-prism model of a PQ core — drawing-true outline with SMOOTH surfaces (no staircase), builder for standard cores.
 Generalised from a pot-core FEM builder to the full-height quarter model (|z|, asymmetric windings) and to the
-lepy.magnetics.rev3d.RevModel hooks.
+power_electronics_mcp.modules.magnetics.rev3d.RevModel hooks.
 
 Use (no decisions needed by the caller):
     from power_electronics_mcp.modules.magnetics.rev3d import for_core

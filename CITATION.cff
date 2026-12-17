@@ -10,7 +10,7 @@ url: "https://github.com/FhG-IISB/power-electronics-mcp"
 
 abstract: >
   MCP server for power-electronics design: a local LLM drives typed tools over the
-  verified lepy library to design and verify power converters (core loss, DAB power
+  verified physics library to design and verify power converters (core loss, DAB power
   stage, thermal, field solvers, SPICE, layout) - no shell, honest degradation when a
   solver is missing.
 

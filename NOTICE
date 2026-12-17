@@ -2,8 +2,8 @@ NOTICE
 
 power-electronics-mcp bundles two kinds of third-party content:
 
-1. libs/lepy
-   The lepy library in this repository is the canonical source (derived at Fraunhofer IISB under this project's license.)
+1. The in-package physics library
+   The physics library in this repository is the canonical source (derived at Fraunhofer IISB under this project's license.)
 
 2. data/ (seed knowledge base)
    Manufacturer specifications reproduced as facts from public datasheets;
@@ -14,6 +14,6 @@ power-electronics-mcp bundles two kinds of third-party content:
    - Cores: TDK PQ 40/40 and PQ 50/50 geometry data.
    - Semiconductors: Infineon IMT65R020M2H CoolSiC device data and the
      switching-loss table produced by double-pulse simulations of the vendor
-     model (lepy.devices.swloss).
+     model (power_electronics_mcp.modules.circuit.devices.swloss).
    - The verified ngspice DAB recipe (recipes/ngspice/dab_sps_power_control.py).
    Trade names and trademarks belong to their respective owners.

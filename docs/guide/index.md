@@ -25,7 +25,8 @@ Every tool is a typed MCP tool. Adding one is a fixed four-step pattern:
 
 `data/` is the seed KB: `magnetics/cores/pq/*.yaml` (core geometry),
 `magnetics/materials/*` (ferrite data), `semiconductors/*` (device data +
-switching-loss LUTs). Tools resolve the KB via `$LEPY_KB` or the bundled `data/` inside
+switching-loss LUTs). Tools resolve the data root via `$PEM_DATA` (legacy `$PEM_KB`)
+ or the bundled `data/` inside
 the wheel. Add a component by adding its
 YAML and a known-answer test.
 

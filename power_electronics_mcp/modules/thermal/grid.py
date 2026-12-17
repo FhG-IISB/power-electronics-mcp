@@ -1,4 +1,4 @@
-"""2.5D finite-volume thermal network on a structured grid — rasterised from the SAME lepy.layout.stackmesh Box list as the Elmer model.
+"""2.5D finite-volume thermal network on a structured grid — rasterised from the SAME power_electronics_mcp.modules.layout.stackmesh Box list as the Elmer model.
 One node per (x cell, y cell, z layer); grid lines at every box edge (snapped), x/y refined to ≤ h_max, z only at box
 levels (thick layers split to ≤ dz_max). Conductances: harmonic series of half cells (orthotropic k per body); Robin faces include the half
 cell; heat input as uniform flux on faces; h may be a number or a table [(T °C, h)] (Picard iteration on the face cell temperature).

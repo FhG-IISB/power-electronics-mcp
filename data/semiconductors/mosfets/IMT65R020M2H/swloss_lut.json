@@ -1,6 +1,6 @@
 {
 "part": "IMT65R020M2H",
-"source": "double-pulse simulation of the vendor SPICE model (lepy.devices.swloss)",
+  "source": "double-pulse simulation of the vendor SPICE model (power_electronics_mcp.modules.circuit.devices.swloss)",
 "note": "verified switching-energy curves from the vendor datasheet",
 "n": 30,
 "runs": [

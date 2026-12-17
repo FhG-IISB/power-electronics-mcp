@@ -46,7 +46,7 @@ class Plane:
 
 
 class Model:
-    def __init__(self, sigma: float = 5.8e7, title: str = "lepy.layout model"):
+    def __init__(self, sigma: float = 5.8e7, title: str = "power-electronics-mcp layout model"):
         self.sigma = sigma
         self.title = title
         self.nodes: dict[str, tuple] = {}
@@ -205,9 +205,9 @@ def run_fasthenry_parasitics(
     ports: list[dict] | None = None,
     timeout_s: float = 300.0,
 ):
-    """Loop R/L via lepy.layout.fasthenry (FastHenry 3.0.1 filaments, card ).
-    sigma: conductivity S/m (SI, lepy converts for the .units mm file). freqs_hz: one or more
-    frequencies (lepy writes a single .freq line - FastHenry silently drops all but the last
+    """Loop R/L via power_electronics_mcp.modules.layout.fasthenry (FastHenry 3.0.1 filaments, card ).
+    sigma: conductivity S/m (SI, power-electronics-mcp converts for the .units mm file). freqs_hz: one or more
+    frequencies (power-electronics-mcp writes a single .freq line - FastHenry silently drops all but the last
     otherwise). segments: [{n1, n2, w_m, h_m, nw?, nh?}] in METRES between node names; nodes:
     [{name, x, y, z}] in METRES (defaults are the segment endpoints); ports: [{n1, n2}] define
     the measured terminals. Returns per-frequency R_ohm and L_H for the first port."""
@@ -277,11 +277,11 @@ def run_fasthenry_parasitics(
             if n not in seen_nodes:
                 raise RunnerError(f"port {p!r}: node {n!r} not defined in nodes")
         m.port(a, b)
-    fasthenry = _resolve_bin("fasthenry", "LEPY_FASTHENRY_PREFIX")
+    fasthenry = _resolve_bin("fasthenry", "PEM_FASTHENRY_PREFIX")
     if fasthenry is None:
         return {
             "ok": False,
-            "error": "fasthenry binary not found (set LEPY_FASTHENRY_PREFIX or put fasthenry on PATH; build per kb/tools/fasthenry/card.md)",
+            "error": "fasthenry binary not found (set PEM_FASTHENRY_PREFIX or put fasthenry on PATH; build per kb/tools/fasthenry/card.md)",
         }
     with _tempfile.TemporaryDirectory() as td:
         try:

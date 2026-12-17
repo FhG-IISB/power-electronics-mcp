@@ -9,7 +9,7 @@
 # NOTE: unlike the PQ 50/50 drawing, here the "37" dimension (E) is drawn between the arc apexes (inner leg faces)
 # and "40.5" (A) between the outer faces.
 
-name: "PQ 40/40 TDK"   # read by lepy PQCore.from_yaml
+name: "PQ 40/40 TDK"   # read by power_electronics_mcp.modules.magnetics.cores.PQCore.from_yaml
 source:
   file: null
   title: "Ferrites and accessories - PQ 40/40 - Core and accessories"
@@ -127,7 +127,7 @@ derived_dimensions:
     formula: "2 * 2 * integral_0^(C/2) (A/2 - x_in(y)) dy, x_in = arc R_arc for y<y_t, = x_tip for y>=y_t"
     value_xtip_13p6: 203.6
     value_xtip_14p0: 200.9
-    note: "both outer legs together, from the nominal outline built below (without corner rounding); computed with lepy PQCore.report()"
+    note: "both outer legs together, from the nominal outline built below (without corner rounding); computed with power_electronics_mcp.modules.magnetics.cores.PQCore.report()"
 
 # --------------------------------------------------------------------------
 # 3. Top-view outline (z looking down onto the mating plane), first quadrant.

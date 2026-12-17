@@ -54,6 +54,6 @@ mu_a_vs_B:
 extraction_notes:
   - "The 06/2025 datasheet is available; earlier notes 'not retrievable' and OCR-snippet uncertainties are obsolete."
   - "500 kHz/50 mT/100 °C = 205 kW/m3 and rho = 8 Ohm*m are present in the text export p. 2 and confirmed in the page render (uncertainty notes removed)."
-  - "Curves with pdftocairo -svg + lepy.datasheet.svgcurves; axes calibrated from grid lines (mu_i(T): 20 K/line, 1000 mu/line; mu_a(B): 50 mT/line, 500 mu/line)."
+  - "Curves with pdftocairo -svg + power_electronics_mcp.modules.datasheet.svgcurves; axes calibrated from grid lines (mu_i(T): 20 K/line, 1000 mu/line; mu_a(B): 50 mT/line, 500 mu/line)."
   - "P_V(T) (p. 5, FAL0624-N, 100 kHz, 25/50/100/200 mT) not digitised; P_V(f) see pv_f_vector.csv."
   - "Apache-2.0 alternative: OpenMagnetics MAS core_materials.ndjson contains N97 (Steinmetz fits)."

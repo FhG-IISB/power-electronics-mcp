@@ -12,7 +12,7 @@ import json
 import os
 from pathlib import Path
 
-VDIR = Path(os.environ.get("LEPY_VERIF_DIR", Path.cwd() / "verification"))
+VDIR = Path(os.environ.get("PEM_VERIF_DIR", Path.cwd() / "verification"))
 SUMMARY_JSON = VDIR / "summary.json"
 
 

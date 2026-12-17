@@ -54,10 +54,10 @@ def install_ngspice_sandbox(prefix: Path) -> bool:
             stacklevel=2,
         )
         return False
-    ngspice = _resolve_bin("ngspice", "LEPY_NGSPICE_PREFIX")
+    ngspice = _resolve_bin("ngspice", "PEM_NGSPICE_PREFIX")
     if ngspice is None:
         warnings.warn(
-            "PE_DESIGN_MCP_SANDBOX=1 but ngspice is not installed (set LEPY_NGSPICE_PREFIX "
+            "PE_DESIGN_MCP_SANDBOX=1 but ngspice is not installed (set PEM_NGSPICE_PREFIX "
             "or put ngspice on PATH) - running ngspice unsandboxed",
             stacklevel=2,
         )

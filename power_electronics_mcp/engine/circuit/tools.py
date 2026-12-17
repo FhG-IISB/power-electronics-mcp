@@ -84,7 +84,7 @@ class CircuitTools:
         eps: float = 0.1,
         orientation: str = "vertical",
     ):
-        """Base temperature of a plate-fin heat sink for a dissipated power (lepy.thermal.convection)."""
+        """Base temperature of a plate-fin heat sink for a dissipated power (power_electronics_mcp.modules.thermal.convection)."""
         from power_electronics_mcp.modules.thermal.convection import PlateFinHeatsink
 
         hs = PlateFinHeatsink(
@@ -120,7 +120,7 @@ class CircuitTools:
         t_from: float | None = None,
         c_oss_f: float | None = None,
     ):
-        """ZVS evaluation of bridge-converter switches via lepy.devices.zvs .
+        """ZVS evaluation of bridge-converter switches via power_electronics_mcp.modules.circuit.devices.zvs .
 
         t_s: common time axis (s). switches: {name: {vds (V), cmd (logic 0/1), compl=<complementary
         switch name>, lo=0, hi=1}} - arrays on t_s. v_bus: bus voltage (V). For every turn-on command
@@ -227,7 +227,7 @@ class CircuitTools:
 
     @_logged
     def switch_loss(self, part: str, i_a: float, v_v: float, t_c: float = 100.0):
-        """Hard-switching turn-on/turn-off energies of a semiconductor from the bundled DPT LUT (lepy.devices.swloss)."""
+        """Hard-switching turn-on/turn-off energies of a semiconductor from the bundled DPT LUT (power_electronics_mcp.modules.circuit.devices.swloss)."""
         from power_electronics_mcp.modules.circuit.devices.swloss import SwLoss
 
         s = SwLoss(part)
@@ -256,7 +256,7 @@ class CircuitTools:
         dv_dt_vps: float | None = None,
         t_plateau_s: float | None = None,
     ):
-        """Analytic gate-drive waveforms (lepy.gatedrive.analytic, card )."""
+        """Analytic gate-drive waveforms (power_electronics_mcp.modules.circuit.gatedrive.analytic, card )."""
         from power_electronics_mcp.modules.circuit.gatedrive import analytic as ga
 
         if kind == "rc_step":
@@ -327,7 +327,7 @@ class CircuitTools:
         edge: str = "turn_on",
         n_out: int = 4000,
     ):
-        """Victim gate-loop crosstalk via lepy.gatedrive .
+        """Victim gate-loop crosstalk via power_electronics_mcp.modules.circuit.gatedrive .
 
         Simulates the OFF gate of a half-bridge during the partner's switching edge:
         partner_dvdt_vps / partner_v_swing_v define the drain swing (edge 'turn_on' = rising drain,
@@ -465,7 +465,7 @@ def heatsink_sizing(
     k_wmk: float = 200.0,
     eps: float = 0.1,
 ) -> dict[str, Any]:
-    """Plate-fin heat-sink base temperature and R_sa for a dissipated power (lepy.thermal.convection).
+    """Plate-fin heat-sink base temperature and R_sa for a dissipated power (power_electronics_mcp.modules.thermal.convection).
 
     Correlations are NOT accurate to +/-25 % across profiles - carry the result as a band, never a single
     number :
@@ -502,7 +502,7 @@ def devices_zvs(
     t_from: float | None = None,
     c_oss_f: float | None = None,
 ) -> dict[str, Any]:
-    """ZVS evaluation of bridge-converter switches via lepy.devices.zvs .
+    """ZVS evaluation of bridge-converter switches via power_electronics_mcp.modules.circuit.devices.zvs .
 
     t_s: common time axis (s). switches: {name: {vds (V), cmd (logic 0/1), compl=<complementary
     switch name>, lo=0, hi=1}} on t_s; v_bus (V). For every turn-on command (rising crossing at
@@ -519,7 +519,7 @@ def devices_zvs(
 def switch_loss(
     t, part: str, i_a: float, v_v: float, t_c: float = 100.0
 ) -> dict[str, Any]:
-    """Hard-switching turn-on/turn-off energies from the bundled double-pulse LUT (lepy.devices.swloss).
+    """Hard-switching turn-on/turn-off energies from the bundled double-pulse LUT (power_electronics_mcp.modules.circuit.devices.swloss).
 
     The LUT conditions are fixed and returned in 'conditions': same-type MOSFET half-bridge (body-diode
     partner, no external diode), vgs_on 18 V / vgs_off -3 V, Rg 1.8 ohm, t_dead 100 ns, L_loop 5 nH.
@@ -550,7 +550,7 @@ def gatedrive_design(
     dv_dt_vps: float | None = None,
     t_plateau_s: float | None = None,
 ) -> dict[str, Any]:
-    """Analytic gate-drive waveforms (lepy.gatedrive.analytic, card ).
+    """Analytic gate-drive waveforms (power_electronics_mcp.modules.circuit.gatedrive.analytic, card ).
 
     kind 'rc_step': t_s [s], v_drive_v, r_ohm, c_f -> v_gate(t) and tau = R*C.
     kind 'divider': c_gd_f, c_gs_f, dv_v -> the capacitive-divider gate shift for a dv/dt on the drain.
@@ -595,7 +595,7 @@ def gatedrive_victim(
     edge: str = "turn_on",
     n_out: int = 4000,
 ) -> dict[str, Any]:
-    """Victim gate-loop crosstalk via lepy.gatedrive .
+    """Victim gate-loop crosstalk via power_electronics_mcp.modules.circuit.gatedrive .
 
     Simulates the OFF gate of a half-bridge during the partner's switching edge (dv/dt drain
     swing via partner_dvdt_vps / partner_v_swing_v, optional di/dt component; edge 'turn_on' =

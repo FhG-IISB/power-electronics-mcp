@@ -13,8 +13,8 @@ uv sync      # creates .venv with the dev group from uv.lock
 source .venv/bin/activate
 ```
 
-Without uv, a plain virtualenv works - the editable install pulls lepy from inside the
-package (`power_electronics_mcp/lepy`, shipped with the wheel) and the extras from PyPI:
+Without uv, a plain virtualenv works - the editable install pulls the physics library from inside the
+package (shipped with the wheel) and the extras from PyPI:
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -46,10 +46,10 @@ all hooks over the whole repo: `.venv/bin/pre-commit run --all-files`.
 .venv/bin/python -m pytest tests/ -q -k "not slow"          # fast suite
 .venv/bin/python -m mkdocs build --strict                   # docs build warning-free
 # the recorded demo fixtures must still replay green:
-LEPY_ELMER_PREFIX=$HOME/opt/elmer-mumps .venv/bin/python scripts/acceptance/checker.py \
+PEM_ELMER_PREFIX=$HOME/opt/elmer-mumps .venv/bin/python scripts/acceptance/checker.py \
   --scenario knowledge/demo_dab/design.md --expectations knowledge/demo_dab/design_expectations.json \
   --fixture knowledge/demo_dab/runs/design_fixture.ndjson --check-fixture
-LEPY_ELMER_PREFIX=$HOME/opt/elmer-mumps .venv/bin/python scripts/acceptance/checker.py \
+PEM_ELMER_PREFIX=$HOME/opt/elmer-mumps .venv/bin/python scripts/acceptance/checker.py \
   --scenario knowledge/demo_dab/verify.md --expectations knowledge/demo_dab/verify_expectations.json \
   --fixture knowledge/demo_dab/runs/verify_fixture.ndjson --check-fixture
 ```

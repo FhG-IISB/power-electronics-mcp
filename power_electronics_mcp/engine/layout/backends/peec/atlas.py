@@ -1,6 +1,6 @@
 """PEEC switch-cell result → LE-Atlas switchcell data set (same format as the Elmer data sets, for side-by-side viewing).
 Purpose: spec §7 deliverable; 3D decoration (stack, board, part models, mask) copied from the Elmer data set of the same geometry
-Tools: lepy.viz.switchcell.write_switchcell, peec.fields
+Tools: power_electronics_mcp.modules.delivery.viz.switchcell.write_switchcell, peec.fields
 Limits: layer J per voxel (two triangles per 0.1 mm voxel, full resolution); no component-body field (bodies) for PEEC yet."""
 
 from __future__ import annotations

@@ -10,19 +10,19 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - **Naming**: the knowledge library is now `power_electronics_mcp/modules/` (per
-  `lepy` → `engine` → `domains` → `modules`); the agent-callable tool layer stays
+  `engine` → `domains` → `modules`); the agent-callable tool layer stays
   `power_electronics_mcp/engine/`. All tool descriptions now live in ONE canonical
   place: `power_electronics_mcp/tool_descriptions.py` (attached to the MCP schema by
   `server.py`; `tests/test_tools.py` asserts the registry cannot drift from
   `ALL_TOOLS`).
-- **Engine restructure**: the vendored `lepy` library was renamed to the in-package
+- **Engine restructure**: the vendored physics library was renamed to the in-package
   `power_electronics_mcp/engine/` and reorganized (`circuit/` = dab/gatedrive/devices,
   `solvers/elmer/`, `qa/` = vischeck+verify, `delivery/` = viz+datasheet,
   `common/` = paths+sysguard). The analytical magnetics/layout/thermal modules
   physically moved into the domain backends (e.g. iGSE/litz/ladder →
   `domains/magnetics/backends/`, partial inductance → `hoer_love.py`, spreading/Zth →
   `domains/thermal/backends/`); `femm` and `ltspice` backends added as honest
-  not-implemented stubs. Imports change from `power_electronics_mcp.lepy` to
+  not-implemented stubs. Imports change from the old library-rooted modules to
   `power_electronics_mcp.engine` / the new backend homes.
 
 ### Added
@@ -40,7 +40,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Self-checking demo scenario (`knowledge/demo_dab/demo.md`, design + verification in one
   run) with recorded fixtures and an acceptance checker that replays them.
 - Packaging: PyPI-ready metadata (EPL-2.0), lean core dependencies + extras
-  (field / kicad / render / datasheet), lepy and the seed knowledge base bundled in
+  (field / kicad / render / datasheet), the physics library and the seed knowledge base bundled in
   the wheel.
 
 ### Changed

@@ -17,7 +17,7 @@ def run_capacitance_reference(
     area_m2: float | None = None,
     layers: list | None = None,
 ):
-    """Analytic capacitance references via lepy.layout.capref .
+    """Analytic capacitance references via power_electronics_mcp.modules.layout.capref .
     kind 'sphere' (a_m -> C = 4 pi eps0 a), 'coated_sphere' (a_m, b_m, eps_r -> concentric
     shell), 'love_disks' (r_m, d_m, n -> two coaxial disks, Love integral; the kernel is
     sharply peaked for small kappa = d/R so n must resolve it - n >= ~40/kappa is ENFORCED

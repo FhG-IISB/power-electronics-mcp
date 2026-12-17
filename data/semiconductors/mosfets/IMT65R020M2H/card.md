@@ -11,7 +11,7 @@ source: 2026-11, data from datasheet (see data.yaml `source`)
 **Files:** `data.yaml` (digitized curves: C_oss/Q_oss/E_oss, R_on(T), 3rd quadrant) · `models/own.lib` (own behavioural model, ngspice) · `verification.md` · `img/`
 
 **Models:**
-- own: `models/own.lib` — fitted to datasheet (Q_oss/E_oss/R_on(T) ±5 %); no saturation, no V_GS dependence; use for ZVS/charge questions or when vendor model fails. Load via `lepy.devices.model.build('IMT65R020M2H')`, scaled k-parallel variant `lepy.devices.spice_variants.lib_scaled`.
+- own: `models/own.lib` — fitted to datasheet (Q_oss/E_oss/R_on(T) ±5 %); no saturation, no V_GS dependence; use for ZVS/charge questions or when vendor model fails. Load via `power_electronics_mcp.modules.circuit.devices.model.build('IMT65R020M2H')`, scaled k-parallel variant `power_electronics_mcp.modules.circuit.devices.spice_variants.lib_scaled`.
 - vendor: Infineon CoolSiC 650 V G2 library (subckt) — ngspice after syntax patch (arctan→atan); Q_oss transients aborted early (pre-uic)
 
 **Datasheets / documents:**
@@ -23,5 +23,5 @@ source: 2026-11, data from datasheet (see data.yaml `source`)
 
 **Gate (2026-11-23):** datasheet has NO V_th(T) diagram (only 25 °C 3.5/4.5/5.6 V at I_D 9.5 mA, tested after +20 V pulse) → V_th,min(T) = 3.5 V + model shift: 2.53 V @150 °C, 2.47 V @175 °C (L3 model: 4.70 → 3.72/3.67 V). Vendor model C_rss +15 % @50 V, +30 % @5–10 V vs DS curve (V1.1), C_iss ≤ 1.6 %. Package L in the model: Lg 4.26, Ls 1.39, Lssk 2.28 nH, each ∥ 1 Ω. Internal R_G 2.50 Ω. Crosstalk: 0 V off fails ≥ 10 V/ns; −3 V recommended.
 
-**Switching-loss LUT (2026-11):** `swloss_lut.json` in this folder — `lepy.devices.swloss.SwLoss("IMT65R020M2H")`: E_off,ch, E_on,tot over (V, I, T_j)
+**Switching-loss LUT (2026-11):** `swloss_lut.json` in this folder — `power_electronics_mcp.modules.circuit.devices.swloss.SwLoss("IMT65R020M2H")`: E_off,ch, E_on,tot over (V, I, T_j)
 + partial-ZVS factor c_p(v_r); vendor L1 model, V_GS +18/−3 V, R_G 1.8/1.8 Ω, L_loop 5 nH, t_dead 100 ns; vs datasheet E_on +53…98 %, E_off +2…32 %. Interpolation ≤ 5 % (PASS); treat absolute values with a hard-switching reserve.

@@ -1,4 +1,4 @@
-"""Imposed partner edges seen by the OFF device (victim) of a half-bridge — inputs for lepy.gatedrive.victim.simulate.
+"""Imposed partner edges seen by the OFF device (victim) of a half-bridge — inputs for power_electronics_mcp.modules.circuit.gatedrive.victim.simulate.
 
 Purpose: piecewise-linear v_DS(t) and i_D(t) of the victim for the two hard-switching edges of its partner:
   partner_turn_on  (victim freewheels in its diode/3rd quadrant, partner takes the current):

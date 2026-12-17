@@ -22,7 +22,7 @@ def run_viz_publish(
     facts: list | None = None,
     esb_tol: float = 0.05,
 ):
-    """LE-Atlas browser data set from a persisted elmer_magnetics 3D run (lepy.viz.rev3d_export.export).
+    """LE-Atlas browser data set from a persisted elmer_magnetics 3D run (power_electronics_mcp.modules.delivery.viz.rev3d_export.export).
     run_dir: the directory elmer_magnetics wrote with out_dir (mesh m/, per-case
     res_<case>_*_t0001.vtu, mesh.names). windings: [{name, stem (result case name, lower case),
     body (Elmer body, e.g. c_p), n (turns)}] - one per case, the export checks they share ONE

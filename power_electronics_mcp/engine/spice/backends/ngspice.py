@@ -37,9 +37,7 @@ def run_ngspice_dab_sps(
         raise RunnerError(
             "rac_f_hz and rac_r_ohm must be given together (or both omitted)"
         )
-    recipe = (
-        t.kb.parent / "knowledge" / "demo_dab" / "recipes" / "dab_sps_power_control.py"
-    )
+    recipe = t.knowledge / "demo_dab" / "recipes" / "dab_sps_power_control.py"
     if not recipe.is_file():
         raise RunnerError(f"ngspice DAB template not found: {recipe}")
     spec = importlib.util.spec_from_file_location("dab_spice_recipe", recipe)

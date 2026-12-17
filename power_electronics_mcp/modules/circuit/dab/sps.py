@@ -1,4 +1,4 @@
-"""DAB single phase shift, n = 1, V1 = V2 = V (lepy.dab.sps): current, harmonics, power, core flux; transformer losses (winding via field method, core via OM).
+"""DAB single phase shift, n = 1, V1 = V2 = V (power_electronics_mcp.modules.circuit.dab.sps): current, harmonics, power, core flux; transformer losses (winding via field method, core via OM).
 Assumptions: magnetising current neglected for winding loss (no gap, L_m ≫ L_σ); leakage split symmetric → core sees
 v_m = (v1 + v2)/2: three-level ±V / 0; ideal litz (strand Bessel + strand proximity)."""
 

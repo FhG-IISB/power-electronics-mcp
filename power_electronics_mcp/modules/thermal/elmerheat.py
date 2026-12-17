@@ -1,4 +1,4 @@
-"""Elmer steady heat conduction on a lepy.layout.stackmesh mesh — SIF writer, run via lepy.elmer.solve, result reader.
+"""Elmer steady heat conduction on a power_electronics_mcp.modules.layout.stackmesh mesh — SIF writer, run via power_electronics_mcp.modules.solvers.elmer.solve, result reader.
 
     from power_electronics_mcp.modules.layout.stackmesh import Box, build
     from power_electronics_mcp.modules.thermal.elmerheat import HeatCase, BC

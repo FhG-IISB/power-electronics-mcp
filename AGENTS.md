@@ -10,7 +10,7 @@ not docs material.
 
 An MCP server for power-electronics design: a (possibly local) LLM drives **typed tools** (no shell,
 no arbitrary code) that are built on the verified `modules` knowledge library (the custom in-house
-physics, formerly `lepy`). `power_electronics_mcp/modules/` is the canonical knowledge library
+physics, formerly vendored as its own library). `power_electronics_mcp/modules/` is the canonical knowledge library
 (no re-vendor script - whatever ships here is the true physics); `power_electronics_mcp/engine/`
 is the tool layer the agent calls (standalone, self-contained tools that may build on the
 `modules` modules but don't have to); `data/` is the seed knowledge base (materials, cores,
@@ -53,14 +53,14 @@ folder.
     facades (analytical.py) and the analytical physics moved out of the knowledge
     library (coreloss.py, litz.py, rac_ladder.py, hoer_love.py, spreading.py,
     zth.py, peec/) or future stubs (femm.py, ltspice.py).
-  - `modules/` = the custom in-house knowledge/physics library (formerly `lepy`, then
+  - `modules/` = the custom in-house knowledge/physics library (formerly a separate vendored library, then
     `engine/`, then `domains/`; imported as `power_electronics_mcp.modules`).
     Self-contained, verified building blocks: `magnetics/ layout/ thermal/` (analytical
     modules physically moved into the engine backends), `circuit/` (dab, gatedrive,
     devices), `solvers/elmer/`, `qa/` (vischeck, verify), `delivery/` (viz, datasheet),
     `common/` (paths, sysguard). May build on engine backends where moved code lives,
     but does not have to.
-- `data/` = the seed KB, resolved via `$LEPY_KB` or the bundled `data/` inside the wheel.
+- `data/` = the seed KB, resolved via `$PEM_KB` or the bundled `data/` inside the wheel.
 - `scripts/` = repo maintenance (`acceptance/` checker + fixture promote, `demo/` demo
   scenario, `codemod/` layout restructure scripts, `setup.py`, `check_env.py`).
 - `tests/` flat: `test_tools.py` (known-answer tool tests), `test_checker.py` (acceptance
@@ -70,7 +70,7 @@ folder.
 
 - Fast gate: `.venv/bin/ruff format . && .venv/bin/ruff check . && .venv/bin/python -m
   pytest tests/ -q -k "not slow"`.
-- Slow suite (field solvers): `LEPY_ELMER_PREFIX=... PE_MCP_SLOW=1 .venv/bin/python -m
+- Slow suite (field solvers): `PEM_ELMER_PREFIX=... PE_MCP_SLOW=1 .venv/bin/python -m
   pytest tests/ -q`.
 - Demo fixtures replay: the two `checker.py --check-fixture` commands in CONTRIBUTING.md.
 - Docs: `.venv/bin/python -m mkdocs build --strict` must pass with zero warnings.

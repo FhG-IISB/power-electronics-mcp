@@ -9,7 +9,7 @@ docs - this file is the MCP-surface description of record.
 
 TOOL_DESCRIPTIONS: dict[str, str] = {
     "capacitance_reference": (
-        "Analytic capacitance references via lepy.layout.capref ."
+        "Analytic capacitance references via power_electronics_mcp.modules.layout.capref ."
         ""
         "    kind 'sphere' (a_m), 'coated_sphere' (a_m, b_m, eps_r), 'love_disks' (r_m, d_m, n - Love"
         "    integral, n >= ~40/kappa with kappa = d/R ENFORCED, unresolvable geometries rejected),"
@@ -34,7 +34,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    - No DC bias, no saturation: loss density only."
     ),
     "core_loss_pwl": (
-        "iGSE core loss from an arbitrary piecewise-linear flux waveform via lepy.magnetics.coreloss ."
+        "iGSE core loss from an arbitrary piecewise-linear flux waveform via power_electronics_mcp.modules.magnetics.coreloss ."
         ""
         "    material: KB material fitted to a Steinmetz model; t_s/b_s: one period of the flux"
         "    waveform (s / T, strictly increasing t, signed B - peak is max|B|); f_hz optional"
@@ -44,7 +44,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    3-level value on a trapezoid flux (standard identities, verified in tests)."
     ),
     "dab_design_space": (
-        "DAB design-space exploration via lepy.dab.design (L1Table + best_per_family."
+        "DAB design-space exploration via power_electronics_mcp.modules.circuit.dab.design (L1Table + best_per_family."
         ""
         "    design: the reference-design dict - keys n, L, f (SI), core {material, ref}, winding,"
         "    dev_hv/dev_lv (device names with a KB swloss LUT), kh, kl, Tj, P_nom. l1_table: path to a"
@@ -59,7 +59,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "Build the level-1 DAB modulation sweep (L1 table) as an .npz for dab_design_space."
         ""
         "    design: reference-design dict (needs n, L, f, V1, and V2 or V2_range; V1_range optional -"
-        "    the d grid spans n*V2/V1 over the ranges). Runs the ideal level-1 optimiser (lepy.dab."
+        "    the d grid spans n*V2/V1 over the ranges). Runs the ideal level-1 optimiser (power_electronics_mcp.modules.circuit.dab."
         "    modulation.optimise, no losses) over a d x p_rel grid for each family/objective and writes"
         "    the combined npz (keys d, p_rel, fam, a1, a2, phi, ok) into the caller-supplied out_dir"
         "    (absolute, OUTSIDE the knowledge base - refused otherwise). Feeds dab_design_space's"
@@ -70,7 +70,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    grid-quantised angles are acceptable; pass polish=True / step_deg < 2 for a finer table)."
     ),
     "dab_modulation": (
-        "Level-1 DAB modulation analysis via lepy.dab.modulation ."
+        "Level-1 DAB modulation analysis via power_electronics_mcp.modules.circuit.dab.modulation ."
         ""
         "    Converter point (v1_v, v2_v, n, l_uh, f_hz); normalised d = n*V2/V1, P_b = V1^2/(8 f L),"
         "    I_b = V1/(8 f L). mode 'evaluate': a1_deg/a2_deg (deg)/phi_rad (scalars or broadcastable"
@@ -83,7 +83,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    optimised angles + metrics at the target power (multi-start grid + SLSQP polish)."
     ),
     "dab_operating_point": (
-        "DAB operating point via lepy.dab.cycle_vec: P_in/out, Irms, Ipk, conduction + LUT switching losses, per-edge ZVS residuals."
+        "DAB operating point via power_electronics_mcp.modules.circuit.dab.cycle_vec: P_in/out, Irms, Ipk, conduction + LUT switching losses, per-edge ZVS residuals."
         ""
         "    v_r_max_rel is the largest per-edge residual voltage relative to the leg voltage; ZVS holds when it is"
         "    small (verified boundary: <= ~0.05, i.e. 5 % residual). n_hard / n_partial count hard / partial-ZVS edges."
@@ -100,7 +100,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
     "dab_phi_solve": (
         "Inverse DAB design: phase shift phi needed for a target power (analytic waveform model)."
         ""
-        "    Uses lepy.dab.analytic.solve_phi (bracketed on the unimodal P(phi) curve of the piecewise-linear"
+        "    Uses power_electronics_mcp.modules.circuit.dab.analytic.solve_phi (bracketed on the unimodal P(phi) curve of the piecewise-linear"
         "    waveform model, which includes the inner angles alpha1/alpha2). The reported p_analytic_w is the power"
         "    of that same waveform at the solved phi - consistent with the solver, not the ideal SPS closed form."
         "    The model ignores dead time, R and losses - expect +-3 % deviation vs the loss-inclusive cycle_vec"
@@ -109,7 +109,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    dab_operating_point when you need losses, Irms or the ZVS check."
     ),
     "datasheet_curves": (
-        "Digitise curves from a datasheet SVG via lepy.datasheet.svgcurves ."
+        "Digitise curves from a datasheet SVG via power_electronics_mcp.modules.datasheet.svgcurves ."
         ""
         "    svg_path: the caller's .svg file (strokes with fill=none + stroke-width are read). Returns"
         "    the digitised strokes (points in page coords) + attributes, ready to map to physical axes"
@@ -138,7 +138,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    the section/row counts. The report passes the vischeck 'report' checker."
     ),
     "devices_zvs": (
-        "ZVS evaluation of bridge-converter switches via lepy.devices.zvs ."
+        "ZVS evaluation of bridge-converter switches via power_electronics_mcp.modules.circuit.devices.zvs ."
         ""
         "    t_s: common time axis (s). switches: {name: {vds (V), cmd (logic 0/1), compl=<complementary"
         "    switch name>, lo=0, hi=1}} on t_s; v_bus (V). For every turn-on command (rising crossing at"
@@ -155,7 +155,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    three thermal parameters or none; a partial set raises."
     ),
     "elmer_magnetics": (
-        "FEM magnetostatics of a bundled PQ core via lepy.elmer ."
+        "FEM magnetostatics of a bundled PQ core via power_electronics_mcp.modules.solvers.elmer ."
         ""
         "    core: bundled PQ core name (pq40_40_tdk, pq50_50_tdk); mu_r: relative permeability of the"
         "    core (> 1). conductors: winding regions in the r-z meridian in METRES - each"
@@ -163,15 +163,15 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    (windings are homogeneous/litz regions, magnetoquasistatic, no eddy currents). cases:"
         "    {case_name: {winding: amp_turns}} - one mesh with superposable per-winding fields. axisym=True"
         "    runs the verified 2D axisymmetric surrogate (AxiModel), False the 3D revolve (for_core) which"
-        "    additionally auto-runs the lepy magcheck physics gates (energy, core coherence, J-fix leakage)"
+        "    additionally auto-runs the power-electronics-mcp magcheck physics gates (energy, core coherence, J-fix leakage)"
         "    and fails loudly if a gate is violated. Returns per-case stored energy W and, for single-winding"
         "    cases, L = 2W/I^2. out_dir (optional): a write-gated directory OUTSIDE the KB to persist the"
         "    run (mesh m/, summaries, VTU) - the input for viz_publish kind 'rev3d'. Requires ElmerSolver"
-        "    (LEPY_ELMER_PREFIX or PATH), the gmsh python module and meshio - otherwise a clear error,"
+        "    (PEM_ELMER_PREFIX or PATH), the gmsh python module and meshio - otherwise a clear error,"
         "    never a fake L."
     ),
     "elmer_thermal": (
-        "Steady-state thermal FEM via lepy.elmer (Elmer HeatSolver on a stackmesh mesh)."
+        "Steady-state thermal FEM via power_electronics_mcp.modules.solvers.elmer (Elmer HeatSolver on a stackmesh mesh)."
         ""
         "    Bodies are [{name, x0, x1, y0, y1, z0, z1}] in MILLIMETRES (matching Elmer's Coordinate"
         "    Scaling = 0.001); k_wmk = body name -> conductivity (W/mK); sources_w = body name -> volumetric"
@@ -183,7 +183,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    PATH - without them the tool returns a clear error, never a fake temperature."
     ),
     "fastcap_capacitance": (
-        "Capacitance matrix via FastCap2 boundary elements (lepy.layout.fastcap, card )."
+        "Capacitance matrix via FastCap2 boundary elements (power_electronics_mcp.modules.layout.fastcap, card )."
         ""
         "    conductors: [{name, shape, ...}] in METRES - shape 'sphere' (radius_m, level 2-4), 'disk'"
         "    (radius_m, z_m) or 'box' (x0, y0, z0, dx, dy, dz); each name becomes a row/column of the"
@@ -194,9 +194,9 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    never a fake C. Verified reference (card): isolated sphere C = 4*pi*eps0*a within ~1 %."
     ),
     "fasthenry_parasitics": (
-        "Loop R/L of conductor filaments via FastHenry 3.0.1 (lepy.layout.fasthenry, card )."
+        "Loop R/L of conductor filaments via FastHenry 3.0.1 (power_electronics_mcp.modules.layout.fasthenry, card )."
         ""
-        "    sigma in S/m; freqs_hz one or more frequencies (lepy writes ONE .freq line - FastHenry"
+        "    sigma in S/m; freqs_hz one or more frequencies (power-electronics-mcp writes ONE .freq line - FastHenry"
         "    silently keeps only the last of several). segments: [{n1, n2, w_m, h_m}] in METRES between"
         "    node names; nodes: [{name, x, y, z}] in METRES define the segment endpoints; ports:"
         "    [{n1, n2}] the measured terminals (default: the first segment). Returns per-frequency"
@@ -205,7 +205,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    L within a few % of the Grover-class estimate."
     ),
     "gatedrive_design": (
-        "Analytic gate-drive waveforms (lepy.gatedrive.analytic, card )."
+        "Analytic gate-drive waveforms (power_electronics_mcp.modules.circuit.gatedrive.analytic, card )."
         ""
         "    kind 'rc_step': t_s [s], v_drive_v, r_ohm, c_f -> v_gate(t) and tau = R*C."
         "    kind 'divider': c_gd_f, c_gs_f, dv_v -> the capacitive-divider gate shift for a dv/dt on the drain."
@@ -216,7 +216,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    time. Params depend on the kind - pass only the ones the kind needs; missing or invalid params raise."
     ),
     "gatedrive_victim": (
-        "Victim gate-loop crosstalk via lepy.gatedrive ."
+        "Victim gate-loop crosstalk via power_electronics_mcp.modules.circuit.gatedrive ."
         ""
         "    Simulates the OFF gate of a half-bridge during the partner's switching edge (dv/dt drain"
         "    swing via partner_dvdt_vps / partner_v_swing_v, optional di/dt component; edge 'turn_on' ="
@@ -227,7 +227,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    Pure Python (no Elmer)."
     ),
     "heatsink_sizing": (
-        "Plate-fin heat-sink base temperature and R_sa for a dissipated power (lepy.thermal.convection)."
+        "Plate-fin heat-sink base temperature and R_sa for a dissipated power (power_electronics_mcp.modules.thermal.convection)."
         ""
         "    Correlations are NOT accurate to +/-25 % across profiles - carry the result as a band, never a single"
         "    number :"
@@ -250,17 +250,17 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    otherwise generation-only with an explicit 'kicad-cli not on PATH' note - never a fake DRC pass."
     ),
     "layout_creepage": (
-        "PCB electrical spacing via lepy.layout.spacing (IPC-2221 Table 6-1, cards layout-creepage)."
+        "PCB electrical spacing via power_electronics_mcp.modules.layout.spacing (IPC-2221 Table 6-1, cards layout-creepage)."
         ""
         "    mode 'ipc2221': min spacing in mm for peak working voltage v_v (V, abs applied), cls 'B1'"
         "    (only internal conductors implemented). Above 500 V: +0.0025 mm/V. mode 'check': box-geometry"
         "    rule check - solids [{name, x0..z1, net}] mm, layers {name: (z0, z1)}, outer layer names,"
         "    volts [{net_a, net_b, v}] + optional volts_default_v (0 = skip), rules {outer: mm, inner: mm}"
-        "    NUMERIC (lepy's callable form is for user-licensed IEC tables and cannot cross MCP). Returns"
+        "    NUMERIC (power-electronics-mcp's callable form is for user-licensed IEC tables and cannot cross MCP). Returns"
         "    violations [{layer, net_a, net_b, gap_mm, required_mm, name_a, name_b}]."
     ),
     "layout_drc": (
-        "Layout design-rule check via lepy.layout.drc ."
+        "Layout design-rule check via power_electronics_mcp.modules.layout.drc ."
         ""
         "    placed_parts: [{key/label, x0, y0, z0, x1, y1, z1}] mm (3D axis-aligned boxes); board:"
         "    (bx0, bx1, by0, by1) mm outline. Checks DRC-4:COLLISION (3D body overlaps beyond"
@@ -280,7 +280,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    DC resistance is exact (sigma at 100 C)."
     ),
     "magnetics_bias_loss": (
-        "Bias-aware ferrite core loss via lepy.magnetics.magnet_model ."
+        "Bias-aware ferrite core loss via power_electronics_mcp.modules.magnetics.magnet_model ."
         ""
         "    rows: one dict per measured point - columns Frequency [Hz], Flux_Density [T] (AC peak),"
         "    DC_Bias [A/m], Duty_P/Duty_N, Temperature [degC], Power_Loss [W/m3]. kind: 'sine' selects"
@@ -293,7 +293,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    <12 rows per bias level raises."
     ),
     "magnetics_cores": (
-        "Core geometry (PQ) from the bundled data (lepy.magnetics.cores.PQCore.from_yaml)."
+        "Core geometry (PQ) from the bundled data (power_electronics_mcp.modules.magnetics.cores.PQCore.from_yaml)."
         ""
         "    Returns the effective parameters (A_e, l_e, V_e, A_min, mass) straight from the KB YAMLs"
         "    (pq40_40_tdk, pq50_50_tdk). When f_hz and b_pk_t are given, also returns core_loss_W ="
@@ -302,7 +302,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    cores (use that when winding/leakage flux matters). No DC bias. Unknown core names raise."
     ),
     "magnetics_foil_loss": (
-        "Foil/parallel-layer AC resistance via lepy.magnetics.parallel_layers ."
+        "Foil/parallel-layer AC resistance via power_electronics_mcp.modules.magnetics.parallel_layers ."
         ""
         "    layers: [{winding ('P'/'S'), z (m), t (m copper thickness)}]; i_p_a primary current (A peak),"
         "    f_hz, l_m/b_m foil length/width (m), rho (Ohm m). mode 'free': secondary layers share one"
@@ -311,7 +311,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    DC value 0.5*rho*l/(b*t)*I^2."
     ),
     "magnetics_partial_l": (
-        "Exact partial inductances of rectangular bars via lepy.layout.partial (Hoer & Love 1965)."
+        "Exact partial inductances of rectangular bars via power_electronics_mcp.modules.layout.partial (Hoer & Love 1965)."
         ""
         "    Axis-aligned bars with current along +z: {x, y, z} minimum corner, {wx, wy} cross-section,"
         "    l length (m). kind 'self' (bar), 'mutual' (bar_a, bar_b), 'filament' (l_m, d_m), 'grover'"
@@ -320,7 +320,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    cancellation. Complements fasthenry/peec with an instant analytic path."
     ),
     "magnetics_planar": (
-        "Planar transformer geometry from a sweep row via lepy.magnetics.planar ."
+        "Planar transformer geometry from a sweep row via power_electronics_mcp.modules.magnetics.planar ."
         ""
         "    row: {Lp (layer pairs), G (interleaving 1/2/2*Lp-1), Np (primary turns), tcu (m),"
         "    d_ins (m, optional), weff, c, dd (m), N (total turns)}. Returns the layer sequence,"
@@ -341,7 +341,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    (winding_model: 'rac-ladder'); results carry the winding loss then. Requires ngspice 47 on PATH."
     ),
     "peec_parasitics": (
-        "Layout parasitic R/L via lepy FFT-PEEC (magnetostatic."
+        "Layout parasitic R/L via power-electronics-mcp FFT-PEEC (magnetostatic."
         ""
         "    Give conductor boxes as [{name, x0, x1, y0, y1, z0, z1, sigma}] (metres, sigma S/m, 0 = void) and a"
         "    frequency. port_gap is REQUIRED: a thin insulating slot (box + port_axis x/y/z) that leaves the"
@@ -356,7 +356,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
     "rac_ladder": (
         "Fit R_ac(f) to a passive Foster RL ladder ."
         ""
-        "    Uses lepy.magnetics.rac_ladder.fit_ladder (NNLS, R_k >= 0, tau log-spaced 1 kHz-200 MHz, 20 sections"
+        "    Uses power_electronics_mcp.modules.magnetics.rac_ladder.fit_ladder (NNLS, R_k >= 0, tau log-spaced 1 kHz-200 MHz, 20 sections"
         "    default - the card's verified recipe). Give R_ac(f) points (R0 = DC resistance = first point), a target"
         "    low-frequency inductance L_target, and the number of ladder sections. The ladder reproduces the winding"
         "    AC resistance in the time domain (loss = sum v_R^2/R); winding loss from the ladder vs harmonic sum"
@@ -365,7 +365,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    reduce n_sec)."
     ),
     "switch_loss": (
-        "Hard-switching turn-on/turn-off energies from the bundled double-pulse LUT (lepy.devices.swloss)."
+        "Hard-switching turn-on/turn-off energies from the bundled double-pulse LUT (power_electronics_mcp.modules.circuit.devices.swloss)."
         ""
         "    The LUT conditions are fixed and returned in 'conditions': same-type MOSFET half-bridge (body-diode"
         "    partner, no external diode), vgs_on 18 V / vgs_off -3 V, Rg 1.8 ohm, t_dead 100 ns, L_loop 5 nH."
@@ -379,7 +379,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    - E_off here is the channel current-scaled value; T dependence enters through the LUT temperature axis."
     ),
     "thermal_electrothermal": (
-        "Electro-thermal fixed point via lepy.thermal.electrothermal.loop (cell-thermal stage 5)."
+        "Electro-thermal fixed point via power_electronics_mcp.modules.thermal.electrothermal.loop (cell-thermal stage 5)."
         ""
         "    Per-node model: T = t_amb_c + r_th_kw*P and P = p_fixed_w + k_per_k*(T - t_ref_c) - the"
         "    linear T-dependent loss captures SiC R_DS(on) rising with temperature. t0_c: starting"
@@ -388,7 +388,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    reason, final T and P per node, and pass count."
     ),
     "thermal_grid": (
-        "2.5D finite-volume thermal network via lepy.thermal.grid ."
+        "2.5D finite-volume thermal network via power_electronics_mcp.modules.thermal.grid ."
         ""
         "    COORDINATES IN mm (stackmesh convention - unlike most other tools). boxes [{name, x0..z1,"
         "    nz?}] (several boxes may share a name; nz integer >= 1), domain [X0..Z1] mm, k {name:"
@@ -398,12 +398,12 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    (incl. 'hole'), h scalar or strictly-increasing [[t_c, h]], t_ext_c, name}]. Returns the"
         "    mean surface temperature of every flux face, heat out per robin face (q_w), probe"
         "    temperatures, node count, iterations and the convergence flag (True only on an early"
-        "    tolerance exit; == maxit means the full budget was used - lepy does not expose the"
-        "    stopping condition). face_means gives lepy's face_mean: surface for flux faces, cell-center"
+        "    tolerance exit; == maxit means the full budget was used - power-electronics-mcp does not expose the"
+        "    stopping condition). face_means gives power-electronics-mcp's face_mean: surface for flux faces, cell-center"
         "    for robin faces."
     ),
     "thermal_spreading": (
-        "Layered-plate spreading resistance via lepy.thermal.spreading ."
+        "Layered-plate spreading resistance via power_electronics_mcp.modules.thermal.spreading ."
         ""
         "    a_m/b_m plate size (m); h_bottom bottom film coefficient (W/(m2 K), > 0). stack top -> bottom:"
         "    {kind: layer, t_m, k, k_xy?}, {kind: contact, r_m2k_w}, {kind: solder, t_m?, void?},"
@@ -414,10 +414,10 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    and the convergence status. converged: term-doubling until relative change < rtol."
     ),
     "thermal_uncertainty": (
-        "LHS uncertainty propagation via lepy.thermal.uncertainty ."
+        "LHS uncertainty propagation via power_electronics_mcp.modules.thermal.uncertainty ."
         ""
         "    params: [{name, nominal, dist ('fixed'/'normal'/'lognormal'/'uniform'/'triangular'), spread,"
-        "    lo?, hi?}]. model: a LINEAR COMBINATION of the parameter names, e.g. 'x + 10*y' (the lepy"
+        "    lo?, hi?}]. model: a LINEAR COMBINATION of the parameter names, e.g. 'x + 10*y' (the power-electronics-mcp"
         "    API needs a Python callable which cannot cross MCP; coefficients and +/- only). Evaluates the"
         "    model over n LHS samples at the given seed and returns the requested percentiles plus a"
         "    one-at-a-time tornado (q=0.05/0.95 points, others at nominal, sorted by |swing|); fixed"
@@ -442,7 +442,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    when the core/material is unknown or B_pk is unreachable on the core."
     ),
     "vischeck": (
-        "Text checks of generated artifacts via lepy.vischeck - answer overlaps / cut off /"
+        "Text checks of generated artifacts via power_electronics_mcp.modules.qa.vischeck - answer overlaps / cut off /"
         "    collisions / missing / scale? as text instead of looking at pictures."
         ""
         "    kind 'boxes': boxes {name: (x0,y0,z0,x1,y1,z1)} inside a container (one box or {name: box})"
@@ -454,7 +454,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    where}], stats}; 'allow' tolerates listed rule ids."
     ),
     "viz_publish": (
-        "LE-Atlas browser data set from a persisted elmer_magnetics 3D run (lepy.viz.rev3d_export.export)."
+        "LE-Atlas browser data set from a persisted elmer_magnetics 3D run (power_electronics_mcp.modules.delivery.viz.rev3d_export.export)."
         ""
         "    run_dir: the directory elmer_magnetics wrote with its out_dir (mesh m/, per-case"
         "    res_<case>_*_t0001.vtu, mesh.names). windings: [{name, stem (result case, lower case), body"
@@ -465,7 +465,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    returns the written files. Requires pyvista; degrades with a clear error when absent."
     ),
     "viz_report": (
-        "Design sweep report via lepy.viz.sweep.write_sweep ."
+        "Design sweep report via power_electronics_mcp.modules.delivery.viz.sweep.write_sweep ."
         ""
         "    Give a list of result rows [{col1: v, col2: v, ...}] and the columns to include"
         "    (numeric or string-valued). A column is numeric when EVERY value is a number;"

@@ -1,13 +1,13 @@
 # power-electronics-mcp
 
 MCP server for power-electronics design with a (local) LLM: **typed tools over the
-engine physics library** (formerly `lepy`). No shell, no arbitrary code.
+engine physics library**. No shell, no arbitrary code.
 
 ```bash
 pip install power-electronics-mcp          # core; heavy capability in extras: power-electronics-mcp[full]
 ```
 
-The wheel bundles the lepy library and the seed knowledge base, so a plain install is
+The wheel bundles the physics library and the seed knowledge base, so a plain install is
 self-contained; external solver binaries (elmer, ngspice, kicad-cli) are optional and
 tools degrade with a clear error when missing.
 
@@ -16,14 +16,15 @@ tools degrade with a clear error when missing.
 - **43 typed MCP tools** (magnetics, core loss, transformer design, DAB power stage, gate drive, thermal,
   field solvers via Elmer, SPICE via ngspice, layout DRC/creepage, KiCad, PEEC/FastHenry/
   FastCap parasitics, datasheet digitising, reports). External solver binaries are found
-  via a `LEPY_<NAME>_PREFIX` variable or `PATH`, and are optional - a missing one degrades
+  via a `PEM_<NAME>_PREFIX` variable or `PATH`, and are optional - a missing one degrades
   that step with a clear error (see [Installation](docs/getting-started/installation.md)).
 - **engine** at `power_electronics_mcp/engine/` — the physics library, vendored
-  inside the package (canonical source in this repository; formerly `lepy`). The
+  inside the package (canonical source in this repository). The
   analytical magnetics/layout/thermal modules live under the domain backends.
 - **`data/`** — a redistributable seed knowledge base (ferrite materials, PQ cores, the
   IMT65R020M2H switch data, the ngspice DAB recipe): everything the demo and the test
-  suite touch. Point `LEPY_KB` at your own KB to use a bigger dataset.
+  suite touch. Point `PEM_DATA` (legacy `PEM_KB`) at a bigger data root, or add a
+  knowledge root via `--kb`/`PEM_KNOWLEDGE`, to use a larger dataset.
 - **One self-checking demo scenario** (`knowledge/demo_dab/demo.md`, design +
   verification in a single run) - run it with the `demo` agent (shell hard-denied,
   MCP tools only) through opencode, or replay the recorded fixtures (see
@@ -39,16 +40,33 @@ opencode                     # pick the `demo` agent, then paste knowledge/demo_
 ```
 
 `setup.py` writes `opencode.json` (gitignored; template in `opencode.json.example`) with
-auto-detected paths: the repo venv, the bundled `data/` as the knowledge base, and the
-Elmer prefix if an install is found.
+auto-detected paths: the repo venv, the `data/` root, the `knowledge/` root, and the
+Elmer prefix if an install is found. The server takes **two roots**: `--data <dir>`
+(the tool-facing data: materials, cores, semiconductors) and `--kb <dir>` (the knowledge
+root: demo orchestration + recipes).
 
 Start the server standalone with:
 
 ```bash
-.venv/bin/python -m power_electronics_mcp.cli --kb data      # stdio MCP server
+.venv/bin/python -m power_electronics_mcp.cli --data data --kb knowledge   # stdio MCP server
 ```
 
-The knowledge base resolves from `--kb`, else `$LEPY_KB`, else the bundled `data/`.
+The data root resolves from `--data`, else `$PEM_DATA`, else `$PEM_KB`, else the
+bundled `data/`; the knowledge root from `--kb`, else `$PEM_KNOWLEDGE`, else
+`<data>/../knowledge`.
+
+## Use with any MCP client
+
+It is a **standard stdio MCP server** — usable from VS Code, Claude Desktop,
+Cursor, or any MCP host, not just opencode:
+
+```bash
+pip install "power-electronics-mcp[full]"
+power-electronics-mcp --data /path/to/data --kb /path/to/knowledge
+```
+
+See [Use with any MCP client](docs/getting-started/mcp-clients.md) for the
+VS Code / Claude Desktop / in-process wiring and the full env-var contract.
 
 ## Layout
 
@@ -59,7 +77,7 @@ power_electronics_mcp/    the package (repo root, no src/ layer)
   engine/        the tool layer the agent calls: one folder per domain,
                  <domain>/tools.py (MCP tool surface + TOOLS registry) +
                  <domain>/backends/ (solver adapters & analytical routes)
-  modules/       the in-house physics/knowledge library (formerly lepy)
+  modules/       the in-house physics/knowledge library
   tool_descriptions.py  all MCP tool descriptions in one place
 knowledge/       the demo/skills orchestration (scenario + fixtures + recipes)
 data/            seed knowledge base (rebuild with scripts/package_data.py)
@@ -70,7 +88,7 @@ scripts/acceptance/    fixture replay + live-scenario checker
 
 ## Safety model
 
-- Every tool is a **fixed lepy entry point** with validated data parameters only. There
+- Every tool is a **fixed library entry point** with validated data parameters only. There
   is no script-path, command-string or freeform-code parameter anywhere.
 - The demo runs under a dedicated `demo` agent whose permissions **hard-deny the shell**
   and scope `read`/`glob` to the repo's demo paths (nothing outside the repo is
@@ -94,11 +112,11 @@ The tools degrade honestly (clear `ok: false` + reason) when a solver is missing
 
 | Solver | Used by | How the tool finds it |
 |---|---|---|
-| Elmer FEM (ElmerSolver) | `elmer_magnetics`, `elmer_thermal`, `viz_publish`, field render | `LEPY_ELMER_PREFIX` or `PATH` |
-| ngspice | `ngspice_dab_sps` | `LEPY_NGSPICE_PREFIX` or `PATH` |
-| kicad-cli | `kicad_planar_winding` DRC + PCB render | `LEPY_KICAD_CLI_PREFIX` or `PATH` |
-| fasthenry | `fasthenry_parasitics` | `LEPY_FASTHENRY_PREFIX` or `PATH` |
-| fastcap | `fastcap_capacitance` | `LEPY_FASTCAP_PREFIX` or `PATH` |
+| Elmer FEM (ElmerSolver) | `elmer_magnetics`, `elmer_thermal`, `viz_publish`, field render | `PEM_ELMER_PREFIX` or `PATH` |
+| ngspice | `ngspice_dab_sps` | `PEM_NGSPICE_PREFIX` or `PATH` |
+| kicad-cli | `kicad_planar_winding` DRC + PCB render | `PEM_KICAD_CLI_PREFIX` or `PATH` |
+| fasthenry | `fasthenry_parasitics` | `PEM_FASTHENRY_PREFIX` or `PATH` |
+| fastcap | `fastcap_capacitance` | `PEM_FASTCAP_PREFIX` or `PATH` |
 | gmsh, meshio | elmer mesh | pip (the `[field]` extra) |
 
 `python scripts/check_env.py` probes all of them and prints a table.
@@ -107,14 +125,14 @@ The tools degrade honestly (clear `ok: false` + reason) when a solver is missing
 
 ```bash
 ruff check .
-pytest tests/ -k 'not slow'          # fast suite (no LEPY_KB needed; uses data/)
-LEPY_ELMER_PREFIX=... PE_MCP_SLOW=1 pytest tests/   # + slow field-solver tests
+pytest tests/ -k 'not slow'          # fast suite (no PEM_DATA/PEM_KB needed; uses data/)
+PEM_ELMER_PREFIX=... PE_MCP_SLOW=1 pytest tests/   # + slow field-solver tests
 ```
 
 The demo scenarios replay green against the bundled seed:
 
 ```bash
-LEPY_ELMER_PREFIX=... python scripts/acceptance/checker.py \
+PEM_ELMER_PREFIX=... python scripts/acceptance/checker.py \
   --scenario knowledge/demo_dab/design.md \
   --expectations knowledge/demo_dab/design_expectations.json \
   --fixture knowledge/demo_dab/runs/design_fixture.ndjson --check-fixture
@@ -133,4 +151,5 @@ blobs.
 43 tools with known-answer tests, write-gated outputs, hardening knobs, and two
 self-checking demo scenarios (design 27/27, verify 15/15). The public wheel
 ships with the seed knowledge base; a fuller knowledge base (datasheets,
-additional cores/materials) can be provided via `--kb` / `$LEPY_KB`.
+additional cores/materials) can be provided via `--data`/`$PEM_DATA`, plus a
+knowledge root via `--kb`/`$PEM_KNOWLEDGE`.

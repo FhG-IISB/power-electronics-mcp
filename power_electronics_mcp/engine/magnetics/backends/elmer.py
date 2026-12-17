@@ -19,12 +19,12 @@ def run_elmer_magnetics(
     timeout_s: int = 3600,
     out_dir: str | None = None,
 ):
-    """FEM magnetostatics of a PQ core via lepy.elmer .
+    """FEM magnetostatics of a PQ core via power_electronics_mcp.modules.solvers.elmer .
     core: bundled PQ core name (pq40_40_tdk, pq50_50_tdk). conductors: winding regions in the
     r-z meridian (metres) - each {winding, shape: 'rect'|'disk', ...} with rect (r0,r1,z0,z1) or
     disk (r,z,radius) fields. cases: {case_name: {winding: amp_turns}}; one mesh, superposable
     fields (run_cases). axisym=True: 2D AxiModel surrogate; False: 3D revolve (for_core), which
-    auto-runs the lepy magcheck physics gates (energy, core coherence, J-fix leakage)."""
+    auto-runs the power-electronics-mcp magcheck physics gates (energy, core coherence, J-fix leakage)."""
     import re as _re
     import shutil as _shutil
     import tempfile as _tempfile
@@ -67,7 +67,7 @@ def run_elmer_magnetics(
     if not isinstance(axisym, bool):
         raise RunnerError("axisym must be a bool")
     if ranks < 1 or ranks > 6:
-        raise RunnerError("ranks must be in 1..6 (lepy resources rule)")
+        raise RunnerError("ranks must be in 1..6 (power-electronics-mcp resources rule)")
     if timeout_s <= 0:
         raise RunnerError("timeout_s must be > 0")
     names = []
@@ -121,7 +121,7 @@ def run_elmer_magnetics(
     ) is None:
         return {
             "ok": False,
-            "error": "Elmer FEM is not installed (set LEPY_ELMER_PREFIX or put ElmerSolver on PATH)",
+            "error": "Elmer FEM is not installed (set PEM_ELMER_PREFIX or put ElmerSolver on PATH)",
         }
     try:
         import gmsh  # noqa: F401  rev3d/axi2d mesh through the Python module, not a CLI

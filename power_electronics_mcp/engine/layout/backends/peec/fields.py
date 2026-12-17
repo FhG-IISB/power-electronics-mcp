@@ -1,6 +1,6 @@
 """PEEC results → layer current densities, via currents, LE-Atlas switchcell data sets; reader for Elmer switchcell files (comparison).
 Purpose: same viewer format for PEEC and Elmer (spec §1/§7), common-raster comparison (loss share per layer, bottlenecks)
-Tools: numpy, lepy.viz.switchcell
+Tools: numpy, power_electronics_mcp.modules.delivery.viz.switchcell
 Conventions: J in A/mm² per 1 A port current (switchcell format 1); in-plane J of a voxel = mean of the element currents entering and
 leaving it along x (resp. y) divided by the element cross section (h·t); layer = all voxel levels inside a copper layer's z range,
 thickness-weighted average (one level per layer in the cell model).

@@ -10,7 +10,7 @@ Ferroxcube datasheet 3C95: digitised Pv(B̂, f, T) points under sinusoidal excit
 ±15 % per point (Spec §5) for the fit and leave-one-frequency-out prediction; iGSE(sine)/Steinmetz ±1 %
 
 ## Setup
-Band-wise Steinmetz model (lepy.magnetics.coreloss.BandSteinmetz): at each support frequency [100. 200. 400.] kHz Pv = k_j B̂^β_j, β = [3.02 2.85 2.59], common temperature term exp(Σ a_i u^i), u=(T−100)/50; log-log interpolation between the support points. 28 points, B̂ 50–250 mT, T 40–100 °C (design range; core limit 100 °C). **Validity range = this data range.** iGSE: triangular flux from square-wave voltage, closed form against numerical iGSE integration.
+Band-wise Steinmetz model (power_electronics_mcp.modules.magnetics.coreloss.BandSteinmetz): at each support frequency [100. 200. 400.] kHz Pv = k_j B̂^β_j, β = [3.02 2.85 2.59], common temperature term exp(Σ a_i u^i), u=(T−100)/50; log-log interpolation between the support points. 28 points, B̂ 50–250 mT, T 40–100 °C (design range; core limit 100 °C). **Validity range = this data range.** iGSE: triangular flux from square-wave voltage, closed form against numerical iGSE integration.
 
 ## Result
 

@@ -139,7 +139,7 @@ class DeliveryTools:
         expect_genus: int | dict | None = None,
         allow: list[str] | None = None,
     ):
-        """Text checks of generated artifacts via lepy.vischeck - answer overlaps/cut-off/collisions as text.
+        """Text checks of generated artifacts via power_electronics_mcp.modules.qa.vischeck - answer overlaps/cut-off/collisions as text.
 
         kind 'boxes': boxes {name: (x0,y0,z0,x1,y1,z1)} inside a container box (pure numpy).
         kind 'report': target = a markdown file path (placeholders, list formatting, raw math...).
@@ -355,7 +355,7 @@ class DeliveryTools:
         title: str,
         sweep_id: str | None = None,
     ):
-        """Design sweep report via lepy.viz.sweep.write_sweep; writes only into out_dir.
+        """Design sweep report via power_electronics_mcp.modules.delivery.viz.sweep.write_sweep; writes only into out_dir.
 
         Give a list of result rows [{col1: v, col2: v, ...}] and the columns to include.
         A column is numeric when EVERY value is a number; otherwise the whole column is
@@ -412,7 +412,7 @@ class DeliveryTools:
 
     @_logged
     def datasheet_curves(self, svg_path: str):
-        """Digitise curves from a datasheet SVG via lepy.datasheet.svgcurves .
+        """Digitise curves from a datasheet SVG via power_electronics_mcp.modules.datasheet.svgcurves .
 
         svg_path: the caller's SVG file (strokes with fill=none and a stroke-width are read).
         Returns the digitised strokes (points in page coords) plus stroke attributes, so you can
@@ -618,7 +618,7 @@ class DeliveryTools:
             raise RunnerError(f"pcb file not found: {pcb}")
         if not _tool_available("kicad-cli"):
             raise RunnerError(
-                "kicad-cli not found (set LEPY_KICAD_CLI_PREFIX or put kicad-cli on PATH)"
+                "kicad-cli not found (set PEM_KICAD_CLI_PREFIX or put kicad-cli on PATH)"
             )
         with tempfile.TemporaryDirectory() as td:
             out = Path(td) / "pcb.png"
@@ -682,7 +682,7 @@ def vischeck(
     expect_genus: int | dict | None = None,
     allow: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Text checks of generated artifacts via lepy.vischeck - answer overlaps / cut off /
+    """Text checks of generated artifacts via power_electronics_mcp.modules.qa.vischeck - answer overlaps / cut off /
     collisions / missing / scale? as text instead of looking at pictures.
 
     kind 'boxes': boxes {name: (x0,y0,z0,x1,y1,z1)} inside a container (one box or {name: box})
@@ -751,7 +751,7 @@ def viz_report(
     title: str,
     sweep_id: str | None = None,
 ) -> dict[str, Any]:
-    """Design sweep report via lepy.viz.sweep.write_sweep .
+    """Design sweep report via power_electronics_mcp.modules.delivery.viz.sweep.write_sweep .
 
     Give a list of result rows [{col1: v, col2: v, ...}] and the columns to include
     (numeric or string-valued). A column is numeric when EVERY value is a number;
@@ -768,7 +768,7 @@ def viz_report(
 
 
 def datasheet_curves(t, svg_path: str) -> dict[str, Any]:
-    """Digitise curves from a datasheet SVG via lepy.datasheet.svgcurves .
+    """Digitise curves from a datasheet SVG via power_electronics_mcp.modules.datasheet.svgcurves .
 
     svg_path: the caller's .svg file (strokes with fill=none + stroke-width are read). Returns
     the digitised strokes (points in page coords) + attributes, ready to map to physical axes
@@ -793,7 +793,7 @@ def viz_publish(
     facts: list | None = None,
     esb_tol: float = 0.05,
 ) -> dict[str, Any]:
-    """LE-Atlas browser data set from a persisted elmer_magnetics 3D run (lepy.viz.rev3d_export.export).
+    """LE-Atlas browser data set from a persisted elmer_magnetics 3D run (power_electronics_mcp.modules.delivery.viz.rev3d_export.export).
 
     run_dir: the directory elmer_magnetics wrote with its out_dir (mesh m/, per-case
     res_<case>_*_t0001.vtu, mesh.names). windings: [{name, stem (result case, lower case), body

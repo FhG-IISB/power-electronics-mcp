@@ -9,7 +9,7 @@ C_leg(v) = k · (C_oss(v) + C_oss(V − v)) for k parallel devices per position 
 The transition is complete when the bridge voltage reaches its target; if the current reverses first, the transition
 stalls or swings back. Result: residual voltage per leg at turn-on (referred to the leg voltage).
 Valid while the partner bridge is clamped during the transition; in the dead-band (phase shift ≲ dead time + delays,
-both bridges in dead time simultaneously) the single-edge analysis is invalid → periodic model `lepy.dab.cycle[_vec]`.
+both bridges in dead time simultaneously) the single-edge analysis is invalid → periodic model `power_electronics_mcp.modules.circuit.dab.cycle[_vec]`.
 """
 
 import numpy as np

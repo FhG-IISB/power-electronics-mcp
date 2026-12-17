@@ -75,7 +75,7 @@ class DabTools:
         dead_hv_ns: float = 100.0,
         dead_lv_ns: float | None = None,
     ):
-        """DAB operating point via the verified lepy.dab.cycle_vec model: P_in/out, Irms, Ipk, per-edge ZVS residuals.
+        """DAB operating point via the verified power_electronics_mcp.modules.circuit.dab.cycle_vec model: P_in/out, Irms, Ipk, per-edge ZVS residuals.
         Returns losses incl. switching via the LUT, and the residual voltages for the ZVS check."""
         from power_electronics_mcp.modules.circuit.dab import cycle_vec as CV
         from power_electronics_mcp.modules.circuit.devices.model import build
@@ -144,7 +144,7 @@ class DabTools:
         family: str = "TPS",
         objective: str = "Irms",
     ):
-        """Level-1 DAB modulation analysis via lepy.dab.modulation .
+        """Level-1 DAB modulation analysis via power_electronics_mcp.modules.circuit.dab.modulation .
 
         All modes take the converter point (v1_v, v2_v, n, l_uh, f_hz; L_sigma primary-referred,
         normalised d = n*V2/V1, P_b = V1^2/(8 f L), I_b = V1/(8 f L)).
@@ -390,7 +390,7 @@ class DabTools:
         families: list[str] | None = None,
         keep: int = 3,
     ):
-        """DAB design-space exploration via lepy.dab.design (L1Table + best_per_family.
+        """DAB design-space exploration via power_electronics_mcp.modules.circuit.dab.design (L1Table + best_per_family.
 
         design: the reference-design dict (n, L, f, core {material, ref}, winding, dev_hv, dev_lv,
         kh, kl, Tj, P_nom - validated before use). l1_table: path to a level-1 sweep .npz (keys d,
@@ -509,7 +509,7 @@ class DabTools:
         """Build the level-1 DAB modulation sweep (L1 table) as an .npz for dab_design_space.
 
         design: reference-design dict (needs n, L, f, V1, and V2 or V2_range; V1_range optional -
-        the d grid spans n*V2/V1 over the ranges). Runs the ideal level-1 optimiser (lepy.dab.
+        the d grid spans n*V2/V1 over the ranges). Runs the ideal level-1 optimiser (power_electronics_mcp.modules.circuit.dab.
         modulation.optimise, no losses) over a d x p_rel grid for each family/objective and writes
         the combined npz (keys d, p_rel, fam, a1, a2, phi, ok) into the caller-supplied out_dir
         (absolute, OUTSIDE the knowledge base - refused otherwise). Feeds dab_design_space's
@@ -698,7 +698,7 @@ def dab_phi_solve(
 ) -> dict[str, Any]:
     """Inverse DAB design: phase shift phi needed for a target power (analytic waveform model).
 
-    Uses lepy.dab.analytic.solve_phi (bracketed on the unimodal P(phi) curve of the piecewise-linear
+    Uses power_electronics_mcp.modules.circuit.dab.analytic.solve_phi (bracketed on the unimodal P(phi) curve of the piecewise-linear
     waveform model, which includes the inner angles alpha1/alpha2). The reported p_analytic_w is the power
     of that same waveform at the solved phi - consistent with the solver, not the ideal SPS closed form.
     The model ignores dead time, R and losses - expect +-3 % deviation vs the loss-inclusive cycle_vec
@@ -728,7 +728,7 @@ def dab_operating_point(
     dead_hv_ns: float = 100.0,
     dead_lv_ns: float | None = None,
 ) -> dict[str, Any]:
-    """DAB operating point via lepy.dab.cycle_vec: P_in/out, Irms, Ipk, conduction + LUT switching losses, per-edge ZVS residuals.
+    """DAB operating point via power_electronics_mcp.modules.circuit.dab.cycle_vec: P_in/out, Irms, Ipk, conduction + LUT switching losses, per-edge ZVS residuals.
 
     v_r_max_rel is the largest per-edge residual voltage relative to the leg voltage; ZVS holds when it is
     small (verified boundary: <= ~0.05, i.e. 5 % residual). n_hard / n_partial count hard / partial-ZVS edges.
@@ -782,7 +782,7 @@ def dab_modulation(
     family: str = "TPS",
     objective: str = "Irms",
 ) -> dict[str, Any]:
-    """Level-1 DAB modulation analysis via lepy.dab.modulation .
+    """Level-1 DAB modulation analysis via power_electronics_mcp.modules.circuit.dab.modulation .
 
     Converter point (v1_v, v2_v, n, l_uh, f_hz); normalised d = n*V2/V1, P_b = V1^2/(8 f L),
     I_b = V1/(8 f L). mode 'evaluate': a1_deg/a2_deg (deg)/phi_rad (scalars or broadcastable
@@ -825,7 +825,7 @@ def dab_design_space(
     families: list[str] | None = None,
     keep: int = 3,
 ) -> dict[str, Any]:
-    """DAB design-space exploration via lepy.dab.design (L1Table + best_per_family.
+    """DAB design-space exploration via power_electronics_mcp.modules.circuit.dab.design (L1Table + best_per_family.
 
     design: the reference-design dict - keys n, L, f (SI), core {material, ref}, winding,
     dev_hv/dev_lv (device names with a KB swloss LUT), kh, kl, Tj, P_nom. l1_table: path to a
@@ -858,7 +858,7 @@ def dab_l1_table(
     """Build the level-1 DAB modulation sweep (L1 table) as an .npz for dab_design_space.
 
     design: reference-design dict (needs n, L, f, V1, and V2 or V2_range; V1_range optional -
-    the d grid spans n*V2/V1 over the ranges). Runs the ideal level-1 optimiser (lepy.dab.
+    the d grid spans n*V2/V1 over the ranges). Runs the ideal level-1 optimiser (power_electronics_mcp.modules.circuit.dab.
     modulation.optimise, no losses) over a d x p_rel grid for each family/objective and writes
     the combined npz (keys d, p_rel, fam, a1, a2, phi, ok) into the caller-supplied out_dir
     (absolute, OUTSIDE the knowledge base - refused otherwise). Feeds dab_design_space's

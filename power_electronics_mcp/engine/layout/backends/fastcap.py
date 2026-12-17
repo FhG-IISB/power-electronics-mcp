@@ -283,7 +283,7 @@ def run_fastcap_capacitance(
     order: int = 2,
     tol: float = 1e-3,
 ):
-    """Capacitance matrix via lepy.layout.fastcap (FastCap2 boundary elements, card ).
+    """Capacitance matrix via power_electronics_mcp.modules.layout.fastcap (FastCap2 boundary elements, card ).
     conductors: [{name, shape, ...}] in METRES - shape 'sphere' (radius_m, level), 'disk'
     (radius_m, z_m), 'box' (x0,y0,z0, dx,dy,dz) - each becomes one conductor of the C matrix.
     dielectrics: optional [{name, panels?, eps_ref, eps_other, ref}] - leave empty for free space
@@ -378,11 +378,11 @@ def run_fastcap_capacitance(
             _num(d.get("eps_other"), "eps_other"),
             tuple(float(x) for x in ref),
         )
-    fastcap = _resolve_bin("fastcap", "LEPY_FASTCAP_PREFIX")
+    fastcap = _resolve_bin("fastcap", "PEM_FASTCAP_PREFIX")
     if fastcap is None:
         return {
             "ok": False,
-            "error": "fastcap binary not found (set LEPY_FASTCAP_PREFIX or put fastcap on PATH; build per kb/tools/fastcap/build.sh)",
+            "error": "fastcap binary not found (set PEM_FASTCAP_PREFIX or put fastcap on PATH; build per kb/tools/fastcap/build.sh)",
         }
     with _tempfile.TemporaryDirectory() as td:
         try:

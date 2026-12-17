@@ -8,10 +8,10 @@ source: datasheet curves from vector paths, verified 2026-11
 ---
 **Files:** `data.yaml` (table points, μ, B_sat, H_c, ρ — all confirmed on the datasheet p.2), **`mu_i_T.csv`** (μ_i(T) −40…234 °C from vector paths, ±30; μ_i 2295 at 25 °C, **4060 at 100 °C**, peak 4845 at 217 °C), **`mu_a_B.csv`** (μ_a(B̂) 100–421 mT at 25/100 °C, f < 10 kHz, ±60; ≈ 5600 at 100 °C, 100–250 mT), **`pv_f_vector.csv`** (T_C, B_T, f_Hz, Pv_W_m3: datasheet P_V(f) curves at 25/100 °C for
 12.5/25/50/100/200/300 mT, read from the PDF's vector paths, −1…−3.4 % vs. the table values).  
-**Use:** `CurveModel(f, B, Pv)` in `lepy.magnetics.coreloss_map` (local α, β per amplitude); at 150 kHz/100 °C β rises 2.41 → 2.76 (25 → 200 mT)
+**Use:** `CurveModel(f, B, Pv)` in `power_electronics_mcp.modules.magnetics.coreloss_map` (local α, β per amplitude); at 150 kHz/100 °C β rises 2.41 → 2.76 (25 → 200 mT)
 → a single Steinmetz fit errs up to 17 %.  
 
-**Usage:** `from lepy.magnetics.coreloss import ...` loads `data.yaml` by material name ('n97').
+**Usage:** `from power_electronics_mcp.modules.magnetics.coreloss import ...` loads `data.yaml` by material name ('n97').
 **Known limits:** leave-one-frequency-out error up to ≈20 % → ×1.2 reserve; data ends at the highest datasheet frequency — extrapolation is a risk.
 
 **Datasheets:**

@@ -2,7 +2,7 @@
 Use:
   from power_electronics_mcp.modules.qa.vischeck import report as vr
   rep = vr.check("reports/report_out.md", "reports/report_out.pdf"); print(rep.text())
-  python -m lepy.vischeck report reports/report_out.md [--pdf reports/report_out.pdf] [--allow ID,…]
+  python -m power_electronics_mcp.modules.qa.vischeck report reports/report_out.md [--pdf reports/report_out.pdf] [--allow ID,…]
 the report builder tool runs it after every build (stamp <pdf>.vischeck.json; error → exit 1).
 Markdown: lists without blank line, unfilled placeholders, missing images, raw LaTeX math, heading numbering, figure stamps.
 PDF (pdfplumber): overflow beyond the margins, raw math/placeholders in the rendered text, empty pages, effective figure font size
@@ -152,7 +152,7 @@ def check_pdf(pdf, md=None, rep=None):
     except ImportError:
         rep.add(
             "REP-PDF-UNCHECKED",
-            "pip/uv package pdfplumber missing (lepy dependency) — run uv sync",
+            "pip/uv package pdfplumber missing (power-electronics-mcp dependency) — run uv sync",
             pdf.name,
         )
         return rep

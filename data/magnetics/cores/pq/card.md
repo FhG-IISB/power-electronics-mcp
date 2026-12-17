@@ -1,6 +1,6 @@
 ---
 id: comp.cores.pq
-title: PQ cores true to the vendor drawing — TDK PQ 50/50 and PQ 40/40 (YAML + lepy.magnetics.cores.PQCore)
+title: PQ cores true to the vendor drawing — TDK PQ 50/50 and PQ 40/40 (YAML + power_electronics_mcp.modules.magnetics.cores.PQCore)
 type: component
 tags: [core, pq-core, geometry, tdk, ferrite, n97, library, drawing]
 status: verified
@@ -12,7 +12,7 @@ source: "verified (loader test per YAML, A_L 3D +5.2/+3.1 % explained, OM effect
 **Data:** `pq50_50_tdk.yaml` — every printed dimension (A 50, C 32, E 44, G ≥ 31.5, F ø20, 2B 50, 2D 36.1) with tolerance and meaning,
 outline construction in Q1 (plate with window cut-out, legs with arc R = E/2 and leg tip x = G/2), effective parameters, A_L table.
 TDK does **not** dimension the slanted window cut-out of the plate → scaled from the drawing (±0.2 mm, `unclear: true`).
-**Code:** `lepy.magnetics.cores.PQCore.from_yaml(...)` → `plate()`, `leg()` (Outline: inside, project, area_q1), `report()`.
+**Code:** `power_electronics_mcp.modules.magnetics.cores.PQCore.from_yaml(...)` → `plate()`, `leg()` (Outline: inside, project, area_q1), `report()`.
 **Checks:** post 314.2 mm² = A_min 314; legs 327 mm²; mass with ρ 4.85 g/cm³ 204 g vs "≈ 190 g" (+7 %, cut-out probably larger;
 IEC 63093-13 would settle it). Vendor STEP (user library) fuses core and coil former → not usable as reference.
-**FEM (use this, no own mesh decisions):** `lepy.magnetics.rev3d.for_core(PQCore.from_yaml(...), conductors, mu_r)` → body-fitted revolved prisms with the drawing outline (smooth surfaces, core volume −0.26 %); viewer geometry `lepy.magnetics.pq_rev3d.viewer_geom`. Neck of the plate cut-out lies 0.28 mm from the post → mesh compression capped.
+**FEM (use this, no own mesh decisions):** `power_electronics_mcp.modules.magnetics.rev3d.for_core(PQCore.from_yaml(...), conductors, mu_r)` → body-fitted revolved prisms with the drawing outline (smooth surfaces, core volume −0.26 %); viewer geometry `power_electronics_mcp.modules.magnetics.pq_rev3d.viewer_geom`. Neck of the plate cut-out lies 0.28 mm from the post → mesh compression capped.

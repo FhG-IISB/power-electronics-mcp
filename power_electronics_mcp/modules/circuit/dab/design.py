@@ -1,10 +1,10 @@
 """DAB modulation design on levels 2/3: pick the modulation per operating point by TOTAL loss.
 
 Building blocks
-  L1Table(npz)           level-1 optima (lepy.dab.modulation sweep) as candidate source: (d, p_rel) → angle sets of all families/objectives
+  L1Table(npz)           level-1 optima (power_electronics_mcp.modules.circuit.dab.modulation sweep) as candidate source: (d, p_rel) → angle sets of all families/objectives
   DesignModel(D, lut_root, Lfac, ffac)
-                         one design (dict): devices (lepy.devices.model), switching-loss LUTs
-                         (lepy.devices.swloss), real bridge (lepy.dab.cycle_vec), transformer scaled from a reference point (winding
+                         one design (dict): devices (power_electronics_mcp.modules.circuit.devices.model), switching-loss LUTs
+                         (power_electronics_mcp.modules.circuit.devices.swloss), real bridge (power_electronics_mcp.modules.circuit.dab.cycle_vec), transformer scaled from a reference point (winding
                          R1 calibrated to P_w,ref with harmonic weight (1 + c h²)/(1 + c); core = P_ref · iGSE shape factor ratio)
   mirror_design(D)       reverse power flow = forward power of the mirrored design (sides swapped, n' = 1/n, L' = L/n²)
   best_per_family(model, table, V1, V2, P)

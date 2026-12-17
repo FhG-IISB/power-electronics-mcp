@@ -10,7 +10,7 @@ from power_electronics_mcp.core.audit import AuditLog
 from power_electronics_mcp.core.runner import RunnerError
 from power_electronics_mcp.server import Tools
 
-KB = Path(os.environ.get("LEPY_KB", Path(__file__).resolve().parents[1] / "data"))
+KB = Path(os.environ.get("PEM_DATA", Path(__file__).resolve().parents[1] / "data"))
 
 
 def test_audit_log_records_success_and_error(tmp_path):

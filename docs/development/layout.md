@@ -34,7 +34,7 @@ inside it, and a folder's name says what it holds. One line per entry below.
 power_electronics_mcp/
   __init__.py   __version__ + one-line summary
   server.py     composed Tools class + build_server()/serve()
-  cli.py        power-electronics-mcp --kb <dir> (stdio MCP transport)
+  cli.py        power-electronics-mcp --data <dir> --kb <dir> (stdio MCP transport)
   tool_descriptions.py  THE canonical MCP tool descriptions (single dict, name -> what
                          the tool does; server.py attaches to the MCP schema; a test
                          asserts it cannot drift from ALL_TOOLS)
@@ -62,7 +62,7 @@ power_electronics_mcp/
     layout/       tools.py + backends/{capref.py, hoer_love.py, fasthenry.py,
                   fastcap.py, peec/}  (fasthenry/fastcap/peec = physics + run_ adapter)
     delivery/     tools.py + backends/pyvista.py (calls modules/delivery directly)
-  modules/        the custom in-house knowledge/physics library (formerly lepy, then
+  modules/        the custom in-house knowledge/physics library (formerly a separate vendored library, then
                   engine/, then domains/; verified, never re-vendored, excluded from ruff)
     magnetics/    cores, materials, core loss map, magnet model; analytical spin-off
                   moved to the engine backends (axi2d, coreloss, litz, rac_ladder,
@@ -75,7 +75,7 @@ power_electronics_mcp/
     solvers/      elmer/ (runner, sifcheck, magcheck physics gates)
     qa/           vischeck/ + verify.py (text checks of generated artifacts)
     delivery/     viz/ + datasheet/ (LE-Atlas data sets, SVG datasheet digitising)
-    common/       paths.py (LEPY_KB resolution) + sysguard.py (resource guard)
+    common/       paths.py (data/knowledge root resolution) + sysguard.py (resource guard)
 ```
 
 - Engine tools are standalone and callable by the agent; they may build on the
@@ -97,7 +97,8 @@ power_electronics_mcp/
 - `power_electronics_mcp/engine/` is canonical: it is edited in place here, never
   re-vendored from elsewhere. The analytical modules of `magnetics`/`layout`/`thermal`
   physically live in the domain backends (verified code; excluded from ruff).
-- `data/` resolves via `$LEPY_KB` or the bundled `power_electronics_mcp/data` inside the
+- `data/` resolves via `$PEM_DATA` (legacy `$PEM_KB`) or the bundled
+  `power_electronics_mcp/data` inside the
   wheel.
 
 ### Keeping this page true

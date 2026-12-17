@@ -8,11 +8,13 @@
           "<repo>/.venv/bin/python",
           "-m",
           "power_electronics_mcp.cli",
+          "--data",
+          "<repo>/data",
           "--kb",
-          "<repo>/data"
+          "<repo>/knowledge"
         ],
         "environment": {
-          "LEPY_ELMER_PREFIX": "<path-to-elmer-install, optional>"
+          "PEM_ELMER_PREFIX": "<path-to-elmer-install, optional>"
         }
       }
     }

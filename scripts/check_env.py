@@ -8,10 +8,10 @@ import shutil
 from pathlib import Path
 
 CHECKS = [
-    ("ngspice", "LEPY_NGSPICE_PREFIX"),
-    ("kicad-cli", "LEPY_KICAD_CLI_PREFIX"),
-    ("fasthenry", "LEPY_FASTHENRY_PREFIX"),
-    ("fastcap", "LEPY_FASTCAP_PREFIX"),
+    ("ngspice", "PEM_NGSPICE_PREFIX"),
+    ("kicad-cli", "PEM_KICAD_CLI_PREFIX"),
+    ("fasthenry", "PEM_FASTHENRY_PREFIX"),
+    ("fastcap", "PEM_FASTCAP_PREFIX"),
 ]
 
 PY_MODULES = ["gmsh", "meshio", "pyvista", "kiutils", "pdfplumber", "tables"]
@@ -36,12 +36,12 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="check_env", description=__doc__)
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     a = ap.parse_args(argv)
-    prefix = os.environ.get("LEPY_ELMER_PREFIX", "") or str(
+    prefix = os.environ.get("PEM_ELMER_PREFIX", "") or str(
         Path.home() / "opt" / "elmer-mumps"
     )
     elmer_bin = Path(prefix) / "bin" / "ElmerSolver"
     elmer = str(elmer_bin) if elmer_bin.is_file() else shutil.which("ElmerSolver")
-    rows = [("elmer (LEPY_ELMER_PREFIX / PATH)", elmer)]
+    rows = [("elmer (PEM_ELMER_PREFIX / PATH)", elmer)]
     for name, env in CHECKS:
         rows.append((f"{name} ({env} / PATH)", _find(name, env)))
     for name in PY_MODULES:

@@ -1,7 +1,7 @@
 # power-electronics-mcp
 
 An MCP server for power-electronics design. A local LLM drives **43 typed tools** over
-the package's engine library (the verified physics core, formerly `lepy`) - no shell, no
+the package's engine library (the verified physics core) - no shell, no
 arbitrary code, honest degradation when a solver is missing.
 
 The headline capability is a **self-checking demo**: one scenario designs and verifies a
@@ -17,7 +17,7 @@ Recorded fixtures and an acceptance checker prove the demo still passes after ch
   tests pinned to verified archive values; tools never fabricate results.
 - **Honest degrade** - a missing elmer/ngspice/kicad-cli binary returns `ok: false` with
   a reason, never a fake number.
-- **Self-contained wheel** - `pip install power-electronics-mcp` ships the lepy library and the
+- **Self-contained wheel** - `pip install power-electronics-mcp` ships the physics library and the
   seed knowledge base (materials, cores, devices) inside the wheel; heavy optional
   capability lives in extras (`field`, `kicad`, `render`, `datasheet`).
 

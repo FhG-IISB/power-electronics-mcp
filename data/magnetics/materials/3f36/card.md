@@ -8,7 +8,7 @@ source: 2026-11, datasheet points in data.yaml
 ---
 **Files:** `data.yaml` (datasheet loss points P_v(f, B̂, T), μ, B_sat; schema in file)  
 
-**Usage:** `from lepy.magnetics.coreloss import ...` loads `data.yaml` by material name ('3f36').
+**Usage:** `from power_electronics_mcp.modules.magnetics.coreloss import ...` loads `data.yaml` by material name ('3f36').
 **Known limits:** leave-one-frequency-out error up to ≈20 % → ×1.2 reserve; data ends at the highest datasheet frequency — extrapolation is a risk.
 
 **Datasheets:**

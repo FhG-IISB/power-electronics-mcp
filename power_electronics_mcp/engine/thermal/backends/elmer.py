@@ -18,7 +18,7 @@ def run_elmer_thermal(
     h_max_mm: float = 2.0,
     dz_max_mm: float = 0.5,
 ):
-    """FEM steady-state thermal via lepy.elmer ."""
+    """FEM steady-state thermal via power_electronics_mcp.modules.solvers.elmer ."""
     import re
     import shutil
     import tempfile
@@ -128,7 +128,7 @@ def run_elmer_thermal(
     ) is None:
         return {
             "ok": False,
-            "error": "Elmer FEM is not installed (set LEPY_ELMER_PREFIX or put ElmerSolver on PATH)",
+            "error": "Elmer FEM is not installed (set PEM_ELMER_PREFIX or put ElmerSolver on PATH)",
         }
     try:
         import gmsh  # noqa: F401  stackmesh meshes through the Python module, not a CLI

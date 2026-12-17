@@ -1,11 +1,11 @@
-"""Viewer data set (module 'magnetics', format 3) from lepy.magnetics.rev3d results with ONE case per winding on one mesh
+"""Viewer data set (module 'magnetics', format 3) from power_electronics_mcp.modules.magnetics.rev3d results with ONE case per winding on one mesh
 (RevModel.run_cases(d, {"P": {"P": N_P}, "S": {"S": N_S}}) — every winding alone at 1 A per turn).
 
 Usage (whole project script ≈ 30 lines, see the model viewer recipe magnetics_rev3d_viewer.py):
     ws = [Winding("Primary", "res_p", "c_P", N=8, conductor="Litz 1000×0.04", j_per_A=0.44), Winding("Secondary", "res_s", "c_S", ...)]
     ops = [Op("nom", "Nominal point 6.4 kW", t, [i_P, i_S], [v_1, v_2], source="analytical", i_mag=i_m)]
     e = export(run_dir, out_dir, "fk", "Title", "Description", ws, ops, core=Core(mu_r=2300, loss=curve_model, f=300e3))
-    lepy.viz.viewer_data.publish(view_dir, [e, …], title=…, project=…)
+    power_electronics_mcp.modules.delivery.viz.viewer_data.publish(view_dir, [e, …], title=…, project=…)
 
 Fields: B as vectors per winding (exact superposition in the viewer), J per winding (homogenised), core p_V per operating point
 (element-wise local iGSE with the operating point's magnetising current i_mag(t) and the pattern |b| of the winding `mag_from`),
@@ -58,7 +58,7 @@ class Core:
     body: str = "core"
     mu_r: float = 2300.0
     loss: object = (
-        None  # lepy.magnetics.coreloss_map model (CurveModel …) for igse_local
+        None  # power_electronics_mcp.modules.magnetics.coreloss_map model (CurveModel …) for igse_local
     )
     f: float = 0.0
     mag_from: int = 0  # winding whose |b| gives the magnetising pattern

@@ -3,7 +3,7 @@ Purpose: one data structure (Voxels) for analytic test geometries and the switch
 Tools: numpy
 Limits: axis-aligned boxes only; staircase at h (box faces not on the grid shift ≤ h/2); z faces exact (levels from all box faces)
 Rules
-- Priority: the LAST box containing a voxel centre wins (lepy.layout.stackmesh rule); sigma = 0 (void) carves earlier conductors.
+- Priority: the LAST box containing a voxel centre wins (power_electronics_mcp.modules.layout.stackmesh rule); sigma = 0 (void) carves earlier conductors.
 - z levels: all box z faces (within the conductor extent), each level subdivided to ≤ dz_max.
 - xy grid: cell i covers [x0 + i h, x0 + (i+1) h]; choose x0/y0 so that critical edges (antipads) lie on grid lines.
 - Port: a gap box (insulating) with a normal axis; the conductor voxels face-adjacent to the gap on the − side are electrode a,

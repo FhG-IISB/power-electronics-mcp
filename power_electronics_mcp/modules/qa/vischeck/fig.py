@@ -1,10 +1,10 @@
 """vischeck.fig — layout check of a matplotlib Figure as TEXT (replaces looking at the saved PNG).
-Rule IDs/thresholds: lepy.vischeck.rules.
+Rule IDs/thresholds: power_electronics_mcp.modules.qa.vischeck.rules.
 Use:
   from power_electronics_mcp.modules.qa.vischeck import fig as vf
   vf.savefig(fig, "out.png", allow=["FIG-TEXT-DATA"])   # check → raise on error (VISCHECK=error) → save → stamp out.png.vischeck.json
   rep = vf.check(fig); print(rep.text())                # check only
-  python -m lepy.vischeck run make_figs.py [args]       # run ANY figure script, check every savefig, exit 1 on errors
+  python -m power_electronics_mcp.modules.qa.vischeck run make_figs.py [args]       # run ANY figure script, check every savefig, exit 1 on errors
 Works on the drawn Figure (renderer extents), so it sees what the PNG shows: rotated texts are rotated rectangles,
 log scales and twin axes are handled. Not covered: meaning of the content (stale titles, wrong data) and colour-map choices.
 """
@@ -792,7 +792,7 @@ def _patched(self, fname, *args, vischeck_allow=(), **kw):
 
 
 def install():
-    """Route every Figure.savefig / plt.savefig through the check (used by `python -m lepy.vischeck run`)."""
+    """Route every Figure.savefig / plt.savefig through the check (used by `python -m power_electronics_mcp.modules.qa.vischeck run`)."""
     Figure.savefig = _patched
 
 

@@ -97,13 +97,13 @@ reported:
 
 ```bash
 # check the recorded fixtures (fast - replays the tool calls)
-LEPY_ELMER_PREFIX=$HOME/opt/elmer-mumps \
+PEM_ELMER_PREFIX=$HOME/opt/elmer-mumps \
   .venv/bin/python scripts/acceptance/checker.py \
     --scenario knowledge/demo_dab/design.md \
     --expectations knowledge/demo_dab/design_expectations.json \
     --fixture knowledge/demo_dab/runs/design_fixture.ndjson --check-fixture
 
-LEPY_ELMER_PREFIX=$HOME/opt/elmer-mumps \
+PEM_ELMER_PREFIX=$HOME/opt/elmer-mumps \
   .venv/bin/python scripts/acceptance/checker.py \
     --scenario knowledge/demo_dab/verify.md \
     --expectations knowledge/demo_dab/verify_expectations.json \
@@ -147,7 +147,7 @@ An explicit `--fixture` always wins over the env var. See also
 
 ```bash
 # 1. live opencode run (takes ~15-25 min); capture the raw stream
-LEPY_ELMER_PREFIX=$HOME/opt/elmer-mumps \
+PEM_ELMER_PREFIX=$HOME/opt/elmer-mumps \
   .venv/bin/python scripts/acceptance/checker.py \
     --scenario knowledge/demo_dab/design.md \
     --expectations knowledge/demo_dab/design_expectations.json \

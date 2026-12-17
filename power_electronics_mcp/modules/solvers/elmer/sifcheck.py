@@ -21,7 +21,7 @@ Checks (each one was a real failure in an earlier project):
   W-COIL-NORM     CoilSolver with `Normalize Coil Current = True` forces constant |J| and breaks total NI on variable-thickness windings.
   W-COIL-CUT      CoilSolver closed coil without `Narrow Interface = True`, or `Single Coil Cut = True` without explicit `Coil Center` in Component.
 Suppress a check deliberately with a comment line in the SIF: `! sifcheck: allow E-ILU  <reason>` (codes comma-separated).
-Usage: `issues = check(path_or_text, elmer_prefix=...)`; `python -m lepy.elmer.sifcheck [--prefix DIR] case.sif` (exit 1 on errors).
+Usage: `issues = check(path_or_text, elmer_prefix=...)`; `python -m power_electronics_mcp.modules.solvers.elmer.sifcheck [--prefix DIR] case.sif` (exit 1 on errors).
 """
 
 from __future__ import annotations
@@ -87,11 +87,11 @@ class Issue:
 
 
 def resolve_prefix(elmer_prefix: str | Path | None = None) -> Path | None:
-    """Resolve optional custom Elmer prefix: explicit argument > $LEPY_ELMER_PREFIX > None (system Elmer)."""
+    """Resolve optional custom Elmer prefix: explicit argument > $PEM_ELMER_PREFIX > None (system Elmer)."""
     raw = (
         elmer_prefix
         if elmer_prefix is not None
-        else os.environ.get("LEPY_ELMER_PREFIX")
+        else os.environ.get("PEM_ELMER_PREFIX")
     )
     if not raw:
         return None
@@ -416,7 +416,7 @@ def check(
                         Issue(
                             "E-DIRECT",
                             ln,
-                            f"direct method {v} not in this Elmer build → set elmer_prefix / LEPY_ELMER_PREFIX to a build with {need.upper()}, or use Banded/iterative",
+                            f"direct method {v} not in this Elmer build → set elmer_prefix / PEM_ELMER_PREFIX to a build with {need.upper()}, or use Banded/iterative",
                         )
                     )
             if kn == "linear system use hypre" and _is_true(v):
@@ -428,7 +428,7 @@ def check(
                         Issue(
                             "E-HYPRE",
                             ln,
-                            "Linear System Use HYPRE requested, but this Elmer build has no Hypre → set elmer_prefix / LEPY_ELMER_PREFIX",
+                            "Linear System Use HYPRE requested, but this Elmer build has no Hypre → set elmer_prefix / PEM_ELMER_PREFIX",
                         )
                     )
             if kn == "linear system preconditioning" and vl in (

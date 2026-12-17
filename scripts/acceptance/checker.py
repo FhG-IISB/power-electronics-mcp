@@ -469,7 +469,7 @@ def main(argv: list[str] | None = None) -> int:
         "--kb",
         type=Path,
         default=Path(
-            os.environ.get("LEPY_KB", Path(__file__).resolve().parents[2] / "data")
+            os.environ.get("PEM_DATA", Path(__file__).resolve().parents[2] / "data")
         ),
     )
     ap.add_argument(

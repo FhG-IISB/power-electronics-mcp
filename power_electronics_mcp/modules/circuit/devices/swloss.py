@@ -4,13 +4,13 @@ Per device (one die), conditions fixed by the LUT run (gate drive, layout L, dea
   e_off_ch(I, V, Tj)   channel turn-off loss = E_off,pin − E_oss(V)  [J]   (C_oss energy is recovered under ZVS)
   e_on_tot(I, V, Tj)   hard turn-on loss = E_on,pin + E_oss(V)       [J]   (own C_oss + partner charge + partner Q_rr)
   e_on_partial(v_r, V) partial-ZVS turn-on at residual voltage v_r (at the turn-on COMMAND): c_p(v_r/V) · 2·E_oss(v_r)  [J]
-                       2·E_oss = own C_oss discharge + partner recharge for a linear C (= intrinsic law of lepy.dab.cycle);
+                       2·E_oss = own C_oss discharge + partner recharge for a linear C (= intrinsic law of power_electronics_mcp.modules.circuit.dab.cycle);
                        c_p(x) piecewise linear through the 'partial' runs with anchors (0, 0) and (1, 1): IMT65R020M2H gave
                        c_p 0.01 @ x 0.18, 0.58 @ 0.67, 0.91 @ 0.88 — the node keeps swinging during the turn-on delay and the
                        nonlinear C_oss holds most of E_oss at low voltage → the intrinsic law overestimates partial-ZVS loss
 Interpolation: log-log in I and V, linear in T_j; I below the grid → e_off_ch ∝ I² towards 0, e_on_tot power law (clipped);
 above → power-law extrapolation (V6: linear interpolation missed EPC E_off at 60 A by +35 %).
-dab_losses(res, ...) turns the gate-event records of lepy.dab.cycle_vec into switching-loss power.
+dab_losses(res, ...) turns the gate-event records of power_electronics_mcp.modules.circuit.dab.cycle_vec into switching-loss power.
 Data: SwLoss(part) loads the KB file semiconductors/<category>/<part>/swloss_lut.json (IMT65R020M2H, IGT65R025D2, EPC2361; conditions
 in the file = of dab-modulation); SwLoss(part, root) the raw recipe output; export_lut() writes the KB file.
 Values carry their source (vendor model, conditions); absolute values carry a hard-switching reservation.
@@ -190,7 +190,7 @@ def dab_losses(
     v_zvs=0.02,
     v_hard=0.95,
 ):
-    """Switching-loss power [W] per point from lepy.dab.cycle_vec.simulate records (res['leg'], res['cmd'], i_off, v_r, i_on).
+    """Switching-loss power [W] per point from power_electronics_mcp.modules.circuit.dab.cycle_vec.simulate records (res['leg'], res['cmd'], i_off, v_r, i_on).
     Turn-off with forward channel current (ZVS direction) → k·e_off_ch(I/k); reverse current → 0 (body diode takes over).
     Turn-on: v_r ≤ v_zvs → 0; v_r ≥ v_hard → k·e_on_tot(|i|/k) (hard, partner recovery); between → k·e_on_partial(v_r·V)
     (side of leg: HV legs A, B; LV legs C, D; currents are node currents, side-referred)."""

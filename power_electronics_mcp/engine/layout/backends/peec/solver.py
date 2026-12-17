@@ -1,6 +1,6 @@
 """FFT-accelerated voxel PEEC solver — port impedance Z(f), element currents, from a Voxels model (spec §3).
 Purpose: L(f), R(f) and current distribution of PCB/package conductors (magnetoquasistatic, no capacitance, no magnetic materials)
-Tools: numpy, scipy (fft, sparse LU, GMRES), mpmath via lepy.layout.partial, lepy.sysguard (CPU/RAM ≤ 90 %)
+Tools: numpy, scipy (fft, sparse LU, GMRES), mpmath via power_electronics_mcp.modules.layout.partial, power_electronics_mcp.modules.common.sysguard (CPU/RAM ≤ 90 %)
 Limits: one element per voxel level in z (no skin across a layer); staircase ≤ h/2; one port; uniform current per element
 
 Discretisation: nodes = conductor voxels (port electrodes merged to supernodes a, b). Elements between centres of face-adjacent

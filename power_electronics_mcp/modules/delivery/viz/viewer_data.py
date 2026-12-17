@@ -291,7 +291,7 @@ def publish(
     """THE entry point for projects: install the viewer framework into view_dir (index.html + app/{lib,modules}), write the
     catalog for the data files already written to view_dir/app/data (write_model …), build LE-Atlas.html (single file for
     Flatpak/Snap browsers). Projects never edit viewer HTML/JS — see the model viewer tool directory's FORMAT.md.
-    check: lepy.vischeck.atlas on the landing page and every entry (headless Firefox; DOM overlaps/cut-offs, colour bars, page errors,
+    check: power_electronics_mcp.modules.qa.vischeck.atlas on the landing page and every entry (headless Firefox; DOM overlaps/cut-offs, colour bars, page errors,
     build3D scene vs layer stack) → stamp view/index.html.vischeck.json; errors raise (VischeckError), allow=["ATLAS-…"] accepts one
     finding deliberately. Read the printed findings instead of taking screenshots; WebGL effects still need the user's eye."""
     view_dir = Path(view_dir)

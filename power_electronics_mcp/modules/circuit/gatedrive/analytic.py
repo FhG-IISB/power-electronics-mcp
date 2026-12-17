@@ -1,6 +1,6 @@
 """Closed-form references for gate-loop coupling (independent of the ODE model in victim.py).
 
-Purpose: exact solutions of the LINEAR gate-loop cases used to verify lepy.gatedrive.victim and ngspice netlists:
+Purpose: exact solutions of the LINEAR gate-loop cases used to verify power_electronics_mcp.modules.circuit.gatedrive.victim and ngspice netlists:
   rc_step         RC gate loop, driver step                         v = V(1 − e^(−t/RC))
   divider         capacitive divider for an instantaneous Δv_DS    Δv_GS = C_GD/(C_GD+C_GS)·Δv_DS
   miller_ramp     dv/dt ramp S for T through R (no L)               v = R·C_GD·S·(1 − e^(−t/τ)), τ = R·(C_GD+C_GS); decay after T

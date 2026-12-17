@@ -30,17 +30,17 @@ class ToolSpec:
     prefix_env: str | None
     default_timeout: float = 3600.0
     sandbox: bool = False  # hardened via bwrap shim on PATH (see core.hardening)
-    guarded: bool = False  # lepy.sysguard pause-on-overload when running
+    guarded: bool = False  # power_electronics_mcp.modules.common.sysguard pause-on-overload when running
     deps: tuple[str, ...] = ()  # python modules needed before the run (gmsh, meshio...)
 
 
 REGISTRY: dict[str, ToolSpec] = {
-    "elmer": ToolSpec("elmer", ("ElmerSolver",), "LEPY_ELMER_PREFIX", guarded=True),
-    "elmer_grid": ToolSpec("elmer_grid", ("ElmerGrid",), "LEPY_ELMER_PREFIX", 600.0),
-    "ngspice": ToolSpec("ngspice", ("ngspice",), "LEPY_NGSPICE_PREFIX", sandbox=True),
-    "fasthenry": ToolSpec("fasthenry", ("fasthenry",), "LEPY_FASTHENRY_PREFIX"),
-    "fastcap": ToolSpec("fastcap", ("fastcap",), "LEPY_FASTCAP_PREFIX"),
-    "kicad-cli": ToolSpec("kicad-cli", ("kicad-cli",), "LEPY_KICAD_CLI_PREFIX", 600.0),
+    "elmer": ToolSpec("elmer", ("ElmerSolver",), "PEM_ELMER_PREFIX", guarded=True),
+    "elmer_grid": ToolSpec("elmer_grid", ("ElmerGrid",), "PEM_ELMER_PREFIX", 600.0),
+    "ngspice": ToolSpec("ngspice", ("ngspice",), "PEM_NGSPICE_PREFIX", sandbox=True),
+    "fasthenry": ToolSpec("fasthenry", ("fasthenry",), "PEM_FASTHENRY_PREFIX"),
+    "fastcap": ToolSpec("fastcap", ("fastcap",), "PEM_FASTCAP_PREFIX"),
+    "kicad-cli": ToolSpec("kicad-cli", ("kicad-cli",), "PEM_KICAD_CLI_PREFIX", 600.0),
     "firefox": ToolSpec("firefox", ("firefox",), None, 120.0),
 }
 

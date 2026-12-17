@@ -1,7 +1,7 @@
 """Central 3D STEP model catalog loader & gmsh OCC tessellator for LE-Atlas (model viewer) and DRC.
 
 Reads the model viewer's models3d_catalog.yaml in fixed source priority (vendor STEP -> local KiCad STEP -> build123d).
-Every catalog entry carries mount type (SMD/THT), pin_z_min_mm, and bbox_mm so lepy.layout.drc detects THT-vs-heatsink
+Every catalog entry carries mount type (SMD/THT), pin_z_min_mm, and bbox_mm so power_electronics_mcp.modules.layout.drc detects THT-vs-heatsink
 and 3D body collisions automatically from the exact same component models rendered in LE-Atlas. Units: mm.
 """
 

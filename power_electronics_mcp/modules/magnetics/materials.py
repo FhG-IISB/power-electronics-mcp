@@ -29,7 +29,7 @@ MAGNET_MATERIALS = [
 
 def magnet_blob(name: str) -> str | None:
     man = (
-        Path(os.environ.get("LEPY_BLOBS", paths.kb_root().parent / "power-electronics-mcp-blobs"))
+        Path(os.environ.get("PEM_BLOBS", paths.kb_root().parent / "power-electronics-mcp-blobs"))
         / "MANIFEST.tsv"
     )
     if man.exists():
@@ -66,11 +66,11 @@ def sources(name: str) -> dict:
             out["datasheet_points"] = f"error {e}"
     vec = sorted(x.name for x in d.glob("*vector*.csv")) if d.exists() else []
     if vec:
-        out["vector_curves"] = vec + ["→ lepy.magnetics.coreloss_map.CurveModel"]
+        out["vector_curves"] = vec + ["→ power_electronics_mcp.modules.magnetics.coreloss_map.CurveModel"]
     if name.upper() in [m.upper() for m in MAGNET_MATERIALS]:
         out["magnet"] = (
             magnet_blob(name) or "not downloaded"
-        ) + " → lepy.magnetics.magnet_model.MagnetModel"
+        ) + " → power_electronics_mcp.modules.magnetics.magnet_model.MagnetModel"
     try:
         import PyOpenMagnetics as PyOM
 

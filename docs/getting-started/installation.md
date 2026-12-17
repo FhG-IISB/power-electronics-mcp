@@ -28,9 +28,9 @@ The FEM / SPICE / layout steps call external binaries that are **not pip-install
 `ok: false` or a placeholder in the dashboard) - the design half of the demo and every
 analytic tool work without any of them.
 
-### How the tools find a binary: a `LEPY_<NAME>_PREFIX` variable or `PATH`
+### How the tools find a binary: a `PEM_<NAME>_PREFIX` variable or `PATH`
 
-Every solver is located the same way: if the `LEPY_<NAME>_PREFIX` environment variable
+Every solver is located the same way: if the `PEM_<NAME>_PREFIX` environment variable
 is set, the tool looks for the binary at `<prefix>/bin/<name>` and then `<prefix>/<name>`;
 otherwise it searches `PATH`. So a solver is installed when **either** works:
 
@@ -39,16 +39,16 @@ otherwise it searches `PATH`. So a solver is installed when **either** works:
 command -v ngspice        # -> /usr/bin/ngspice   (found = installed)
 
 # option B - point the prefix variable at an install that is not on PATH
-export LEPY_ELMER_PREFIX=$HOME/opt/elmer-mumps    # -> $HOME/opt/elmer-mumps/bin/ElmerSolver
+export PEM_ELMER_PREFIX=$HOME/opt/elmer-mumps    # -> $HOME/opt/elmer-mumps/bin/ElmerSolver
 ```
 
 | Solver | Used by | Prefix variable | Typical install |
 |--------|---------|-----------------|-----------------|
-| elmer (ElmerSolver) | `elmer_magnetics`, `elmer_thermal`, field render | `LEPY_ELMER_PREFIX` | `conda install -c conda-forge elmerfem`, or build |
-| ngspice | `ngspice_dab_sps` | `LEPY_NGSPICE_PREFIX` | `sudo apt install ngspice` (or conda-forge) |
-| kicad-cli | `kicad_planar_winding` DRC + PCB render | `LEPY_KICAD_CLI_PREFIX` | ships with KiCad: `sudo apt install kicad` (or official installer) |
-| fasthenry | `fasthenry_parasitics` | `LEPY_FASTHENRY_PREFIX` | build the FastHenry 3.0.1 sources |
-| fastcap | `fastcap_capacitance` | `LEPY_FASTCAP_PREFIX` | build the FastCap 3.0.1 sources |
+| elmer (ElmerSolver) | `elmer_magnetics`, `elmer_thermal`, field render | `PEM_ELMER_PREFIX` | `conda install -c conda-forge elmerfem`, or build |
+| ngspice | `ngspice_dab_sps` | `PEM_NGSPICE_PREFIX` | `sudo apt install ngspice` (or conda-forge) |
+| kicad-cli | `kicad_planar_winding` DRC + PCB render | `PEM_KICAD_CLI_PREFIX` | ships with KiCad: `sudo apt install kicad` (or official installer) |
+| fasthenry | `fasthenry_parasitics` | `PEM_FASTHENRY_PREFIX` | build the FastHenry 3.0.1 sources |
+| fastcap | `fastcap_capacitance` | `PEM_FASTCAP_PREFIX` | build the FastCap 3.0.1 sources |
 
 ### What "on PATH" means
 

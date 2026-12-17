@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "power-electronics-mcp"
 version = "0.1.0"
-description = "MCP server for power-electronics design: typed tools over the verified lepy library (no shell, no arbitrary code)"
+description = "MCP server for power-electronics design: typed tools over the verified power-electronics-mcp library (no shell, no arbitrary code)"
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "Georg Kruse", email = "georg.kruse@iisb.fraunhofer.de" }]
@@ -99,7 +99,7 @@ dev = [
 
 [tool.ruff]
 # Vendored physics is verified-with-tests code, not style-enforced: the whole
-# modules/ library (formerly lepy/engine/domains) and the analytical modules that
+# modules/ library (formerly engine/domains) and the analytical modules that
 # physically live in the engine backends (moved out of the physics library).
 extend-exclude = [
     "power_electronics_mcp/modules/",

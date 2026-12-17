@@ -1,7 +1,7 @@
-"""CLI of lepy.vischeck — every command prints findings as text and exits 1 on errors.
-  python -m lepy.vischeck run <script.py> [args…]   run a figure script; every savefig is checked (stamps written), summary at the end
-  python -m lepy.vischeck stamp <file>…             stamp status of outputs (valid / stale / fail / missing)
-  python -m lepy.vischeck rules                     list rule IDs, levels, meaning
+"""CLI of power_electronics_mcp.modules.qa.vischeck — every command prints findings as text and exits 1 on errors.
+  python -m power_electronics_mcp.modules.qa.vischeck run <script.py> [args…]   run a figure script; every savefig is checked (stamps written), summary at the end
+  python -m power_electronics_mcp.modules.qa.vischeck stamp <file>…             stamp status of outputs (valid / stale / fail / missing)
+  python -m power_electronics_mcp.modules.qa.vischeck rules                     list rule IDs, levels, meaning
 (report / geom / atlas / sheet sub-commands are added by their modules.)
 """
 
@@ -52,7 +52,7 @@ def _run(script, args):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(
-        prog="python -m lepy.vischeck",
+        prog="python -m power_electronics_mcp.modules.qa.vischeck",
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -91,7 +91,9 @@ def main(argv=None):
 def _extend(sub):
     for mod in ("report", "geom", "atlas", "sheet"):
         try:
-            m = __import__(f"lepy.vischeck.{mod}", fromlist=["add_cli"])
+            m = __import__(
+                f"power_electronics_mcp.modules.qa.vischeck.{mod}", fromlist=["add_cli"]
+            )
         except ImportError:
             continue
         if hasattr(m, "add_cli"):

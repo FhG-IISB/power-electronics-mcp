@@ -104,7 +104,7 @@ class LayoutTools:
         clearance_mm: float = 0.05,
         edge_part_min_mm: float = 0.5,
     ):
-        """Layout design-rule check via lepy.layout.drc .
+        """Layout design-rule check via power_electronics_mcp.modules.layout.drc .
 
         placed_parts: [{key/label, x0, y0, z0, x1, y1, z1}] in mm (3D axis-aligned boxes);
         board: (bx0, bx1, by0, by1) mm outline. Checks DRC-4:COLLISION (3D body overlaps beyond
@@ -177,7 +177,7 @@ class LayoutTools:
         volts_default_v: float | None = None,
         rules: dict | None = None,
     ):
-        """PCB electrical spacing via lepy.layout.spacing (IPC-2221 Table 6-1, cards layout-creepage, switchcell design rules).
+        """PCB electrical spacing via power_electronics_mcp.modules.layout.spacing (IPC-2221 Table 6-1, cards layout-creepage, switchcell design rules).
 
         mode 'ipc2221': min spacing in mm for peak working voltage v_v (V; abs applied) and
         IPC-2221 class cls (only 'B1' = internal conductors implemented - B2/B4/A6 need a primary
@@ -186,7 +186,7 @@ class LayoutTools:
         net mandatory), layers {name: (z0, z1)}, outer: names of outer layers, volts: [{net_a,
         net_b, v}] peak voltages (pairs resolve both orders; a pair with v == 0 is skipped),
         volts_default_v: value for pairs not listed (default 0 = skipped), rules {outer: mm, inner:
-        mm} NUMERIC only - lepy's callable form exists for user-licensed normative IEC tables
+        mm} NUMERIC only - power-electronics-mcp's callable form exists for user-licensed normative IEC tables
         (IEC 60664-1/61800-5-1/62477-1), which cannot cross MCP. Returns violations
         [{layer, net_a, net_b, gap_mm, required_mm, name_a, name_b}]."""
         from power_electronics_mcp.modules.layout.spacing import check as spacing_check
@@ -273,7 +273,7 @@ class LayoutTools:
                 s.z0 >= lay[nm][0] - 1e-9 and s.z1 <= lay[nm][1] + 1e-9 for nm in lay
             ):
                 raise RunnerError(
-                    f"solid {i} ({s.name!r}) spans multiple layers - lepy only checks "
+                    f"solid {i} ({s.name!r}) spans multiple layers - power-electronics-mcp only checks "
                     "solids fully inside one layer; split it or add a layer"
                 )
         viol = spacing_check(sl, lay, outer_set, vdict, nrules)
@@ -412,7 +412,7 @@ class LayoutTools:
         drc = {
             "ok": None,
             "violations": 0,
-            "detail": "kicad-cli not found (set LEPY_KICAD_CLI_PREFIX or put kicad-cli on PATH) - DRC skipped (generation only)",
+            "detail": "kicad-cli not found (set PEM_KICAD_CLI_PREFIX or put kicad-cli on PATH) - DRC skipped (generation only)",
         }
         if _tool_available("kicad-cli"):
             rep = _safe_dest(out, "drc.json")
@@ -473,7 +473,7 @@ def layout_drc(
     clearance_mm: float = 0.05,
     edge_part_min_mm: float = 0.5,
 ) -> dict[str, Any]:
-    """Layout design-rule check via lepy.layout.drc .
+    """Layout design-rule check via power_electronics_mcp.modules.layout.drc .
 
     placed_parts: [{key/label, x0, y0, z0, x1, y1, z1}] mm (3D axis-aligned boxes); board:
     (bx0, bx1, by0, by1) mm outline. Checks DRC-4:COLLISION (3D body overlaps beyond
@@ -497,13 +497,13 @@ def layout_creepage(
     volts_default_v: float | None = None,
     rules: dict | None = None,
 ) -> dict[str, Any]:
-    """PCB electrical spacing via lepy.layout.spacing (IPC-2221 Table 6-1, cards layout-creepage).
+    """PCB electrical spacing via power_electronics_mcp.modules.layout.spacing (IPC-2221 Table 6-1, cards layout-creepage).
 
     mode 'ipc2221': min spacing in mm for peak working voltage v_v (V, abs applied), cls 'B1'
     (only internal conductors implemented). Above 500 V: +0.0025 mm/V. mode 'check': box-geometry
     rule check - solids [{name, x0..z1, net}] mm, layers {name: (z0, z1)}, outer layer names,
     volts [{net_a, net_b, v}] + optional volts_default_v (0 = skip), rules {outer: mm, inner: mm}
-    NUMERIC (lepy's callable form is for user-licensed IEC tables and cannot cross MCP). Returns
+    NUMERIC (power-electronics-mcp's callable form is for user-licensed IEC tables and cannot cross MCP). Returns
     violations [{layer, net_a, net_b, gap_mm, required_mm, name_a, name_b}]."""
     try:
         return t.layout_creepage(
@@ -555,9 +555,9 @@ def fasthenry_parasitics(
     ports: list[dict] | None = None,
     timeout_s: float = 300.0,
 ) -> dict[str, Any]:
-    """Loop R/L of conductor filaments via FastHenry 3.0.1 (lepy.layout.fasthenry, card ).
+    """Loop R/L of conductor filaments via FastHenry 3.0.1 (power_electronics_mcp.modules.layout.fasthenry, card ).
 
-    sigma in S/m; freqs_hz one or more frequencies (lepy writes ONE .freq line - FastHenry
+    sigma in S/m; freqs_hz one or more frequencies (power-electronics-mcp writes ONE .freq line - FastHenry
     silently keeps only the last of several). segments: [{n1, n2, w_m, h_m}] in METRES between
     node names; nodes: [{name, x, y, z}] in METRES define the segment endpoints; ports:
     [{n1, n2}] the measured terminals (default: the first segment). Returns per-frequency
@@ -582,7 +582,7 @@ def peec_parasitics(
     port_axis: str = "z",
     timeout_s: int = 120,
 ) -> dict[str, Any]:
-    """Layout parasitic R/L via lepy FFT-PEEC (magnetostatic.
+    """Layout parasitic R/L via power-electronics-mcp FFT-PEEC (magnetostatic.
 
     Give conductor boxes as [{name, x0, x1, y0, y1, z0, z1, sigma}] (metres, sigma S/m, 0 = void) and a
     frequency. port_gap is REQUIRED: a thin insulating slot (box + port_axis x/y/z) that leaves the
@@ -608,7 +608,7 @@ def fastcap_capacitance(
     order: int = 2,
     tol: float = 1e-3,
 ) -> dict[str, Any]:
-    """Capacitance matrix via FastCap2 boundary elements (lepy.layout.fastcap, card ).
+    """Capacitance matrix via FastCap2 boundary elements (power_electronics_mcp.modules.layout.fastcap, card ).
 
     conductors: [{name, shape, ...}] in METRES - shape 'sphere' (radius_m, level 2-4), 'disk'
     (radius_m, z_m) or 'box' (x0, y0, z0, dx, dy, dz); each name becomes a row/column of the
@@ -635,7 +635,7 @@ def capacitance_reference(
     area_m2: float | None = None,
     layers: list | None = None,
 ) -> dict[str, Any]:
-    """Analytic capacitance references via lepy.layout.capref .
+    """Analytic capacitance references via power_electronics_mcp.modules.layout.capref .
 
     kind 'sphere' (a_m), 'coated_sphere' (a_m, b_m, eps_r), 'love_disks' (r_m, d_m, n - Love
     integral, n >= ~40/kappa with kappa = d/R ENFORCED, unresolvable geometries rejected),

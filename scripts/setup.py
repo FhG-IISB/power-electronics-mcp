@@ -14,7 +14,7 @@ REPO = Path(__file__).resolve().parents[1]
 
 def _elmer_prefix() -> str | None:
     candidates = [
-        os.environ.get("LEPY_ELMER_PREFIX"),
+        os.environ.get("PEM_ELMER_PREFIX"),
         str(Path.home() / "opt" / "elmer-mumps"),
     ]
     for c in candidates:
@@ -41,14 +41,23 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 1
-    kb = str(REPO / "data")
+    data = str(REPO / "data")
+    kb = str(REPO / "knowledge")
     cfg: dict = {
         "$schema": "https://opencode.ai/config.json",
         "mcp": {
             "servers": {
                 "power-electronics-mcp": {
                     "type": "local",
-                    "command": [python, "-m", "power_electronics_mcp.cli", "--kb", kb],
+                    "command": [
+                        python,
+                        "-m",
+                        "power_electronics_mcp.cli",
+                        "--data",
+                        data,
+                        "--kb",
+                        kb,
+                    ],
                     "environment": {},
                 }
             }
@@ -95,14 +104,14 @@ def main(argv: list[str] | None = None) -> int:
     elmer = _elmer_prefix()
     if elmer:
         cfg["mcp"]["servers"]["power-electronics-mcp"]["environment"][
-            "LEPY_ELMER_PREFIX"
+            "PEM_ELMER_PREFIX"
         ] = elmer
     else:
         print("warning: Elmer not found - elmer_* tools will report a clear error")
     (REPO / "opencode.json").write_text(
         json.dumps(cfg, indent=2) + "\n", encoding="utf-8"
     )
-    print(f"wrote opencode.json (kb={kb}, elmer={elmer or 'none'})")
+    print(f"wrote opencode.json (data={data}, kb={kb}, elmer={elmer or 'none'})")
     return 0
 
 
