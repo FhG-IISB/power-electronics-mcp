@@ -3865,6 +3865,39 @@ def test_fastcap_capacitance_degrades_without_binary():
     assert "fastcap" in r["error"].lower()
 
 
+def test_fastcap_capacitance_tolerates_nonzero_exit(tmp_path, monkeypatch):
+    # FastCap (ediloren/FastCap2 fork) exits with a nonzero code even on success:
+    # the main() falls off the end after printing the capacitance matrix. The
+    # backend must judge success by the matrix, not the return code (same policy
+    # as the fasthenry backend which judges by Zc.mat).
+    import subprocess as _sp
+    from power_electronics_mcp.engine.layout.backends.fastcap import Problem
+
+    stdout = (
+        "Title: `test'\nRunning fastcap 2.0 (18Sep92)\n"
+        "CAPACITANCE MATRIX, picofarads\n"
+        "                    1\n"
+        "sph%GROUP1 1     0.1105\n"
+    )
+
+    def fake_run(argv, **kw):
+        return _sp.CompletedProcess(argv, 3, stdout=stdout, stderr="")
+
+    monkeypatch.setattr(_sp, "run", fake_run)
+    exe = tmp_path / "fastcap"
+    monkeypatch.setattr(
+        shutil,
+        "which",
+        lambda name: str(exe) if name == "fastcap" or name == str(exe) else None,
+    )
+    exe.write_text("#!/bin/sh\nexit 3\n")
+    exe.chmod(0o755)
+    p = Problem()
+    p.conductor("sph", [[[0, 0, 0], [0.001, 0, 0], [0, 0.001, 0]]])
+    C = p.run(tmp_path / "wd", exe=str(exe), order=2, tol=0.001)
+    assert float(C[0, 0]) == pytest.approx(0.1105e-12)
+
+
 @pytest.mark.skipif(
     _resolve_bin("fasthenry", "PEM_FASTHENRY_PREFIX") is None,
     reason="fasthenry binary not built (see kb/tools/fasthenry/card.md)",
@@ -4614,6 +4647,35 @@ def test_kicad_drc_failure_not_reported_as_pass(tmp_path, monkeypatch):
     assert r["ok"] is True
     assert r["drc"]["ok"] is None  # not a clean pass
     assert "failed" in r["drc"]["detail"] or "exit" in r["drc"]["detail"]
+
+
+def test_run_tool_prepends_resolved_binary(tmp_path, monkeypatch):
+    # core.backend.run_tool resolves the binary (PEM_*_PREFIX or PATH) and must
+    # prepend its path to argv: call sites pass only the subcommand args
+    # (e.g. ["pcb", "drc", ...] for kicad-cli) and the runner uses argv[0] as
+    # the executable. Regression: the resolved binary was discarded, so the
+    # subprocess tried to run the first subcommand ("pcb") and kicad-cli DRC +
+    # render always failed.
+    import subprocess as _sp
+
+    from power_electronics_mcp.core.backend import run_tool
+
+    exe = tmp_path / "kicad-cli"
+    exe.write_text("#!/bin/sh\n")
+    exe.chmod(0o755)
+    monkeypatch.setenv("PEM_KICAD_CLI_PREFIX", str(tmp_path))
+
+    seen = {}
+
+    def fake_run(argv, **kw):
+        seen["argv"] = argv
+        return _sp.CompletedProcess(argv, 0, stdout="ok", stderr="")
+
+    monkeypatch.setattr(_sp, "run", fake_run)
+    r = run_tool("kicad-cli", ["pcb", "drc"], cwd=tmp_path)
+    assert r.ok is True
+    assert seen["argv"][0] == str(exe)  # resolved binary prepended
+    assert seen["argv"][1:] == ["pcb", "drc"]
 
 
 def test_transformer_design_pq40():

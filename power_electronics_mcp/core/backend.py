@@ -106,9 +106,15 @@ def run_tool(
                 else ""
             )
         )
+    # argv[0] is the resolved binary; the call sites pass the subcommand args
+    # without it (e.g. ["pcb", "render", ...]), so prepend bin_path here.
+    full_argv = [bin_path, *argv]
     try:
         return run(
-            argv, cwd=cwd, timeout=timeout or spec.default_timeout, env_extra=env_extra
+            full_argv,
+            cwd=cwd,
+            timeout=timeout or spec.default_timeout,
+            env_extra=env_extra,
         )
     except RunnerError as e:
         msg = str(e)

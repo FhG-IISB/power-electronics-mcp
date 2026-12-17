@@ -104,7 +104,10 @@ class Problem:
             stdin=subprocess.DEVNULL,
         )
         (wd / "fastcap.log").write_text(r.stdout + r.stderr)
-        if r.returncode != 0 or "CAPACITANCE MATRIX" not in r.stdout:
+        # FastCap exits with a nonzero code even on success (the K&R main in the
+        # ediloren/FastCap2 fork falls off the end; rc 2/3 observed) -> judge by
+        # the capacitance matrix, exactly like the fasthenry backend judges by Zc.mat.
+        if "CAPACITANCE MATRIX" not in r.stdout:
             raise RuntimeError(
                 f"FastCap failed (rc={r.returncode}), see {wd / 'fastcap.log'}"
             )

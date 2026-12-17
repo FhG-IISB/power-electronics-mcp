@@ -121,6 +121,39 @@ The tools degrade honestly (clear `ok: false` + reason) when a solver is missing
 
 `python scripts/check_env.py` probes all of them and prints a table.
 
+### Installing the external solvers (user-space, no sudo)
+
+All solvers are optional and can be installed **without root** into your home
+directory (verified end-to-end on Rocky Linux 8.10 / glibc 2.28): ngspice comes
+from conda-forge, Elmer FEM is built from source with CMake, FastHenry/FastCap
+are small K&R C builds, and `kicad-cli` runs from an Apptainer container behind
+a wrapper. Everything lands under `$PEM_ROOT` (default `$HOME/pem-solvers`, ~6 GB)
+and is found via the `PEM_*_PREFIX` variables or `PATH` — no system packages.
+
+```bash
+# one-shot: miniforge env with compilers + ngspice + apptainer
+mamba create -y -p "$HOME/pem-solvers/env" -c conda-forge \
+    python=3.11 pip git make cmake compilers openblas ngspice libglu apptainer
+
+# then: pip install -e ".[full]"        (gmsh/meshio/kiutils/pyvista/...)
+# then: build Elmer (serial, -DWITH_MPI=FALSE) and FastHenry/FastCap from source
+# then: apptainer pull $PEM_ROOT/images/kicad.sif docker://kicad/kicad:9.0
+
+# finish: point PEM_*_PREFIX at the installs and re-run check_env.py
+PEM_ELMER_PREFIX=$HOME/pem-solvers/elmer \
+PEM_NGSPICE_PREFIX=$HOME/pem-solvers/env \
+PEM_KICAD_CLI_PREFIX=$HOME/pem-solvers \
+PEM_FASTHENRY_PREFIX=$HOME/pem-solvers \
+PEM_FASTCAP_PREFIX=$HOME/pem-solvers \
+  python scripts/check_env.py
+```
+
+Every step — the conda env, each source build with the exact flags, the two
+flags needed for FastCap on modern glibc, the Apptainer wrapper, and the
+`.env` / `opencode.json` wiring — is in
+**docs/development/toolchain.md** (a complete copy-paste guide). The tools
+degrade cleanly (`ok: false` with a reason) for anything left missing.
+
 ## Verification
 
 ```bash
