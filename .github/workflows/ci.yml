@@ -1,0 +1,47 @@
+name: CI
+
+# PR gate + push-to-main gate: the repo's own quality gates (ruff format, ruff lint,
+# pytest without slow tests). The suite is small enough for one job per Python version;
+# when it grows, adopt path filtering + per-file sharding before runner time hurts —
+# the pattern to adopt is documented in docs/development/testing.md § Scaling.
+
+on:
+  pull_request:
+    branches: ["main"]
+  push:
+    branches: ["main"]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip
+      - run: pip install -e ".[dev]"
+      - name: ruff format
+        run: ruff format --check .
+      - name: ruff check
+        run: ruff check .
+
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install --upgrade pip
+      - run: pip install -e ".[dev]"
+      - name: pytest (fast suite)
+        run: pytest -x --tb=short -m "not slow"

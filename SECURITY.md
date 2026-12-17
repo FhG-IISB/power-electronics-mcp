@@ -21,7 +21,8 @@ Report privately by one of:
 
 - Email the project maintainer (TODO: set the contact address here and in
   `pyproject.toml`'s `authors`) with `[power-electronics-mcp security]` in the subject line.
-- The GitLab project's private vulnerability reporting, if available.
+- GitHub's private vulnerability reporting on this repository (Security →
+  Report a vulnerability).
 
 Please include:
 

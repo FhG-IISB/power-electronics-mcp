@@ -52,12 +52,28 @@ full = [
     "pdfplumber",
     "tables",
 ]
+# Mirrors the [dependency-groups] dev for the GitHub house workflows, which do
+# `pip install -e ".[dev]"` (extras); uv users get the same set via the group.
+dev = [
+    "gmsh>=4.15.2",
+    "meshio>=5.3.5",
+    "kiutils>=1.4.8",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+    "pre-commit>=4.0",
+    "build>=1.0",
+    "twine>=5.0",
+    "mkdocs>=1.6",
+    "mkdocs-material>=9.0",
+    "pymdown-extensions>=10.0",
+]
 
 [project.scripts]
 power-electronics-mcp = "power_electronics_mcp.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/FhG-IISB/power-electronics-mcp"
+Documentation = "https://fhg-iisb.github.io/power-electronics-mcp/"
 Source = "https://github.com/FhG-IISB/power-electronics-mcp"
 Issues = "https://github.com/FhG-IISB/power-electronics-mcp/issues"
 Changelog = "https://github.com/FhG-IISB/power-electronics-mcp/blob/main/CHANGELOG.md"

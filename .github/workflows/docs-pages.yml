@@ -1,0 +1,76 @@
+name: Deploy Docs to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - docs/**
+      - mkdocs.yml
+      - pyproject.toml
+      - .github/workflows/docs-pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+        with:
+          # Let the workflow enable Pages on first run (the `pages: write` permission
+          # above is what authorises it). If the org restricts the Pages API ("Resource
+          # not accessible by integration"), an admin must enable it once by hand:
+          # Settings → Pages → Source: GitHub Actions.
+          enablement: true
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install docs dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install \
+            "mkdocs>=1.6.1,<2" \
+            "mkdocs-material>=9,<10" \
+            "pymdown-extensions>=10,<11" \
+            "mkdocstrings[python]>=1.10" \
+            "mkdocs-redirects>=1.2.3,<2"
+          # The mkdocstrings handler imports the package to introspect docstrings,
+          # so install the package itself (no heavy extras needed for docs).
+          pip install -e .
+
+      - name: Build docs site
+        # Strict: any mkdocs warning fails the build, catching doc regressions
+        # (broken cross-links, undocumented params) early.
+        run: mkdocs build --strict
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
