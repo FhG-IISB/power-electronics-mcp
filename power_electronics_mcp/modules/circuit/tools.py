@@ -8,11 +8,18 @@ physics lives in modules/circuit/{dab,gatedrive,devices}.
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from power_electronics_mcp.core._base import _logged
+from power_electronics_mcp.core._base import (
+    _logged,
+    _np,
+    _require_out_dir,
+    _safe_dest,
+)
 from power_electronics_mcp.core.runner import RunnerError
 
 
@@ -29,7 +36,11 @@ class DabTools:
         a2_deg: float = 0.0,
     ):
         """Inverse DAB design: phase shift phi for a target power (analytic waveform model)."""
-        from lepy.dab.analytic import metrics, solve_phi, waveform
+        from power_electronics_mcp.modules.circuit.dab.analytic import (
+            metrics,
+            solve_phi,
+            waveform,
+        )
 
         a1, a2 = np.deg2rad(a1_deg), np.deg2rad(a2_deg)
         l = l_uh * 1e-6
@@ -66,8 +77,8 @@ class DabTools:
     ):
         """DAB operating point via the verified lepy.dab.cycle_vec model: P_in/out, Irms, Ipk, per-edge ZVS residuals.
         Returns losses incl. switching via the LUT, and the residual voltages for the ZVS check."""
-        from lepy.dab import cycle_vec as CV
-        from lepy.devices.model import build
+        from power_electronics_mcp.modules.circuit.dab import cycle_vec as CV
+        from power_electronics_mcp.modules.circuit.devices.model import build
 
         dev_lv = dev_lv or dev_hv
         dead = (dead_hv_ns * 1e-9, (dead_lv_ns or dead_hv_ns) * 1e-9)
@@ -88,7 +99,10 @@ class DabTools:
             kl,
             dead,
         )
-        from lepy.devices.swloss import SwLoss, dab_losses
+        from power_electronics_mcp.modules.circuit.devices.swloss import (
+            SwLoss,
+            dab_losses,
+        )
 
         sw = dab_losses(r, SwLoss(dev_hv), SwLoss(dev_lv), kh, kl, v1_v, v2_v, f_hz)
         return {
@@ -144,7 +158,7 @@ class DabTools:
         maximum d*P_b). mode 'optimise': p_target_w (scalar or list), family (SPS/EPS1/EPS2/DPS/
         TPS), objective (Irms/Ipk/back/back1/back2/Iin_rms/Iout_rms/Icin_rms/Icout/zvs) -> the
         optimised angles and metrics at the target power (multi-start grid + SLSQP polish)."""
-        from lepy.dab import modulation as M
+        from power_electronics_mcp.modules.circuit.dab import modulation as M
 
         def _num(v, what):
             try:
@@ -385,7 +399,11 @@ class DabTools:
         family optima from best_per_family (a1/a2/phi in rad, loss breakdown, P_out)."""
         import re as _re
 
-        from lepy.dab.design import DesignModel, L1Table, best_per_family
+        from power_electronics_mcp.modules.circuit.dab.design import (
+            DesignModel,
+            L1Table,
+            best_per_family,
+        )
 
         _ident = _re.compile(r"^[A-Za-z0-9_-]+$")
 
@@ -441,7 +459,7 @@ class DabTools:
             pts.append((v1, v2, pw))
         T = L1Table(l1)
         X = DesignModel(design, lut_root=None)
-        from lepy.dab import modulation as _M
+        from power_electronics_mcp.modules.circuit.dab import modulation as _M
 
         fams = fams if fams is not None else list(_M.FAMILIES)
         out = []
@@ -502,8 +520,8 @@ class DabTools:
         grid-quantised angles are acceptable; pass polish=True / step_deg < 2 for a finer table)."""
         import tempfile
 
-        from lepy.dab import modulation as _M
-        from lepy.dab.design import L1Table
+        from power_electronics_mcp.modules.circuit.dab import modulation as _M
+        from power_electronics_mcp.modules.circuit.dab.design import L1Table
 
         def _num(v, what):
             try:
@@ -627,7 +645,6 @@ class DabTools:
             "p_rel_ceiling": float(max(d_grid)),
         }
 
-    @_logged
     @_logged
     def ngspice_dab_sps(
         self,
