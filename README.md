@@ -13,7 +13,7 @@ tools degrade with a clear error when missing.
 
 ## What's in the box
 
-- **43 typed MCP tools** (magnetics, core loss, transformer design, DAB power stage, gate drive, thermal,
+- **44 typed MCP tools** (magnetics, core loss, transformer design, DAB power stage, gate drive, thermal,
   field solvers via Elmer, SPICE via ngspice, layout DRC/creepage, KiCad, PEEC/FastHenry/
   FastCap parasitics, datasheet digitising, reports). External solver binaries are found
   via a `PEM_<NAME>_PREFIX` variable or `PATH`, and are optional - a missing one degrades
@@ -113,13 +113,33 @@ The tools degrade honestly (clear `ok: false` + reason) when a solver is missing
 | Solver | Used by | How the tool finds it |
 |---|---|---|
 | Elmer FEM (ElmerSolver) | `elmer_magnetics`, `elmer_thermal`, `viz_publish`, field render | `PEM_ELMER_PREFIX` or `PATH` |
-| ngspice | `ngspice_dab_sps` | `PEM_NGSPICE_PREFIX` or `PATH` |
+| ngspice | `ngspice_dab_sps`, `ngspice_converter_transient` (buck/boost) | `PEM_NGSPICE_PREFIX` or `PATH` |
 | kicad-cli | `kicad_planar_winding` DRC + PCB render | `PEM_KICAD_CLI_PREFIX` or `PATH` |
 | fasthenry | `fasthenry_parasitics` | `PEM_FASTHENRY_PREFIX` or `PATH` |
 | fastcap | `fastcap_capacitance` | `PEM_FASTCAP_PREFIX` or `PATH` |
 | gmsh, meshio | elmer mesh | pip (the `[field]` extra) |
 
 `python scripts/check_env.py` probes all of them and prints a table.
+
+For short buck/boost waveforms, `ngspice_converter_transient` accepts a topology (`buck` or
+`boost`), input voltage, inductance (H), capacitance (F), load resistance (ohms), switching
+frequency (Hz), duty, number of periods, and points per period. It returns `time_s`,
+`v_out_v`, `v_switch_v`, `i_inductor_a`, and elapsed `seconds`. The circuit is a fixed
+voltage-controlled switch and 0.7 V piecewise-linear diode; arbitrary netlists cannot be
+submitted through this tool. For example, from Python:
+
+```python
+from pathlib import Path
+from power_electronics_mcp.server import Tools
+
+result = Tools(Path("data")).ngspice_converter_transient(
+  "buck", 24.0, 50e-6, 20e-6, 10.0, 100e3, 0.5, periods=8
+)
+```
+
+SpicePilot's separate `scripts/compare_converter_transients.py` plots this fixed circuit
+against its JAX engine and records backend status/timing. The existing MCP LTspice backend
+remains unimplemented; this tool does not silently substitute ngspice for it.
 
 ### Installing the external solvers (user-space, no sudo)
 
@@ -181,7 +201,7 @@ blobs.
 
 ## Status
 
-43 tools with known-answer tests, write-gated outputs, hardening knobs, and two
+44 tools with known-answer tests, write-gated outputs, hardening knobs, and two
 self-checking demo scenarios (design 27/27, verify 15/15). The public wheel
 ships with the seed knowledge base; a fuller knowledge base (datasheets,
 additional cores/materials) can be provided via `--data`/`$PEM_DATA`, plus a

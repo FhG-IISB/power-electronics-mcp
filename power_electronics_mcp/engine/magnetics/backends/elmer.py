@@ -23,7 +23,9 @@ def run_elmer_magnetics(
     core: bundled PQ core name (pq40_40_tdk, pq50_50_tdk). conductors: winding regions in the
     r-z meridian (metres) - each {winding, shape: 'rect'|'disk', ...} with rect (r0,r1,z0,z1) or
     disk (r,z,radius) fields. cases: {case_name: {winding: amp_turns}}; one mesh, superposable
-    fields (run_cases). axisym=True: 2D AxiModel surrogate; False: 3D revolve (for_core), which
+    fields (run_cases); the SIGN of an amp-turn is the winding direction, so a short-circuit /
+    leakage case is {p: +NI, s: -NI} (opposing windings) and a magnetizing one is equal signs.
+    axisym=True: 2D AxiModel surrogate; False: 3D revolve (for_core), which
     auto-runs the power-electronics-mcp magcheck physics gates (energy, core coherence, J-fix leakage)."""
     import re as _re
     import shutil as _shutil
@@ -110,9 +112,11 @@ def run_elmer_magnetics(
                 raise RunnerError(
                     f"case {case_name!r}: winding {w!r} not in conductors ({sorted(known)})"
                 )
-            if _num(n, f"case {case_name} amp-turns {w}") <= 0:
+            if _num(n, f"case {case_name} amp-turns {w}") == 0:
                 raise RunnerError(
-                    f"case {case_name!r}: amp-turns for {w!r} must be > 0"
+                    f"case {case_name!r}: amp-turns for {w!r} must be non-zero "
+                    "(negative values are allowed: the sign selects the winding direction, "
+                    "e.g. a short-circuit case {p: +NI, s: -NI})"
                 )
     _pref = resolve_prefix()
     _solver = (_pref / "bin" / "ElmerSolver") if _pref is not None else None

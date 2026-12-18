@@ -340,6 +340,13 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "    points, e.g. from the rac_ladder tool's input) to replace the primary winding with a fitted Rac ladder"
         "    (winding_model: 'rac-ladder'); results carry the winding loss then. Requires ngspice 47 on PATH."
     ),
+    "ngspice_converter_transient": (
+        "Run a short fixed buck or boost transient in ngspice. Provide positive VIN, L (H), C (F), load (ohms),"
+        " switching frequency (Hz), duty (0..1), periods (1..100), and points per period (20..2000)."
+        " Returns time_s, v_out_v, v_switch_v, i_inductor_a and elapsed seconds. The circuit uses a voltage-controlled"
+        " switch and a 0.7 V piecewise-linear diode; compare against other solvers only with matched models and initial conditions."
+        " Requires ngspice on PATH or PEM_NGSPICE_PREFIX. No arbitrary netlist execution."
+    ),
     "peec_parasitics": (
         "Layout parasitic R/L via power-electronics-mcp FFT-PEEC (magnetostatic."
         ""

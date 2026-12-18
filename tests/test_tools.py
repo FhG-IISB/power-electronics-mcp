@@ -29,6 +29,34 @@ def test_core_loss_n97_sine():
     assert r["fit"] == "curve"
 
 
+@pytest.mark.parametrize("topology", ["buck", "boost"])
+def test_ngspice_converter_transient(topology, monkeypatch):
+    executable = Path.home() / "pem-solvers" / "env" / "bin" / "ngspice"
+    if not executable.is_file() and not _resolve_bin("ngspice", "PEM_NGSPICE_PREFIX"):
+        pytest.skip("ngspice not installed")
+    if executable.is_file():
+        monkeypatch.setenv("PEM_NGSPICE_PREFIX", str(executable.parent.parent))
+    result = T.ngspice_converter_transient(topology, 24., 50e-6, 20e-6, 10., 100e3, .5, 8)
+    assert result["ok"] is True
+    assert result["seconds"] >= 0
+    for key in ("time_s", "v_out_v", "v_switch_v", "i_inductor_a"):
+        assert len(result[key]) > 50
+        assert np.isfinite(result[key]).all()
+    assert np.diff(result["time_s"]).min() >= 0
+    if topology == "buck":
+        assert 0 < result["v_out_v"][-1] < 24
+    else:
+        assert result["v_out_v"][-1] > 24
+
+
+def test_ngspice_converter_rejects_bad_topology():
+    from power_electronics_mcp.engine.spice.tools import ngspice_converter_transient
+
+    result = ngspice_converter_transient(T, "../arbitrary", 24., 50e-6, 20e-6, 10., 100e3, .5)
+    assert result["ok"] is False
+    assert "topology" in result["error"]
+
+
 def test_core_loss_n97_trapezoid():
     r = T.core_loss("n97", 100e3, 0.1, 100.0, waveform="trapezoid", d0=0.5)
     assert r["P_v"] == pytest.approx(58164, rel=0.02)
@@ -3735,7 +3763,7 @@ def test_elmer_magnetics_degrades_cleanly_without_elmer(tmp_path):
         ("ranks too high", {"ranks": 7}),
         ("ranks zero", {"ranks": 0}),
         ("timeout zero", {"timeout_s": 0}),
-        ("negative amp-turns", {"cases": {"sc": {"p": -1.0}}}),
+        ("zero amp-turns", {"cases": {"sc": {"p": 0.0}}}),
     ],
 )
 def test_elmer_magnetics_rejects_invalid_inputs(label, overrides):
@@ -3750,6 +3778,32 @@ def test_elmer_magnetics_rejects_invalid_inputs(label, overrides):
     base.update(overrides)
     with pytest.raises(RunnerError):
         T.elmer_magnetics(**base)
+
+
+@pytest.mark.skipif(
+    shutil.which("ElmerSolver") is None and not os.environ.get("PEM_ELMER_PREFIX"),
+    reason="ElmerFEM not available (set PEM_ELMER_PREFIX or put ElmerSolver on PATH)",
+)
+def test_elmer_magnetics_signed_amp_turns_direction(tmp_path):
+    # The SIGN of an amp-turn is the winding direction: a short-circuit case
+    # {p: +NI, s: -NI} stores only the leakage energy, the same-sign case stores
+    # the (much larger) magnetizing energy. One mesh, two cases - proves the
+    # negative amp-turn reaches the engine (J is signed) and changes the physics.
+    conductors = [
+        {"winding": "p", "shape": "rect", "r0": 12e-3, "r1": 16e-3, "z0": -2e-3, "z1": 2e-3},
+        {"winding": "s", "shape": "rect", "r0": 17e-3, "r1": 21e-3, "z0": -2e-3, "z1": 2e-3},
+    ]
+    r_l = T.elmer_magnetics(
+        "pq40_40_tdk", 1500.0, conductors, {"sc": {"p": 1.0, "s": -1.0}}, axisym=True
+    )
+    r_m = T.elmer_magnetics(
+        "pq40_40_tdk", 1500.0, conductors, {"sc": {"p": 1.0, "s": 1.0}}, axisym=True
+    )
+    assert r_l["ok"] is True and r_m["ok"] is True
+    w_l = r_l["cases"]["sc"]["W"]
+    w_m = r_m["cases"]["sc"]["W"]
+    assert w_l > 0 and w_m > 0
+    assert w_m > 10 * w_l  # magnetizing >> leakage
 
 
 @pytest.mark.skipif(
@@ -3871,6 +3925,7 @@ def test_fastcap_capacitance_tolerates_nonzero_exit(tmp_path, monkeypatch):
     # backend must judge success by the matrix, not the return code (same policy
     # as the fasthenry backend which judges by Zc.mat).
     import subprocess as _sp
+
     from power_electronics_mcp.engine.layout.backends.fastcap import Problem
 
     stdout = (

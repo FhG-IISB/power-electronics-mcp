@@ -1,11 +1,76 @@
 from __future__ import annotations
 
+import math
+import tempfile
+import time
 from pathlib import Path
 
 import numpy as np
 
 from power_electronics_mcp.core._base import _np
-from power_electronics_mcp.core.runner import RunnerError
+from power_electronics_mcp.core.runner import RunnerError, _resolve_bin, run
+
+
+def run_ngspice_converter_transient(
+    topology: str,
+    vin_v: float,
+    inductance_h: float,
+    capacitance_f: float,
+    load_ohm: float,
+    frequency_hz: float,
+    duty: float,
+    periods: int = 8,
+    points_per_period: int = 100,
+) -> dict:
+    if topology not in ("buck", "boost"):
+        raise RunnerError("topology must be 'buck' or 'boost'")
+    values = (vin_v, inductance_h, capacitance_f, load_ohm, frequency_hz)
+    if any(not math.isfinite(value) or value <= 0 for value in values):
+        raise RunnerError("vin_v, inductance_h, capacitance_f, load_ohm and frequency_hz must be positive and finite")
+    if not math.isfinite(duty) or not 0 < duty < 1:
+        raise RunnerError("duty must be between 0 and 1")
+    if not 1 <= periods <= 100 or not 20 <= points_per_period <= 2000:
+        raise RunnerError("periods must be 1..100 and points_per_period 20..2000")
+    binary = _resolve_bin("ngspice", "PEM_NGSPICE_PREFIX")
+    if binary is None:
+        raise RunnerError("ngspice not found (set PEM_NGSPICE_PREFIX or add it to PATH)")
+    period = 1.0 / frequency_hz
+    gate = f"Vgate gate 0 PULSE(0 1 0 1n 1n {duty * period:.12g} {period:.12g})"
+    elements = (
+        "S1 in sw gate 0 swmodel\nBdiode 0 sw I=v(0,sw)/1e6+max(v(0,sw)-0.7,0)*999.999999\nL1 sw out {l}"
+        if topology == "buck" else
+        "L1 in sw {l}\nS1 sw 0 gate 0 swmodel\nBdiode sw out I=v(sw,out)/1e6+max(v(sw,out)-0.7,0)*999.999999"
+    ).format(l=f"{inductance_h:.12g}")
+    netlist = (
+        f"{topology} transient\nV1 in 0 {vin_v:.12g}\n{gate}\n{elements}\n"
+        f"C1 out 0 {capacitance_f:.12g}\nR1 out 0 {load_ohm:.12g}\n"
+        ".model swmodel SW(Ron=0.001 Roff=1Meg Vt=0.5 Vh=0)\n"
+        f".tran {period / points_per_period:.12g} {periods * period:.12g} 0 {period / points_per_period:.12g} uic\n"
+        ".control\nset wr_singlescale\nset wr_vecnames\nrun\n"
+        "wrdata traces.dat v(out) v(sw) i(l1)\nquit\n.endc\n.end\n"
+    )
+    with tempfile.TemporaryDirectory(prefix="pem-ngspice-") as temporary:
+        directory = Path(temporary)
+        (directory / "circuit.cir").write_text(netlist, encoding="ascii")
+        start = time.perf_counter()
+        result = run([binary, "-b", "circuit.cir"], cwd=directory, timeout=30)
+        elapsed = time.perf_counter() - start
+        trace = directory / "traces.dat"
+        if not result.ok or not trace.is_file():
+            raise RunnerError(f"ngspice transient failed: {result.text()[-3000:]}")
+        data = np.loadtxt(trace, skiprows=1, ndmin=2)
+        if data.shape[1] != 4 or data.shape[0] < 2 or not np.isfinite(data).all():
+            raise RunnerError(f"ngspice produced invalid transient data: {data.shape}")
+        return {
+            "ok": True,
+            "solver": "ngspice",
+            "topology": topology,
+            "seconds": elapsed,
+            "time_s": data[:, 0].tolist(),
+            "v_out_v": data[:, 1].tolist(),
+            "v_switch_v": data[:, 2].tolist(),
+            "i_inductor_a": data[:, 3].tolist(),
+        }
 
 
 def run_ngspice_dab_sps(
