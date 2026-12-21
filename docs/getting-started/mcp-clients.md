@@ -81,7 +81,7 @@ The `Tools` class is the same surface the server registers, importable directly:
 ```python
 from power_electronics_mcp.server import Tools
 
-t = Tools("data")                      # data root; knowledge -> <data>/../knowledge
+t = Tools("data")  # data root; knowledge -> <data>/../knowledge
 print(t.magnetics_cores("pq40_40_tdk", 100e3, 0.1))
 print(t.transformer_design("pq40_40_tdk", 400.0, 100e3, 0.1, l_sigma_uh=30.0))
 ```

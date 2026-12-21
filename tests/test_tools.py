@@ -4,6 +4,7 @@ References: 2026-12_pilot-le-mcp (core loss N97/3C97), 2026-11_pilot-le-check + 
 (cycle_vec), the plate-fin heatsink model, the ngspice DAB reference.
 """
 
+import importlib.util
 import itertools
 import math
 import os
@@ -22,6 +23,13 @@ from power_electronics_mcp.server import Tools, _resolve_bin
 KB = Path(os.environ.get("PEM_DATA", Path(__file__).resolve().parents[1] / "data"))
 T = Tools(KB)
 
+# vischeck-mesh / field-render tests exercise the render extra; skip when absent
+# (CI installs .[dev], which has gmsh/meshio but not pyvista).
+_needs_pyvista = pytest.mark.skipif(
+    importlib.util.find_spec("pyvista") is None,
+    reason="pyvista not installed (render extra)",
+)
+
 
 def test_core_loss_n97_sine():
     r = T.core_loss("n97", 100e3, 0.1, 100.0)
@@ -36,7 +44,9 @@ def test_ngspice_converter_transient(topology, monkeypatch):
         pytest.skip("ngspice not installed")
     if executable.is_file():
         monkeypatch.setenv("PEM_NGSPICE_PREFIX", str(executable.parent.parent))
-    result = T.ngspice_converter_transient(topology, 24., 50e-6, 20e-6, 10., 100e3, .5, 8)
+    result = T.ngspice_converter_transient(
+        topology, 24.0, 50e-6, 20e-6, 10.0, 100e3, 0.5, 8
+    )
     assert result["ok"] is True
     assert result["seconds"] >= 0
     for key in ("time_s", "v_out_v", "v_switch_v", "i_inductor_a"):
@@ -52,7 +62,9 @@ def test_ngspice_converter_transient(topology, monkeypatch):
 def test_ngspice_converter_rejects_bad_topology():
     from power_electronics_mcp.engine.spice.tools import ngspice_converter_transient
 
-    result = ngspice_converter_transient(T, "../arbitrary", 24., 50e-6, 20e-6, 10., 100e3, .5)
+    result = ngspice_converter_transient(
+        T, "../arbitrary", 24.0, 50e-6, 20e-6, 10.0, 100e3, 0.5
+    )
     assert result["ok"] is False
     assert "topology" in result["error"]
 
@@ -278,6 +290,7 @@ def test_vischeck_report_markdown(tmp_path):
     assert r["passed"] is False
 
 
+@_needs_pyvista
 def test_vischeck_mesh_celltypes(tmp_path):
     # a tiny tetra mesh must pass an expect_cell_types check (pyvista + meshio present)
     import meshio
@@ -3790,8 +3803,22 @@ def test_elmer_magnetics_signed_amp_turns_direction(tmp_path):
     # the (much larger) magnetizing energy. One mesh, two cases - proves the
     # negative amp-turn reaches the engine (J is signed) and changes the physics.
     conductors = [
-        {"winding": "p", "shape": "rect", "r0": 12e-3, "r1": 16e-3, "z0": -2e-3, "z1": 2e-3},
-        {"winding": "s", "shape": "rect", "r0": 17e-3, "r1": 21e-3, "z0": -2e-3, "z1": 2e-3},
+        {
+            "winding": "p",
+            "shape": "rect",
+            "r0": 12e-3,
+            "r1": 16e-3,
+            "z0": -2e-3,
+            "z1": 2e-3,
+        },
+        {
+            "winding": "s",
+            "shape": "rect",
+            "r0": 17e-3,
+            "r1": 21e-3,
+            "z0": -2e-3,
+            "z1": 2e-3,
+        },
     ]
     r_l = T.elmer_magnetics(
         "pq40_40_tdk", 1500.0, conductors, {"sc": {"p": 1.0, "s": -1.0}}, axisym=True
@@ -4558,6 +4585,7 @@ def test_design_html_pcb_render(tmp_path):
     assert Path(r2["path"]).is_file()
 
 
+@_needs_pyvista
 def test_design_html_field_render(tmp_path):
     import pyvista as pv
 

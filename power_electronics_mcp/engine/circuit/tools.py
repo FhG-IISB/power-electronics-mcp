@@ -628,9 +628,10 @@ def gatedrive_victim(
 
 
 TOOLS = [
-    efficiency_summary, 
-    heatsink_sizing, 
-    devices_zvs, 
-    switch_loss, 
-    gatedrive_design, 
-    gatedrive_victim]
+    efficiency_summary,
+    heatsink_sizing,
+    devices_zvs,
+    switch_loss,
+    gatedrive_design,
+    gatedrive_victim,
+]

@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-21
+
 ### Changed
 
 - **Naming**: the knowledge library is now `power_electronics_mcp/modules/` (per
@@ -40,8 +42,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Self-checking demo scenario (`knowledge/demo_dab/demo.md`, design + verification in one
   run) with recorded fixtures and an acceptance checker that replays them.
 - Packaging: PyPI-ready metadata (EPL-2.0), lean core dependencies + extras
-  (field / kicad / render / datasheet), the physics library and the seed knowledge base bundled in
+  (field / kicad / render / datasheet / openmagnetics), the physics library and the seed knowledge base bundled in
   the wheel.
+- `openmagnetics` extra (lazy, declared): PyOpenMagnetics is now an optional dependency
+  with a guarded import - `dab/sps.py` and the OpenMagnetics backend import cleanly
+  without it.
 
 ### Changed
 

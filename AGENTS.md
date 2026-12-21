@@ -85,11 +85,10 @@ folder.
 4. The PyPI trusted publisher must match owner/repo + workflow + environment; renaming
    any of them means changing the PyPI side in the same breath.
 
-## License - REVISIT BEFORE THE FIRST PUBLIC RELEASE
+## License
 
-EPL-2.0 is the house default, kept "for now" - a placeholder decision, not a considered
-one for this project. Before the first public release, decide the license deliberately.
-If it changes, change all three together: `LICENSE` (full text), `pyproject.toml`
+EPL-2.0, confirmed for the first public release (2026-12-21). If it ever changes,
+change all three together: `LICENSE` (full text), `pyproject.toml`
 (`license =` SPDX expression, PEP 639 - never duplicated as a classifier), and
 `CITATION.cff` (`license:`).
 
