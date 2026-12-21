@@ -2,6 +2,7 @@
 
 import os
 import resource
+import shutil
 from pathlib import Path
 
 import pytest
@@ -10,7 +11,7 @@ from power_electronics_mcp.core.hardening import (
     apply_mem_limit,
     install_ngspice_sandbox,
 )
-from power_electronics_mcp.core.runner import RunnerError
+from power_electronics_mcp.core.runner import RunnerError, _resolve_bin
 
 
 def test_apply_mem_limit_sets_soft_limit():
@@ -78,6 +79,11 @@ def test_sandbox_disabled_leaves_path():
     assert os.environ.get("PATH", "") == saved_path
 
 
+@pytest.mark.skipif(
+    shutil.which("bwrap") is None
+    or _resolve_bin("ngspice", "PEM_NGSPICE_PREFIX") is None,
+    reason="ngspice sandbox needs bwrap and ngspice on PATH",
+)
 def test_sandbox_enabled_prepends_path(tmp_path):
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("PE_DESIGN_MCP_SANDBOX", "1")

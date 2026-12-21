@@ -10,6 +10,9 @@ scripts/acceptance/runs/latest.ndjson
 knowledge/demo_dab/runs/latest.ndjson
 # project-root demo runs (PE_MCP_RUNS_DIR in .env)
 runs/
+# ...except the acceptance fixture, which is meant to be committed (test_checker.py)
+!knowledge/demo_dab/runs/
+!knowledge/demo_dab/runs/design_fixture.ndjson
 power_electronics_mcp/sandbox/
 .elmer.lock
 opencode.json

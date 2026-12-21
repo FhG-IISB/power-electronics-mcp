@@ -1,7 +1,9 @@
 """Unit tests for the acceptance NDJSON parser and arg/text matchers.
 
 Fixture: knowledge/demo_dab/runs/design_fixture.ndjson (a real headless opencode run of
-knowledge/demo_dab/design.md against the local power-electronics-mcp server, committed).
+knowledge/demo_dab/design.md against the local power-electronics-mcp server, recorded
+and promoted via scripts/acceptance/promote_fixture.py). The fixture-dependent tests
+skip when it has not been committed yet.
 """
 
 import json
@@ -23,6 +25,14 @@ FIXTURE = (
 )
 KB = Path(os.environ.get("PEM_DATA", Path(__file__).resolve().parents[1] / "data"))
 
+# The fixture is a recorded live run, not reproducible in CI; skip rather than crash
+# when it is absent (record one and promote it to un-skip).
+_needs_fixture = pytest.mark.skipif(
+    not FIXTURE.exists(),
+    reason="knowledge/demo_dab/runs/design_fixture.ndjson not committed yet - "
+    "record an opencode run of design.md and promote it with promote_fixture.py",
+)
+
 _CACHE: tuple | None = None
 
 
@@ -33,6 +43,7 @@ def _parsed():
     return _CACHE
 
 
+@_needs_fixture
 def test_parse_extracts_executed_calls():
     calls, _ = _parsed()
     names = {c["name"] for c in calls}
@@ -49,6 +60,7 @@ def test_parse_extracts_executed_calls():
     assert phi["result"]["phi_rad"] == pytest.approx(0.40586, rel=0.01)
 
 
+@_needs_fixture
 def test_parse_extracts_final_text():
     _, text = _parsed()
     assert checker._num_in(
@@ -135,6 +147,7 @@ def test_call_matches_complete_spec():
     assert checker._call_matches(exp_bad_waveform, call) is False
 
 
+@_needs_fixture
 def test_check_missing_call_fails():
     exp = [
         {
@@ -149,6 +162,7 @@ def test_check_missing_call_fails():
     assert any("heatsink_sizing" in r for r in report)
 
 
+@_needs_fixture
 def test_check_out_of_tolerance_arg_fails():
     exp = [
         {
@@ -162,6 +176,7 @@ def test_check_out_of_tolerance_arg_fails():
     assert code != 0
 
 
+@_needs_fixture
 def test_check_passes_on_known_answers():
     exp = json.loads(
         (

@@ -40,11 +40,8 @@ def run_viz_publish(
         export,
     )
 
-    if _ilu.find_spec("pyvista") is None:
-        return {
-            "ok": False,
-            "error": "pyvista not installed - viz_publish needs it (pip install pyvista)",
-        }
+    # Input validation first: rejecting bad inputs must not depend on the optional
+    # pyvista dependency being installed.
     if not windings:
         raise RunnerError("windings must be a non-empty list")
     if not ops:
@@ -53,6 +50,11 @@ def run_viz_publish(
         raise RunnerError("core_mu_r must be > 1")
     if esb_tol <= 0:
         raise RunnerError("esb_tol must be > 0")
+    if _ilu.find_spec("pyvista") is None:
+        return {
+            "ok": False,
+            "error": "pyvista not installed - viz_publish needs it (pip install pyvista)",
+        }
     run = Path(run_dir)
     if not run.is_dir() or not (run / "m").is_dir():
         raise RunnerError(
