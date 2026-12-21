@@ -3,7 +3,7 @@ message: "If you use this software, please cite it."
 title: "power-electronics-mcp"
 # Keep in sync with pyproject.toml at release time.
 version: "0.1.0"
-date-released: # TODO: set at the first release
+date-released: 2026-12-21
 license: EPL-2.0
 repository-code: "https://github.com/FhG-IISB/power-electronics-mcp"
 url: "https://github.com/FhG-IISB/power-electronics-mcp"
