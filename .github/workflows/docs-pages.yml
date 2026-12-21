@@ -48,10 +48,7 @@ jobs:
             "mkdocs>=1.6.1,<2" \
             "mkdocs-material>=9,<10" \
             "pymdown-extensions>=10,<11" \
-            "mkdocstrings[python]>=1.10" \
             "mkdocs-redirects>=1.2.3,<2"
-          # The mkdocstrings handler imports the package to introspect docstrings,
-          # so install the package itself (no heavy extras needed for docs).
           pip install -e .
 
       - name: Build docs site
