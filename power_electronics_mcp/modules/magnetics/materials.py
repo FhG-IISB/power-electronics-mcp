@@ -77,7 +77,7 @@ def sources(name: str) -> dict:
         PyOM.load_databases({})
         out["openmagnetics"] = name in set(PyOM.get_core_material_names())
     except Exception:
-        out["openmagnetics"] = "PyOpenMagnetics not installed"
+        out["openmagnetics"] = "PyOpenMagnetics not installed - pip install power-electronics-mcp[openmagnetics]"
     return out
 
 

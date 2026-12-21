@@ -53,6 +53,7 @@ _EXTRA_FOR_MODULE = {
     "pyvista": "render",
     "pdfplumber": "datasheet",
     "tables": "datasheet",
+    "PyOpenMagnetics": "openmagnetics",
 }
 
 

@@ -42,6 +42,7 @@ field = ["gmsh>=4.15.2", "meshio>=5.3.5"]
 kicad = ["kiutils>=1.4.8"]
 render = ["pyvista"]
 datasheet = ["pdfplumber", "tables"]
+openmagnetics = ["pyopenmagnetics>=1.7.41"]
 full = [
     "gmsh>=4.15.2",
     "meshio>=5.3.5",
@@ -49,6 +50,7 @@ full = [
     "pyvista",
     "pdfplumber",
     "tables",
+    "pyopenmagnetics>=1.7.41",
 ]
 # Mirrors the [dependency-groups] dev for the GitHub house workflows, which do
 # `pip install -e ".[dev]"` (extras); uv users get the same set via the group.

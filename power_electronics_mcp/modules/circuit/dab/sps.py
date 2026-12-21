@@ -5,7 +5,6 @@ v_m = (v1 + v2)/2: three-level ±V / 0; ideal litz (strand Bessel + strand proxi
 from __future__ import annotations
 
 import numpy as np
-import PyOpenMagnetics as PyOM
 
 from power_electronics_mcp.engine.magnetics.backends.litz import Litz
 
@@ -57,6 +56,8 @@ class WindingR:
 
 def core_loss_om(mag: dict, phi: float, f: float, T=100.0) -> float:
     """OpenMagnetics IGSE core loss for the three-level magnetising voltage on winding P of `mag`."""
+    import PyOpenMagnetics as PyOM  # needs pip install power-electronics-mcp[openmagnetics]
+
     T0 = 1 / f
     a = phi / (2 * np.pi) * T0
     t = [0, a, a, T0 / 2, T0 / 2, T0 / 2 + a, T0 / 2 + a, T0]

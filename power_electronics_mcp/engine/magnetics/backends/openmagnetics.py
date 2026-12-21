@@ -9,7 +9,13 @@ from __future__ import annotations
 import copy
 import functools
 
-import PyOpenMagnetics as PyOM
+try:
+    import PyOpenMagnetics as PyOM
+except ImportError as e:  # pragma: no cover - only when the optional extra is missing
+    raise ImportError(
+        "the OpenMagnetics backend needs PyOpenMagnetics - "
+        "pip install power-electronics-mcp[openmagnetics]"
+    ) from e
 
 from .axi2d import Rect
 
