@@ -33,7 +33,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     a = ap.parse_args(argv)
     if a.src is None:
-        raise SystemExit("set PEM_SRC_KB or pass --src (path to a knowledge-base checkout)")
+        raise SystemExit(
+            "set PEM_SRC_KB or pass --src (path to a knowledge-base checkout)"
+        )
     src = a.src.resolve()
     if not any((src / d).is_dir() for d in ("magnetics", "semiconductors")):
         raise SystemExit(f"source KB has no magnetics/semiconductors dirs: {src}")

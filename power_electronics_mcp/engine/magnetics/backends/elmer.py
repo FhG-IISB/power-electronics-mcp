@@ -69,7 +69,9 @@ def run_elmer_magnetics(
     if not isinstance(axisym, bool):
         raise RunnerError("axisym must be a bool")
     if ranks < 1 or ranks > 6:
-        raise RunnerError("ranks must be in 1..6 (power-electronics-mcp resources rule)")
+        raise RunnerError(
+            "ranks must be in 1..6 (power-electronics-mcp resources rule)"
+        )
     if timeout_s <= 0:
         raise RunnerError("timeout_s must be > 0")
     names = []

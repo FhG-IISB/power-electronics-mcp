@@ -26,20 +26,24 @@ def run_ngspice_converter_transient(
         raise RunnerError("topology must be 'buck' or 'boost'")
     values = (vin_v, inductance_h, capacitance_f, load_ohm, frequency_hz)
     if any(not math.isfinite(value) or value <= 0 for value in values):
-        raise RunnerError("vin_v, inductance_h, capacitance_f, load_ohm and frequency_hz must be positive and finite")
+        raise RunnerError(
+            "vin_v, inductance_h, capacitance_f, load_ohm and frequency_hz must be positive and finite"
+        )
     if not math.isfinite(duty) or not 0 < duty < 1:
         raise RunnerError("duty must be between 0 and 1")
     if not 1 <= periods <= 100 or not 20 <= points_per_period <= 2000:
         raise RunnerError("periods must be 1..100 and points_per_period 20..2000")
     binary = _resolve_bin("ngspice", "PEM_NGSPICE_PREFIX")
     if binary is None:
-        raise RunnerError("ngspice not found (set PEM_NGSPICE_PREFIX or add it to PATH)")
+        raise RunnerError(
+            "ngspice not found (set PEM_NGSPICE_PREFIX or add it to PATH)"
+        )
     period = 1.0 / frequency_hz
     gate = f"Vgate gate 0 PULSE(0 1 0 1n 1n {duty * period:.12g} {period:.12g})"
     elements = (
         "S1 in sw gate 0 swmodel\nBdiode 0 sw I=v(0,sw)/1e6+max(v(0,sw)-0.7,0)*999.999999\nL1 sw out {l}"
-        if topology == "buck" else
-        "L1 in sw {l}\nS1 sw 0 gate 0 swmodel\nBdiode sw out I=v(sw,out)/1e6+max(v(sw,out)-0.7,0)*999.999999"
+        if topology == "buck"
+        else "L1 in sw {l}\nS1 sw 0 gate 0 swmodel\nBdiode sw out I=v(sw,out)/1e6+max(v(sw,out)-0.7,0)*999.999999"
     ).format(l=f"{inductance_h:.12g}")
     netlist = (
         f"{topology} transient\nV1 in 0 {vin_v:.12g}\n{gate}\n{elements}\n"

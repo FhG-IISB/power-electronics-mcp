@@ -47,7 +47,7 @@ def load_dotenv(root: Path) -> None:
             os.environ[key] = val
 
 
-from power_electronics_mcp.server import Tools  # noqa: E402
+from power_electronics_mcp.server import Tools
 
 
 def extract_calls(fixture: Path) -> list[tuple[str, dict]]:
@@ -61,11 +61,18 @@ def extract_calls(fixture: Path) -> list[tuple[str, dict]]:
         if d.get("type") != "tool_use":
             continue
         st = d.get("part", {}).get("state", {}) or {}
-        calls = (st.get("metadata") or {}).get("metadata", {}).get("toolCalls", []) or []
+        calls = (st.get("metadata") or {}).get("metadata", {}).get(
+            "toolCalls", []
+        ) or []
         for tc in calls:
             name = str(tc.get("tool", ""))
             if name.startswith("power-electronics-mcp."):
-                out.append((name.removeprefix("power-electronics-mcp."), tc.get("input", {}) or {}))
+                out.append(
+                    (
+                        name.removeprefix("power-electronics-mcp."),
+                        tc.get("input", {}) or {},
+                    )
+                )
     return out
 
 
@@ -124,9 +131,12 @@ def main(argv: list[str] | None = None) -> int:
 
     load_dotenv(Path.cwd())  # honor PE_MCP_RUNS_DIR from .env (and PEM_*)
     runs_dir = Path(os.environ.get("PE_MCP_RUNS_DIR") or "").expanduser()
-    scratch = args.scratch or Path(
-        runs_dir if runs_dir else Path(fixture).parents[1] / "runs"
-    ) / "replay" / fixture.stem
+    scratch = (
+        args.scratch
+        or Path(runs_dir if runs_dir else Path(fixture).parents[1] / "runs")
+        / "replay"
+        / fixture.stem
+    )
     assets = Path(fixture).parents[1] / "assets"
     scratch.mkdir(parents=True, exist_ok=True)
 
@@ -140,7 +150,11 @@ def main(argv: list[str] | None = None) -> int:
             res = fn(**inp)
         except Exception as e:  # noqa: BLE001 - log everything, keep going
             res = {"ok": False, "error": f"{type(e).__name__}: {e}"}
-        ok = res.get("ok", res.get("passed", res is not None)) if isinstance(res, dict) else bool(res)
+        ok = (
+            res.get("ok", res.get("passed", res is not None))
+            if isinstance(res, dict)
+            else bool(res)
+        )
         if ok:
             n_pass += 1
             status = "PASS"
@@ -153,9 +167,16 @@ def main(argv: list[str] | None = None) -> int:
 
     # summary json
     (scratch / "replay_summary.json").write_text(
-        json.dumps({"fixture": str(fixture), "calls": len(calls), "pass": n_pass, "fail": n_fail, "scratch": str(scratch)}, indent=2)
-        if False
-        else json.dumps({"fixture": str(fixture), "calls": len(calls), "pass": n_pass, "fail": n_fail, "scratch": str(scratch)}, indent=2),
+        json.dumps(
+            {
+                "fixture": str(fixture),
+                "calls": len(calls),
+                "pass": n_pass,
+                "fail": n_fail,
+                "scratch": str(scratch),
+            },
+            indent=2,
+        ),
         encoding="utf-8",
     )
     print(f"\nartifacts in: {scratch}")

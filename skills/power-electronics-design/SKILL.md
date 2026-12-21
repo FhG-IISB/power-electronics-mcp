@@ -82,6 +82,7 @@ units or parameters, call the tool — its own description is the source of trut
 
   ```python
   from power_electronics_mcp.server import Tools
+
   t = Tools("data")  # data root; knowledge defaults to <data>/../knowledge
   print(t.magnetics_cores("pq40_40_tdk", 100e3, 0.1))
   ```

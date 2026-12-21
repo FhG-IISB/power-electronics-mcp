@@ -26,8 +26,15 @@ class SpiceTools:
         points_per_period: int = 100,
     ) -> dict[str, Any]:
         return run_ngspice_converter_transient(
-            topology, vin_v, inductance_h, capacitance_f, load_ohm,
-            frequency_hz, duty, periods, points_per_period,
+            topology,
+            vin_v,
+            inductance_h,
+            capacitance_f,
+            load_ohm,
+            frequency_hz,
+            duty,
+            periods,
+            points_per_period,
         )
 
 
@@ -46,8 +53,15 @@ def ngspice_converter_transient(
     """Simulate a fixed buck or boost circuit with ngspice; return time, voltages and inductor current."""
     try:
         return t.ngspice_converter_transient(
-            topology, vin_v, inductance_h, capacitance_f, load_ohm,
-            frequency_hz, duty, periods, points_per_period,
+            topology,
+            vin_v,
+            inductance_h,
+            capacitance_f,
+            load_ohm,
+            frequency_hz,
+            duty,
+            periods,
+            points_per_period,
         )
     except RunnerError as exc:
         return {"ok": False, "error": str(exc)}

@@ -133,7 +133,7 @@ from pathlib import Path
 from power_electronics_mcp.server import Tools
 
 result = Tools(Path("data")).ngspice_converter_transient(
-  "buck", 24.0, 50e-6, 20e-6, 10.0, 100e3, 0.5, periods=8
+    "buck", 24.0, 50e-6, 20e-6, 10.0, 100e3, 0.5, periods=8
 )
 ```
 
